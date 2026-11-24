@@ -1,6 +1,6 @@
 # IDS — Current Working Context
 
-Last updated: 20 November 2026  
+Last updated: 24 November 2026  
 Product directory: this repository (`/home/esip/Documents/ids-system` on the first development machine)  
 Main architecture reference: [ids-system-plan-phaze1.md](ids-system-plan-phaze1.md)
 
@@ -57,13 +57,14 @@ Planned product: a Go core, our own SecLang rule engine running CRS 4.30.0 at a 
 - Static files are served under `/static/<version>/` and kept by the browser; the policy allows inline style attributes only (`style-src-attr 'unsafe-inline'`).
 - Fields, selects and buttons are HTML controls drawn as Carbon's (app.css); tables are HTML tables in Carbon's look.
 
-**Spacing in the dashboard (23 November 2026):** decisions L1–L3 (main plan section 11.40). The values (16 px between cards and after a card's block parts, 12 px between a form's parts, 8 px between buttons, 24 px under a page title, a field's button 12 px beside it and as tall) are in the Spacing section of [docs/development-plan-dashboard-ui.md](docs/development-plan-dashboard-ui.md); `tools/spacing-check.js` measures them. Not committed.
+**Spacing in the dashboard (23 November 2026):** decisions L1–L3 (main plan section 11.40). The values (16 px between cards and after a card's block parts, 12 px between a form's parts, 8 px between buttons, 24 px under a page title, a field's button 12 px beside it and as tall) are in the Spacing section of [docs/development-plan-dashboard-ui.md](docs/development-plan-dashboard-ui.md); `tools/spacing-check.js` measures them. Committed on 24 November 2026 (81daa56).
 
 **Own rules (23 November 2026):** built following [docs/development-plan-own-rules.md](docs/development-plan-own-rules.md), decisions N1–N8 (main plan sections 11.38 and 11.39), in five committed stages.
 - A file of rules written for this IDS's own sites, named by `own_rules` in the product configuration and loaded right before CRS's 949 file. The engine checks that each one only detects: `SecRule` only, a number from 1,000 to 99,999, a `msg` and a severity, and exactly its severity's points added to the score (5, 4, 3 or 2); no `ctl`, `skipAfter` or `@pmFromFile`.
 - A rule is for every request, or for chosen applications and requests of no application (the tags `application/NAME` and `application/none`); for the others it is switched off on the one shared rule set. The start record marks own rules and their applications.
 - In the dashboard: an "Own rules" card on the Rules page and Edit and Remove on an own rule's page; a New rule form (conditions that must all match, a message, a severity, for whom) writes the SecLang and shows it, and admins may edit the text. Rules are added, changed and removed as pending changes for every application, with the preview, versions and undo; analysts propose, admins apply. The first rule makes `own-rules/<configuration>.conf` beside `profiles/`.
 - The Test tab lists the IDS's own configuration first and runs a request with the pending changes of one object; Analyse files' Try runs them on analysed files.
+- An "Own rule" picker on the Test tab (N9, 24 November 2026, main plan section 11.41; not committed): choosing a rule writes a request from its conditions (`internal/dashboard/test_own.go`), checks that the rule matches it, and expects the rule; for a rule it can't write a request for, it says why and the user writes one. An own rule's page links to it.
 
 **Marks, users with roles and a change log (20 November 2026):** built following [docs/development-plan-marks-users.md](docs/development-plan-marks-users.md), decisions G1–G6 (main plan sections 11.31 and 11.32); the state files are described in [docs/dashboard-state.md](docs/dashboard-state.md).
 - A verdict per alert (not reviewed, real attack, expected, false positive, undetermined) with a note, set on one record, the chosen ones or all that match the list's filter (at most 10,000); a Review column and filter; "not reviewed" on the overview; false positives per rule on the Rules page, also of records that rotated away.

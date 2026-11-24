@@ -1959,7 +1959,8 @@
           card("Client IP addresses", toplist(p.top_ips, (i) => i.key, (i) => alerts({ ip: i.key })))) : null,
         card("The rule as written",
           p.text ? el("pre", { class: "block rule-text" }, p.text) : el("p", { class: "muted" }, "Its text can't be shown: " + p.text_error + "."),
-          analyst && p.test_file ? el("p", {}, "CRS has tests for this rule. ", goLink("/test?" + query({ file: p.test_file }), "Try them in the Test tab")) : null)));
+          analyst && p.test_file ? el("p", {}, "CRS has tests for this rule. ", goLink("/test?" + query({ file: p.test_file }), "Try them in the Test tab")) : null,
+          analyst && r.own ? el("p", {}, goLink("/test?" + query({ own: id }), "Try it in the Test tab")) : null)));
     });
     period.onChange(() => {
       history.replaceState(null, "", location.pathname + "?" + query({ range: period.value }));
@@ -3009,6 +3010,13 @@
       info.files.map((f) => option(f.name, `${f.name} (${f.tests} ${f.tests === 1 ? "test" : "tests"})`)));
     const caseSel = el("select", { name: "case", disabled: true }, option("", "Choose a test…"));
     let cases = [];
+    // Own rules (N9 of docs/development-plan-own-rules.md): choosing one
+    // writes a request from its conditions, which the rule matches, and
+    // expects the rule, as a CRS test expects its rules.
+    const own = info.own || [];
+    const ownSel = el("select", { name: "own" }, option("", "Choose an own rule…"),
+      own.map((r) => option(String(r.id), `${r.id}: ${r.msg}`)));
+    const ownNote = el("p", { class: "muted", hidden: true });
 
     // The settings of a test.
     const configSel = el("select", { name: "config" }, configs.map((c) =>
@@ -3068,7 +3076,7 @@
     const hint = el("p", { class: "muted", hidden: true });
     function crsHint() {
       const fit = configs.find((c) => c.name === "crs-tests.json");
-      const show = !!(loaded && loaded.expect && fit && current() !== fit);
+      const show = !!(loaded && loaded.expect && !loaded.own && fit && current() !== fit);
       hint.hidden = !show;
       if (show) {
         refill(hint, "CRS wrote its tests for its own test setup at paranoia level 4; with another configuration some expected rules don't match. ",
@@ -3105,11 +3113,15 @@
       const ex = info.examples[Number(exampleSel.value)];
       if (exampleSel.value !== "" && ex) load(ex, false);
       fileSel.value = "";
+      ownSel.value = "";
+      ownNote.hidden = true;
       refill(caseSel, option("", "Choose a test…"));
       caseSel.disabled = true;
     });
     fileSel.addEventListener("change", async () => {
       exampleSel.value = "";
+      ownSel.value = "";
+      ownNote.hidden = true;
       refill(caseSel, option("", "Choose a test…"));
       caseSel.disabled = true;
       if (!fileSel.value) return;
@@ -3132,6 +3144,43 @@
     caseSel.addEventListener("change", () => {
       const ex = cases[Number(caseSel.value)];
       if (ex) load(ex, true);
+    });
+    ownSel.addEventListener("change", async () => {
+      exampleSel.value = "";
+      fileSel.value = "";
+      refill(caseSel, option("", "Choose a test…"));
+      caseSel.disabled = true;
+      ownNote.hidden = true;
+      if (!ownSel.value) {
+        loaded = null;
+        return;
+      }
+      let o;
+      try {
+        o = await api("/api/test/own/" + encodeURIComponent(ownSel.value));
+      } catch (err) {
+        if (err.message !== "login required") showError("The own rule could not be loaded", err.message);
+        return;
+      }
+      // An own rule is the IDS's: it runs with its configuration as on
+      // disk, and the request's host chooses the application.
+      if (idsConfig) {
+        configSel.value = String(idsConfig.index);
+        pendingSel.value = "";
+        changed();
+      }
+      appSel.value = "";
+      if (o.example) {
+        load(o.example, true);
+        loaded.own = true;
+      } else {
+        loaded = { name: `Own rule ${o.rule}: ${o.msg}`, text: null, expect: { ids: [o.rule], not: [] }, own: true };
+        refill(ownNote, `No request is written for rule ${o.rule}: ${o.why}. Write one it should match; the answer says whether it did. `,
+          goLink("/rules/" + o.rule, `Rule ${o.rule}'s page`));
+        ownNote.hidden = false;
+        text.focus();
+      }
+      crsHint();
     });
     configSel.addEventListener("change", changed);
     pendingSel.addEventListener("change", fillChoices);
@@ -3228,13 +3277,14 @@
         const missing = loaded.expect.ids.filter((id) => !matched.has(id));
         const unwanted = loaded.expect.not.filter((id) => matched.has(id));
         const met = missing.length === 0 && unwanted.length === 0;
-        expectCard = card("CRS test: " + loaded.name, kv([
+        expectCard = card(loaded.own ? loaded.name : "CRS test: " + loaded.name, kv([
           ["Expected to match", loaded.expect.ids.length ? el("ul", { class: "plain" }, loaded.expect.ids.map((id) =>
             el("li", {}, matched.has(id) ? el("span", { class: "badge active" }, `${id} matched`) : el("span", { class: "badge alert" }, `${id} did not match`)))) : ""],
           ["Must not match", loaded.expect.not.length ? el("ul", { class: "plain" }, loaded.expect.not.map((id) =>
             el("li", {}, matched.has(id) ? el("span", { class: "badge alert" }, `${id} matched`) : el("span", { class: "badge active" }, `${id} did not match`)))) : ""],
-          ["Result", met ? "The test's expectation is met." : "The test's expectation is not met."]]),
-        !same ? el("p", { class: "muted" }, "The text was changed after the test was loaded, so the expectation may no longer apply.") : null);
+          ["Result", loaded.own ? (met ? "The rule matched, as expected." : "The rule did not match.")
+            : met ? "The test's expectation is met." : "The test's expectation is not met."]]),
+        loaded.text !== null && !same ? el("p", { class: "muted" }, "The text was changed after the test was loaded, so the expectation may no longer apply.") : null);
       }
 
       const byCategory = Object.entries(s.categories || {});
@@ -3322,9 +3372,12 @@
       el("section", { class: "card" },
         el("div", { class: "test-bar" },
           field("Example", exampleSel, "wide"),
-          info.files.length ? [field("CRS rule", fileSel), field("CRS test", caseSel, "wide")] : null),
+          info.files.length ? [field("CRS rule", fileSel), field("CRS test", caseSel, "wide")] : null,
+          own.length ? field("Own rule", ownSel, "wide") : null),
         info.files_error ? banner("error", "The example files can't be listed.", info.files_error) : null,
+        info.own_error ? banner("error", "The own rules can't be listed.", info.own_error) : null,
         hint,
+        ownNote,
         text,
         el("div", { class: "test-bar settings" },
           field("Configuration", configSel, "wide"),
@@ -3346,6 +3399,12 @@
     if (asked && [...fileSel.options].some((o) => o.value === asked)) {
       fileSel.value = asked;
       fileSel.dispatchEvent(new Event("change"));
+    }
+    // An own rule's page links here with the rule (N9).
+    const askedOwn = new URLSearchParams(location.search).get("own");
+    if (askedOwn && [...ownSel.options].some((o) => o.value === askedOwn)) {
+      ownSel.value = askedOwn;
+      ownSel.dispatchEvent(new Event("change"));
     }
   }
 

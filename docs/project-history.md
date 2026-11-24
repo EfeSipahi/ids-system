@@ -1,7 +1,7 @@
 # Project history: what was done and how
 
-Written: 16 October 2026, for the project report; updated 25 October, 19, 20 and 23 November 2026  
-Covers: 27 September 2026 (ML pilot) to 23 November 2026 (live traffic through Caddy; the dashboard's test tab, marks, users and change log; a dashboard that controls the IDS; own rules)  
+Written: 16 October 2026, for the project report; updated 25 October, 19, 20, 23 and 24 November 2026  
+Covers: 27 September 2026 (ML pilot) to 24 November 2026 (live traffic through Caddy; the dashboard's test tab, marks, users and change log; a dashboard that controls the IDS; own rules)  
 Sources: the main plan [ids-system-plan-phaze1.md](../ids-system-plan-phaze1.md) (history in section 11), the development plans in this folder, [context.md](../context.md), the git history, and the README of the separate ML project `ids-model`. Every number below comes from one of these or from a run of the code on 16, 23, 24, 25 or 26 October, or 18 or 19 November 2026.
 
 ## 1. The project in short
@@ -80,6 +80,7 @@ What exists on 19 November 2026:
 | 21 November | A dashboard that controls the IDS (W1–W26), then built on IBM Carbon's own components (Y1–Y10) | Every route as each role; Analyse files gives `ids-offline`'s 2,916 of 5,072 CRS tests flagged at level 1 |
 | 23 November | Own rules (N1–N8): written with a form in the dashboard, checked to only detect, for chosen applications | Without own rules the same outputs and fingerprints for the CRS tests, the CSIC requests and the attack variants |
 | 23 November | Spacing in the dashboard measured, then made one set of values (L1–L3) with a check for every browser round | No finding on 25 pages at 1366 and 1920 px, light and dark |
+| 24 November | Own rules on the Test tab (N9): choosing a rule writes a request from its conditions and expects the rule | Each written request checked to match its rule, for eleven rules of the form |
 
 ## 4. What was done, step by step
 
@@ -368,12 +369,16 @@ The user asked for a way to write the IDS's own rules, for attacks on their own 
 
 The user saw parts of the dashboard sitting too close, and spacing that changed from screen to screen, and asked for an investigation before any fix. Measured with Playwright on every page, the problems were real: parts of a card touching in seven places, buttons 3 to 12 px apart, extra gaps under page titles from empty message areas, and Set buttons far from their fields. No rule had said how far apart parts are. Three decisions (L1–L3, main plan section 11.40) set 8 px between buttons, 40 px buttons beside 40 px fields, and a written set of values from Carbon's spacing scale with a script, `tools/spacing-check.js`, that every browser round now runs. The check itself was tested: with two of the old rules put back, it found both faults.
 
+### 4.16. Own rules on the Test tab (24 November)
+
+The user found that the Test tab could load CRS's own tests by rule but had no way to choose an own rule. Of three options (N9, main plan section 11.41), the user chose a request written from the rule: an "Own rule" picker writes a request from the rule's conditions, a parameter's value, a path, a header or a client address, and expects the rule to match, as a CRS test does. Each written request runs once with the IDS's own rules before it is offered, so the picker never offers a request its rule misses. For a rule it can't write a request for, written as text, with a regular expression or "not", or with conditions no request can meet, the tab says why and the user writes the request. The question came from the user's first own rule: it tested the path for a value without its leading `/`, which no request's path can have, so it could never match.
+
 ## 5. How the work was done
 
 ### 5.1. Decisions before code
 
 1. The assistant proposed options in numbered points, each with a reason and a small example; the team chose. Nothing open was treated as decided.
-2. Each decision got an ID and was written down with its date and reason: M (architecture), A (open topics), D (rule-layer plan), K (whole rule part), R and V (records and dashboard), U (dashboard UI), F (application profiles), T (live traffic), S (the test tab), G (marks, roles and the change log), W (a dashboard that controls the IDS), Y (the dashboard on IBM Carbon), N (own rules). The history is in section 11 of the main plan.
+2. Each decision got an ID and was written down with its date and reason: M (architecture), A (open topics), D (rule-layer plan), K (whole rule part), R and V (records and dashboard), U (dashboard UI), F (application profiles), T (live traffic), S (the test tab), G (marks, roles and the change log), W (a dashboard that controls the IDS), Y (the dashboard on IBM Carbon), N (own rules), L (spacing in the dashboard). The history is in section 11 of the main plan.
 3. Work was split into plans with a number to reach (tests that must pass), and a report followed each plan. From plan A on, the team asked for one plan at a time with a stop for review. Code was committed and pushed only when the team asked.
 
 ### 5.2. Behaviour taken from a source, never guessed

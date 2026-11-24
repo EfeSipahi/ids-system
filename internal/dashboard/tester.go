@@ -173,10 +173,14 @@ type testPage struct {
 	// Pending are the objects with pending changes, which a test with the
 	// IDS's configuration may run with (N8).
 	Pending []testPending `json:"pending"`
+	// Own are the own rules of the IDS's configuration on disk, for the
+	// picker (N9), and OwnError why they can't be read.
+	Own      []testOwnRule `json:"own"`
+	OwnError string        `json:"own_error,omitempty"`
 }
 
 func (t *tester) page(newest string) testPage {
-	p := testPage{Enabled: len(t.configs) > 0, Configs: []testConfig{}, Examples: t.examples, Files: []testFile{}, MaxText: maxTestText, Pending: []testPending{}}
+	p := testPage{Enabled: len(t.configs) > 0, Configs: []testConfig{}, Examples: t.examples, Files: []testFile{}, MaxText: maxTestText, Pending: []testPending{}, Own: []testOwnRule{}}
 	for i, path := range t.configs {
 		c := testConfig{Index: i, Name: filepath.Base(path), IDS: i == t.ids, Applications: []string{}}
 		cfg, err := config.Load(path)
@@ -185,6 +189,12 @@ func (t *tester) page(newest string) testPage {
 			c.Fingerprint, err = cfg.Fingerprint(c.Level)
 			for _, app := range cfg.Applications {
 				c.Applications = append(c.Applications, app.Name)
+			}
+			if i == t.ids {
+				var ownErr error
+				if p.Own, ownErr = ownRulesOf(cfg); ownErr != nil {
+					p.OwnError = ownErr.Error()
+				}
 			}
 		}
 		if err != nil {

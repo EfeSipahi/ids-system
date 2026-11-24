@@ -215,6 +215,7 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("GET /api/test", s.requireAPI(RoleAnalyst, s.apiTest))
 	mux.Handle("GET /api/test/files/{name}", s.requireAPI(RoleAnalyst, s.apiTestFile))
 	mux.Handle("POST /api/test", s.requireAPI(RoleAnalyst, s.apiTestRun))
+	mux.Handle("GET /api/test/own/{id}", s.requireAPI(RoleAnalyst, s.apiTestOwn))
 	mux.Handle("GET /api/analyse", s.requireAPI(RoleAnalyst, s.apiAnalyse))
 	mux.Handle("POST /api/analyse", s.requireAPI(RoleAnalyst, s.apiAnalyseStart))
 	mux.Handle("POST /api/analyse/stop", s.requireAPI(RoleAnalyst, s.apiAnalyseStop))
@@ -678,20 +679,25 @@ func (s *Server) apiTestRun(w http.ResponseWriter, r *http.Request) {
 	}
 	answer, err := s.test.run(r.Context(), tr, s.store.newestConfig())
 	if err != nil {
-		var te *testError
-		switch {
-		case errors.As(err, &te):
-			if te.status == http.StatusInternalServerError {
-				s.log.Printf("test tab: %v", err)
-			}
-			writeJSON(w, te.status, map[string]string{"error": te.msg})
-		default:
-			// The client went away while waiting for its turn.
-			writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": err.Error()})
-		}
+		s.writeTestError(w, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, answer)
+}
+
+// writeTestError answers a test that failed.
+func (s *Server) writeTestError(w http.ResponseWriter, err error) {
+	var te *testError
+	switch {
+	case errors.As(err, &te):
+		if te.status == http.StatusInternalServerError {
+			s.log.Printf("test tab: %v", err)
+		}
+		writeJSON(w, te.status, map[string]string{"error": te.msg})
+	default:
+		// The client went away while waiting for its turn.
+		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": err.Error()})
+	}
 }
 
 func (s *Server) apiEngine(w http.ResponseWriter, r *http.Request) {

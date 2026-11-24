@@ -72,6 +72,14 @@ N8. Trying a rule before it is applied.
 
 Recommendation was 1. Decided by the user on 23 November 2026: 1.
 
+N9. Own rules on the Test tab. Asked on 24 November 2026, after the close, when the user found that the Test tab's "CRS rule" picker has nothing for own rules: what should choosing an own rule, such as rule 1000, on the Test tab do?
+
+1. A built request: an "Own rule" picker beside the CRS one. Choosing a rule writes a request from its conditions (a parameter's value, a path, a header, a client address), chooses the IDS's configuration, and expects the rule to match, as a CRS test does. For a rule written as text, or with a regex or "not", the rule is still chosen and expected, and the user writes the request.
+2. The expectation only: the picker only sets the expectation and shows the rule's text; the user always writes the request. The answer says whether that rule matched.
+3. Saved test requests: each own rule keeps test requests of its own (should match, should not match), written with the rule and kept beside the own-rules file, listed in the picker like CRS's tests. More work: its own plan and decisions first.
+
+Recommendation was 1. Decided by the user on 24 November 2026: 1.
+
 ## 3. The own-rules file
 
 What the dashboard writes; it stays valid SecLang for ModSecurity and Coraza too:
@@ -120,6 +128,7 @@ Work went one stage at a time, with a pause for the user's review after stage 1 
 | 3. Dashboard, writing | Done 23 November 2026, commit 5d12bd0 |
 | 4. Test tab with pending changes | Done 23 November 2026, commit 923e0a4 |
 | 5. Close | Done 23 November 2026 |
+| N9. Own rules on the Test tab | Done 24 November 2026, not committed |
 
 ## 7. Notes from the work
 
@@ -174,3 +183,14 @@ Stage 5, 23 November 2026:
 2. A last browser round in the sandbox, as each role: the Test tab at phone width with the pending changes; the Rules page as a viewer, with no New rule, Edit or Remove; the admin's Proposed changes with an own rule proposed; the pending changes applied with the password (1003 critical, 1004 added), the version undone from the History tab of the settings for every application (1003 a warning again, 1004 gone), each step in the change log; the New rule form in the dark theme, with the message for an empty condition. A rule proposed after the undo got number 1005, not 1004 again. No script errors.
 3. Two defects found and corrected: on a phone the Test tab's "Changes" choice made the page 17 pixels wider than the window, and on a wide screen the choice cut off its count. The Test tab's fields now keep within the card.
 4. The checks: `gofmt`, `go vet ./...`, `go test ./...`. The user's `records/records.jsonl` is unchanged (1,049 lines, 2,073,205 bytes); the user's dashboard and its configuration were not touched, every run used the sandbox.
+
+Own rules on the Test tab (N9), 24 November 2026:
+
+1. The Test tab has an "Own rule" picker under the CRS fields, listing the own rules of the IDS's configuration as they are on disk, by number and message. It is there only when the dashboard knows the IDS's configuration (`ids_config`) and that configuration has own rules.
+2. Choosing a rule asks `GET /api/test/own/{id}` (analysts and admins, as the tab), chooses the IDS's configuration, no pending changes and no application, and expects the rule, as a CRS test does. The expectation card is titled with the rule's number and message and says "The rule matched, as expected." or "The rule did not match."
+3. The request is written from the rule's form (`ownRequest` in `internal/dashboard/test_own.go`). All conditions must match, so each place of the request gets one value that meets every condition on it: "is" gives the value, "begins with" and "ends with" its ends, "contains" a part, "has one of the words" the first word, "is in the addresses or ranges" the first address, or the first address of a range. A parameter goes into the query (named `q` when the condition names none), a parameter's name gives `name=1`, a header a header line, a cookie the `Cookie` line, the body a POST of `application/x-www-form-urlencoded`, the client address the tab's client. The host is that of the first application the rule names (with its first path prefix); for a rule of every request, the first application's; for requests of no application only, `no-application.invalid`.
+4. Before the request is offered, it runs once with the IDS's own rules; only when the rule matches is it loaded, so the picker never offers a request its rule misses.
+5. No request is written, and the tab says why, for: a rule written as text; a condition with "not" or a regular expression; a path that "is" or "begins with" a value without its `/`, which no request's path can be; two conditions wanting different values of one place; a path with the query that can't be sent as it is; a method that is not a token; a client address that is not one; a rule whose applications have no host; and a written request the rule still misses. The rule is still chosen and expected, with a link to its page, and the user writes the request.
+6. An own rule's page has a link, "Try it in the Test tab", for analysts and admins, which opens the tab with that rule chosen (`/test?own=ID`).
+7. What led to it: the user's rule 1000 tested the path with "is" and a value without its `/`, so it could never match; the user then changed it to a parameter. Point 5 now says so on the Test tab; whether the New rule form should warn about it too is a question for the user.
+8. The checks: `TestOwnRuleRequests` writes the requests of eleven rules of the form and of one written as text, and runs each written request to see its rule match; `TestOwnRuleRequestAPI` checks the answer by role (a viewer gets 403), an unknown rule (404) and a number that is not one (400). A browser round in a sandbox with three own rules: the picker lists them, rule 1001 loads a written request that matches, a rule with a regular expression says why and a written request then matches, the rule page's link loads the rule, CRS rules' pages have no such link, no errors in the console; screenshots at 1366 px (light) and 1920 px (dark); `tools/spacing-check.js` found nothing on 25 pages in three views. `gofmt`, `go vet ./...`, `go test ./...`. The user's `records/records.jsonl` is unchanged (1,049 lines, 2,073,205 bytes); the user's dashboard and configuration were not touched.
