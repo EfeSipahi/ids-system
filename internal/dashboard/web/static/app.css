@@ -228,6 +228,9 @@ select[multiple], select[size] { background-image: none; cursor: default; }
 :root[data-theme="dark"] select { background-image: url("carbon/chevron--down-g100.svg"); }
 select[multiple], select[size], :root select[multiple] { background-image: none; }
 select option { background: var(--cds-layer-01); color: var(--text); }
+/* The rule above hides the browser's mark of a chosen option in a list,
+   so a list marks it as the side navigation marks its page. */
+select[multiple] option:checked { background: var(--layer-selected); color: var(--text); font-weight: 600; }
 /* A radio button keeps the browser's own look at the checkbox's 16px, not a
    field's 40px height, so its row is as tall as a checkbox row. */
 input[type="radio"] { flex: none; width: 16px; height: 16px; margin: 0; padding: 0; cursor: pointer; }
@@ -527,8 +530,9 @@ details.table-view summary { cursor: pointer; color: var(--link); font-size: 0.8
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden;
 }
 .request-title .method { color: var(--text-2); }
-.summary { color: var(--text-2); display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
-.summary > * + *::before { content: "·"; color: var(--muted); margin-right: 12px; }
+/* A summary line; p only, as Analyse files' table.summary is a table. */
+p.summary { color: var(--text-2); display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+p.summary > * + *::before { content: "·"; color: var(--muted); margin-right: 12px; }
 /* minmax(0, …): a finding's wide table scrolls in its box instead of
    widening the card on a phone */
 .findings { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }

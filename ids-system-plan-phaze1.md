@@ -1671,6 +1671,18 @@ All five stages of [docs/development-plan-marks-users.md](docs/development-plan-
 
 **Next in the order:** the user's choice: a false positive turned into an exception (with a preview and a history), settings pages, more views, or the response rules (K8) and alerts by webhook and syslog.
 
+### 11.42. The Test tab's CRS rule picker — 24 November 2026
+
+The user found it confusing that choosing a CRS rule on the Test tab loaded its first test by itself, and asked to test every test, of one rule or of all rules. Every request the tab runs already goes through all rules of the chosen configuration; the CRS fields only load a ready request and its expected rule, and running many tests is what Analyse files does. One question, S5 of [docs/development-plan-test-tab.md](docs/development-plan-test-tab.md), with three options (a link to Analyse files, a second runner on the Test tab, no automatic loading only); the user chose the first on 24 November 2026.
+
+Built the same day: choosing a CRS rule lists its tests and loads none; a link under the pickers runs all the rule's tests, or all rules' tests, on Analyse files with the tab's configuration, level and application, chosen there and run when Analyse is pressed. Two older defects of Analyse files were found and corrected on the way: its summary table showed its row beside its header, and a chosen file in its list was not marked. The plan's S5 section says how it was checked. Choices the question did not settle, waiting for the user's approval:
+
+1. A link for all rules' tests when no rule is chosen.
+2. The link carries the tab's configuration, level, application and pending changes.
+3. The link is a line under the pickers, not a button.
+
+Not committed.
+
 ### 11.41. Own rules on the Test tab — 24 November 2026
 
 The user found that the Test tab's "CRS rule" picker has nothing for own rules, so an own rule such as 1000 could not be chosen there. One question, N9 of [docs/development-plan-own-rules.md](docs/development-plan-own-rules.md), with three options (a request written from the rule, the expectation only, saved test requests per rule); the user chose the first on 24 November 2026.
@@ -1683,7 +1695,7 @@ Built the same day: an "Own rule" picker under the CRS fields lists the own rule
 4. A parameter condition that names no parameter writes one called `q` (note 3).
 5. The picker sits on its own row under the CRS fields, as wide as the "CRS test" field, so a rule's message fits.
 
-Not committed.
+Committed on 24 November 2026 (a8a50bf).
 
 ### 11.40. Spacing in the dashboard — 23 November 2026
 

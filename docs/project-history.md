@@ -81,6 +81,7 @@ What exists on 19 November 2026:
 | 23 November | Own rules (N1–N8): written with a form in the dashboard, checked to only detect, for chosen applications | Without own rules the same outputs and fingerprints for the CRS tests, the CSIC requests and the attack variants |
 | 23 November | Spacing in the dashboard measured, then made one set of values (L1–L3) with a check for every browser round | No finding on 25 pages at 1366 and 1920 px, light and dark |
 | 24 November | Own rules on the Test tab (N9): choosing a rule writes a request from its conditions and expects the rule | Each written request checked to match its rule, for eleven rules of the form |
+| 24 November | The Test tab's CRS rule picker (S5): a rule's tests listed, none loaded by itself; all of them run on Analyse files from a link | A rule's 17 tests run from the link with 0 expectations not met |
 
 ## 4. What was done, step by step
 
@@ -372,6 +373,10 @@ The user saw parts of the dashboard sitting too close, and spacing that changed 
 ### 4.16. Own rules on the Test tab (24 November)
 
 The user found that the Test tab could load CRS's own tests by rule but had no way to choose an own rule. Of three options (N9, main plan section 11.41), the user chose a request written from the rule: an "Own rule" picker writes a request from the rule's conditions, a parameter's value, a path, a header or a client address, and expects the rule to match, as a CRS test does. Each written request runs once with the IDS's own rules before it is offered, so the picker never offers a request its rule misses. For a rule it can't write a request for, written as text, with a regular expression or "not", or with conditions no request can meet, the tab says why and the user writes the request. The question came from the user's first own rule: it tested the path for a value without its leading `/`, which no request's path can have, so it could never match.
+
+### 4.17. The Test tab's CRS rule picker (24 November)
+
+The user found it confusing that choosing a CRS rule on the Test tab loaded its first test by itself, and asked to test every test, of one rule or of all rules. The answer first: every request the tab runs already goes through all of the configuration's rules, and the CRS fields only pick a ready request and the rule it should match; a run of one rule alone would not be what the IDS does. Of three options (S5, main plan section 11.42), the user chose a link to Analyse files, which already runs many requests and counts the expectations not met: choosing a rule now lists its tests and loads none, and a link runs all its tests, or every rule's, there. The browser round found two older defects of Analyse files, its summary table drawn sideways and its file list not marking the chosen files, both from a style rule meant for something else; both were corrected.
 
 ## 5. How the work was done
 

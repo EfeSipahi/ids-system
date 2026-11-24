@@ -1252,6 +1252,21 @@
     const folderRow = formRow("Example files", folder, "Hold Ctrl to choose several.");
     const showSource = () => { fileRow.hidden = source.value !== "upload"; folderRow.hidden = source.value !== "folder"; };
     source.addEventListener("change", showSource);
+    // The Test tab links here with a CRS rule's file, or * for every file,
+    // and its configuration, level and application (S5); nothing starts
+    // until Analyse is pressed.
+    const askedFile = params.get("file");
+    if (askedFile && info.folder.length && (askedFile === "*" || info.folder.some((f) => f.name === askedFile))) {
+      source.value = "folder";
+      for (const o of folder.options) o.selected = o.value === askedFile;
+    }
+    const askedConfig = info.configs.find((c) => c.name === params.get("config"));
+    if (askedConfig) {
+      configSel.value = String(askedConfig.index);
+      fillApps();
+    }
+    if (["1", "2", "3", "4"].includes(params.get("level"))) levelSel.value = params.get("level");
+    if (params.get("application") && [...appSel.options].some((o) => o.value === params.get("application"))) appSel.value = params.get("application");
     showSource();
     const start = el("button", { type: "button", class: "primary" }, "Analyse", icon("play"));
     const status = el("div", { "aria-live": "polite" });
@@ -3010,6 +3025,19 @@
       info.files.map((f) => option(f.name, `${f.name} (${f.tests} ${f.tests === 1 ? "test" : "tests"})`)));
     const caseSel = el("select", { name: "case", disabled: true }, option("", "Choose a test…"));
     let cases = [];
+    // All the tests of a CRS rule, or of every rule, run on Analyse files
+    // (S5 of docs/development-plan-test-tab.md), with this tab's
+    // configuration, level and application; the tab runs one request.
+    const runAll = el("p", {});
+    function runAllLink() {
+      const rule = info.files.find((f) => f.name === fileSel.value);
+      const tests = rule ? rule.tests : info.files.reduce((sum, f) => sum + f.tests, 0);
+      const href = "/analyse?" + query({ file: rule ? rule.name : "*", config: current().name,
+        level: levelSel.value === "0" ? "" : levelSel.value, application: appSel.value, try: pendingSel.value });
+      refill(runAll, goLink(href, rule ? `Run all ${nf.format(tests)} tests of ${rule.name} in Analyse files`
+        : `Run all ${nf.format(tests)} tests of the ${nf.format(info.files.length)} rules in Analyse files`),
+        pendingSel.value ? el("span", { class: "muted" }, " It runs them as on disk; its Try then adds the pending changes.") : null);
+    }
     // Own rules (N9 of docs/development-plan-own-rules.md): choosing one
     // writes a request from its conditions, which the rule matches, and
     // expects the rule, as a CRS test expects its rules.
@@ -3062,6 +3090,7 @@
       appSel.disabled = c.applications.length === 0;
       pendingField.hidden = !c.ids || !info.pending.length;
       if (pendingField.hidden) pendingSel.value = "";
+      runAllLink();
       const withPending = info.pending.find((o) => o.object === pendingSel.value);
       refill(configNote,
         c.error ? el("span", { class: "error" }, "This configuration can't be loaded: " + c.error)
@@ -3117,13 +3146,14 @@
       ownNote.hidden = true;
       refill(caseSel, option("", "Choose a test…"));
       caseSel.disabled = true;
+      runAllLink();
     });
+    // Choosing a CRS rule lists its tests and loads none (S5): the text
+    // changes only when a test is chosen.
     fileSel.addEventListener("change", async () => {
-      exampleSel.value = "";
-      ownSel.value = "";
-      ownNote.hidden = true;
       refill(caseSel, option("", "Choose a test…"));
       caseSel.disabled = true;
+      runAllLink();
       if (!fileSel.value) return;
       try {
         const data = await api("/api/test/files/" + encodeURIComponent(fileSel.value));
@@ -3135,15 +3165,14 @@
       refill(caseSel, option("", `Choose one of ${cases.length} tests…`), cases.map((ex, i) =>
         option(String(i), ex.writable ? ex.name : ex.name + " (can't be written as text)", { disabled: !ex.writable })));
       caseSel.disabled = false;
-      const first = cases.findIndex((ex) => ex.writable);
-      if (first >= 0) {
-        caseSel.value = String(first);
-        load(cases[first], true);
-      }
     });
     caseSel.addEventListener("change", () => {
-      const ex = cases[Number(caseSel.value)];
-      if (ex) load(ex, true);
+      const ex = caseSel.value === "" ? null : cases[Number(caseSel.value)];
+      if (!ex) return;
+      exampleSel.value = "";
+      ownSel.value = "";
+      ownNote.hidden = true;
+      load(ex, true);
     });
     ownSel.addEventListener("change", async () => {
       exampleSel.value = "";
@@ -3170,6 +3199,7 @@
         changed();
       }
       appSel.value = "";
+      runAllLink();
       if (o.example) {
         load(o.example, true);
         loaded.own = true;
@@ -3184,6 +3214,8 @@
     });
     configSel.addEventListener("change", changed);
     pendingSel.addEventListener("change", fillChoices);
+    levelSel.addEventListener("change", runAllLink);
+    appSel.addEventListener("change", runAllLink);
     text.addEventListener("input", () => { measure(); lengthNote.hidden = true; });
     text.addEventListener("keydown", (e) => {
       if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
@@ -3374,6 +3406,7 @@
           field("Example", exampleSel, "wide"),
           info.files.length ? [field("CRS rule", fileSel), field("CRS test", caseSel, "wide")] : null,
           own.length ? field("Own rule", ownSel, "wide") : null),
+        info.files.length ? runAll : null,
         info.files_error ? banner("error", "The example files can't be listed.", info.files_error) : null,
         info.own_error ? banner("error", "The own rules can't be listed.", info.own_error) : null,
         hint,

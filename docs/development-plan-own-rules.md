@@ -128,7 +128,7 @@ Work went one stage at a time, with a pause for the user's review after stage 1 
 | 3. Dashboard, writing | Done 23 November 2026, commit 5d12bd0 |
 | 4. Test tab with pending changes | Done 23 November 2026, commit 923e0a4 |
 | 5. Close | Done 23 November 2026 |
-| N9. Own rules on the Test tab | Done 24 November 2026, not committed |
+| N9. Own rules on the Test tab | Done 24 November 2026, commit a8a50bf |
 
 ## 7. Notes from the work
 

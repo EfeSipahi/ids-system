@@ -99,6 +99,7 @@ Each stage ends with its tests passing and a note in the progress section.
 | 3. Shared analysis and tester | Done 19 November 2026 |
 | 4. API and page | Done 19 November 2026 |
 | 5. Close | Done 19 November 2026 |
+| S5. The CRS rule picker | Done 24 November 2026, not committed |
 
 ### Notes from the work
 
@@ -160,3 +161,25 @@ Each stage ends with its tests passing and a note in the progress section.
       - `FuzzParseRaw` ran 60 seconds (2.8 million inputs) without a failure (note 2).
       - The repository's `records/` folder was the same, byte for byte, before and after.
 
+## S5. The CRS rule picker (24 November 2026)
+
+The user found it confusing that choosing a CRS rule loaded its first test into the text box by itself, replacing the example they had chosen, and asked to test every test, of one rule or of all rules. Explained first: every request the tab runs already goes through all rules of the chosen configuration; the CRS rule and CRS test fields only load a ready request and the rule it should match, and running only one rule would not be what the IDS does, as CRS's rules work together (the setup rules, the score that rule 949 adds up). Running many tests at once already exists on Analyse files (W14), with an "Expectations not met" count.
+
+The question, as asked: "What should choosing a CRS rule on the Test tab do?"
+
+1. A link to Analyse files: choosing a CRS rule fills the test list but loads nothing; the user chooses a test. Beside it, a link "Run all 17 tests in Analyse files" opens Analyse files with that rule's file chosen; there, "every file" runs all rules' tests. One place runs many tests.
+2. Run all on the Test tab: choosing a CRS rule loads nothing by itself; a button runs each test against all rules and lists them on the tab; with no rule chosen, every rule's tests run in the background. A second batch runner beside Analyse files.
+3. No automatic loading only, without a link.
+
+Recommendation was 1. Decided by the user on 24 November 2026: 1.
+
+Built the same day:
+
+1. Choosing a CRS rule lists its tests ("Choose one of 17 tests…") and changes nothing else: the text, the example and an own rule stay as they were. The text changes only when a test is chosen, which then clears the example and the own rule. Choosing the list's first line again no longer loads the first test.
+2. Under the pickers, a link: "Run all 17 tests of 942100 in Analyse files" with a rule chosen, "Run all 5,072 tests of the 290 rules in Analyse files" without one. It carries the tab's configuration, paranoia level and application, and the pending changes the tab runs with, which Analyse files' Try then preselects; with pending changes the link says that Analyse files runs the tests as on disk and its Try adds the changes.
+3. Analyse files takes `file` (a file of the example folder, or `*` for all), `config` (by name), `level` and `application` from its address and shows them chosen; nothing starts until Analyse is pressed. A rule page's link to the Test tab (`/test?file=…`) now lists the tests and loads none.
+4. Two defects of Analyse files found in the browser round and corrected, both older than this work:
+   - its summary table showed its row beside its header, with a stray "·": the rule for a summary line (`.summary`, 18 November) also matched the table (`table.summary`, 21 November); the rule now applies to `p.summary` only;
+   - a chosen file in its list was not marked: the rule that gives a select's options the theme's background (21 November) also hid the browser's mark; a chosen option now has the selected layer's background and bold text, as the side navigation marks its page.
+5. Choices the decision did not settle, waiting for the user's approval: the link for all rules when no rule is chosen; the link carries the configuration, level, application and pending changes; the link is a line under the pickers, not a button.
+6. The checks: a browser round in a sandbox (an analyst; `crs-first-engine.json`, `csic-shop.json` and `crs-tests.json`; the CRS tests' folder): an example, then rule 942100 chosen, kept the example's text and offered the 17 tests; a test chosen loaded it and cleared the example; the list's first line chosen again kept the text; after switching to `crs-tests.json` at level 4 the link carried both; on Analyse files, 942100, `crs-tests.json` and level 4 were chosen and marked, and Analyse ran 1 file, 17 requests, 0 expectations not met; without a rule, the link chose all files. At 390 px neither page was wider than the window; screenshots at 1366 px (light) and 1920 px (dark); no console errors. `tools/spacing-check.js`: no findings on 18 pages in three views (the sandbox has no records, so no alert, client or application pages). `gofmt`, `go vet ./...`, `go test ./...`. The user's `records/records.jsonl` is unchanged (1,049 lines, 2,073,205 bytes).
