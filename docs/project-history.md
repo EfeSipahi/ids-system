@@ -79,6 +79,7 @@ What exists on 19 November 2026:
 | 20 November | Marks on alerts, users with three roles, a change log (G1–G6) | Every route tested as each role; no password in any state file; 10,000 records marked in 27 ms |
 | 21 November | A dashboard that controls the IDS (W1–W26), then built on IBM Carbon's own components (Y1–Y10) | Every route as each role; Analyse files gives `ids-offline`'s 2,916 of 5,072 CRS tests flagged at level 1 |
 | 23 November | Own rules (N1–N8): written with a form in the dashboard, checked to only detect, for chosen applications | Without own rules the same outputs and fingerprints for the CRS tests, the CSIC requests and the attack variants |
+| 23 November | Spacing in the dashboard measured, then made one set of values (L1–L3) with a check for every browser round | No finding on 25 pages at 1366 and 1920 px, light and dark |
 
 ## 4. What was done, step by step
 
@@ -362,6 +363,10 @@ The user asked for a way to write the IDS's own rules, for attacks on their own 
 3. The dashboard: own rules in a group of their own on the Rules page, with the requests each one is for; a form that writes a rule from conditions, a message and a severity, and shows the SecLang; the rules added, changed and removed as pending changes with the preview, versions and undo of the other changes; analysts propose, admins apply.
 4. Trying a rule before it is applied: the Test tab runs a request written by hand with the pending changes, built as they would be applied, and Analyse files' Try runs them on analysed files.
 5. A mistake: a check run in stage 1 wrote two runs into the user's records folder; they were removed the same hour (the plan's stage 1, note 10).
+
+### 4.15. Spacing in the dashboard (23 November)
+
+The user saw parts of the dashboard sitting too close, and spacing that changed from screen to screen, and asked for an investigation before any fix. Measured with Playwright on every page, the problems were real: parts of a card touching in seven places, buttons 3 to 12 px apart, extra gaps under page titles from empty message areas, and Set buttons far from their fields. No rule had said how far apart parts are. Three decisions (L1–L3, main plan section 11.40) set 8 px between buttons, 40 px buttons beside 40 px fields, and a written set of values from Carbon's spacing scale with a script, `tools/spacing-check.js`, that every browser round now runs. The check itself was tested: with two of the old rules put back, it found both faults.
 
 ## 5. How the work was done
 

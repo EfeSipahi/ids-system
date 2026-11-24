@@ -1109,13 +1109,13 @@
             add(`Set the paths of ${name}`, () => ({ kind: "paths", paths: lines(paths.value) })))),
         card(`CRS settings for ${name}`,
           el("p", { class: "muted" }, `A profile may change some of CRS's settings for its application only, such as the methods it allows or the longest argument. Each needs a reason.`),
-          crs.length ? el("ul", { class: "plain" }, crs.map((ex) => el("li", {}, el("code", {}, `${ex.setting} = "${ex.value}"`), " · ", ex.reason, " ",
+          crs.length ? el("ul", { class: "plain entries" }, crs.map((ex) => el("li", {}, el("div", {}, el("code", {}, `${ex.setting} = "${ex.value}"`), " · ", ex.reason),
             add("Back to the default for " + name, () => ({ kind: "setting_remove", setting: ex.setting }))))) : el("p", { class: "muted" }, `${name} has CRS's default for every setting.`),
           analyst ? el("div", { class: "inline-form" }, formRow("Setting", setName), formRow("Value", setValue), formRow("Reason", setReason),
             add(can ? `Add for ${name}` : `Propose for ${name}`, () => ({ kind: "setting", setting: setName.value, value: setValue.value.trim(), reason: setReason.value.trim() }), true)) : null),
         card("The proxy's side (Caddy)",
           el("p", { class: "muted" }, `Caddy's copier says which application each copy belongs to. In the Caddyfile, put this in ${name}'s site block, beside reverse_proxy, and reload Caddy. The dashboard does not change Caddy itself (W18).`),
-          el("pre", { class: "block" }, block), el("div", {}, copyButton(block, "the ids_copy block")),
+          el("div", { class: "raw-tools" }, copyButton(block, "the ids_copy block")), el("pre", { class: "block" }, block),
           a.socket ? null : el("p", { class: "muted" }, "The configuration has no live socket, so the one shown is an example; use the socket ids-live listens on.")),
         card(null, kv([["Profile file", el("code", {}, a.profile)]]),
           el("p", { class: "muted" }, "Its endpoints, parameters, cookies and headers are on ", el("a", { href: appLink(name, "profile") }, "its Profile tab"), "."),
@@ -1255,7 +1255,7 @@
     showSource();
     const start = el("button", { type: "button", class: "primary" }, "Analyse", icon("play"));
     const status = el("div", { "aria-live": "polite" });
-    const resultBox = el("div", { class: "stack" });
+    const resultBox = el("div", { class: "stack when-filled" });
 
     start.addEventListener("click", async () => {
       const form = new FormData();
@@ -1521,7 +1521,7 @@
             el("td", { class: "nowrap" }, r.oldest ? fmtTime(r.oldest) : "–"),
             el("td", { class: "nowrap" }, r.newest ? fmtTime(r.newest) : "–"))))))),
         card("Export", el("p", { class: "muted" }, "Every record kept, or those the alerts list's filters choose, with the Export links there."),
-          el("p", {}, el("a", { class: "button small", href: "/api/export?" + query({ format: "csv", kind: "all", range: "all" }) }, "All records as CSV", icon("download")), " ",
+          el("div", { class: "button-row" }, el("a", { class: "button small", href: "/api/export?" + query({ format: "csv", kind: "all", range: "all" }) }, "All records as CSV", icon("download")),
             el("a", { class: "button small", href: "/api/export?" + query({ format: "jsonl", kind: "all", range: "all" }) }, "All records as JSON Lines", icon("download")))),
         adminRole ? card("Delete records",
           p.busy ? banner("warning", "ids-live is running.", "It writes the records folder, so nothing can be deleted while it runs: stop it first with scripts/ids-live-ctl stop.") : null,
@@ -1636,7 +1636,7 @@
             add("Set the default level (for requests of no application and applications without their own)", () => ({ kind: "default_level", level: Number(level.value) }))),
           own.length ? el("p", { class: "muted" }, "With a level of their own: " + own.map(([a, v]) => `${a} (${v})`).join(", ") + ".") : el("p", { class: "muted" }, "No application has a level of its own.")),
         card("Rules off for every application",
-          p.excluded.length ? el("ul", { class: "plain" }, p.excluded.map((ex) => el("li", {}, el("a", { href: "/rules/" + ex.id }, String(ex.id)), ex.msg ? " " + ex.msg : "", el("div", { class: "sub" }, ex.reason),
+          p.excluded.length ? el("ul", { class: "plain entries" }, p.excluded.map((ex) => el("li", {}, el("div", {}, el("a", { href: "/rules/" + ex.id }, String(ex.id)), ex.msg ? " " + ex.msg : ""), el("div", { class: "sub" }, ex.reason),
             add(`Back on for every application`, () => ({ kind: "include", rule: ex.id }))))) : el("p", { class: "muted" }, "None."),
           can ? el("div", { class: "inline-form" }, formRow("Rule", exId), formRow("Reason", exReason),
             add("Switch off for every application", () => ({ kind: "exclude", rule: Number(exId.value), reason: exReason.value.trim() }))) : null),
@@ -2022,7 +2022,7 @@
     const markNote = el("input", { name: "mark-note", placeholder: "Note (optional)", maxlength: 1000, autocomplete: "off" });
     const markPicked = el("button", { type: "button", class: "small primary" });
     const markAll = el("button", { type: "button", class: "small" });
-    const bar = el("div", { class: "mark-bar" }, el("span", { class: "muted" }, "Mark as"), markVerdict, markNote, markPicked, markAll);
+    const bar = el("div", { class: "mark-bar" }, el("span", { class: "muted" }, "Mark as"), markVerdict, markNote, el("span", { class: "button-row" }, markPicked, markAll));
     const showBar = () => {
       markPicked.textContent = `Mark ${nf.format(picked.size)} chosen`;
       markPicked.disabled = picked.size === 0;
@@ -2478,7 +2478,7 @@
 
     const textArea = el("textarea", { class: "editor own-text", rows: 14, spellcheck: "false", autocomplete: "off", autocapitalize: "off", wrap: "off",
       "aria-label": "The rule as SecLang text", oninput: (e) => { state.draft = e.target.value; } });
-    const shown = el("div", {});
+    const shown = el("div", { class: "when-filled" });
     const formNow = () => Object.assign({}, f, { applications: forWho() });
     const label = analyst && !adminRole ? "Propose" : "Add to the pending changes";
 
@@ -2508,7 +2508,7 @@
           el("p", { class: "muted" }, "SecLang, as in CRS's files. The IDS checks it: SecRule only, its number kept, a msg and a severity, and only its severity's score added; no ctl, skipAfter or @pmFromFile."),
           adminRole ? textArea : el("pre", { class: "block rule-text" }, state.draft),
           notice,
-          el("div", { class: "inline-form" },
+          el("div", { class: "button-row" },
             adminRole ? el("button", { type: "button", class: "small", onclick: async () => {
               const d = await draft({ text: state.draft });
               if (d && !d.error) refill(notice, banner("success", "The text can be added.", d.what + "."));
@@ -2530,7 +2530,7 @@
           el("label", { class: "check-row" }, every1, "Every request"),
           el("label", { class: "check-row" }, chosen1, "Only:"), el("div", { class: "own-apps" }, appBoxes)),
         shown, notice,
-        el("div", { class: "inline-form" },
+        el("div", { class: "button-row" },
           el("button", { type: "button", class: "small", onclick: async () => {
             const d = await draft({ own: formNow() });
             if (d && d.text) refill(shown, el("div", { class: "sub" }, `Rule ${d.rule}, as the IDS will read it`), el("pre", { class: "block rule-text" }, d.text));
@@ -2650,14 +2650,14 @@
       const show = () => { placesRow.hidden = choice.value !== "skip"; reasonRow.hidden = choice.value === "on"; };
       choice.addEventListener("change", show);
       const row = el("tr", { class: "editor" }, el("td", { colspan: 8 },
-        el("div", { class: "inline-form" }, formRow(`Rule ${r.id}`, choice), placesRow, reasonRow,
+        el("div", { class: "inline-form" }, formRow(`Rule ${r.id}`, choice), placesRow, reasonRow, el("div", { class: "button-row" },
           el("button", { type: "button", class: "small primary", onclick: async () => {
             const change = { kind: { off: "rule_off", skip: "rule_skip", on: "rule_on" }[choice.value], rule: r.id };
             if (choice.value === "skip") change.targets = lines(places.value);
             if (choice.value !== "on") change.reason = reason.value.trim();
             if (await addChange("app:" + fixed, change, box)) { row.remove(); refill(notice, box.firstChild); window.scrollTo({ top: 0, behavior: "smooth" }); }
           } }, adminRole ? "Add to the pending changes" : "Propose"),
-          el("button", { type: "button", class: "small", onclick: () => row.remove() }, "Cancel")), box));
+          el("button", { type: "button", class: "small", onclick: () => row.remove() }, "Cancel"))), box));
       tr.after(row);
       show();
       choice.focus();

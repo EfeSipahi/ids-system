@@ -1671,6 +1671,18 @@ All five stages of [docs/development-plan-marks-users.md](docs/development-plan-
 
 **Next in the order:** the user's choice: a false positive turned into an exception (with a preview and a history), settings pages, more views, or the response rules (K8) and alerts by webhook and syslog.
 
+### 11.40. Spacing in the dashboard — 23 November 2026
+
+The user saw boxes, cards and controls too close in some places and the spacing differing between screens, and asked for an investigation first (desktop only). Measured with Playwright at 1366 and 1920 px, light and dark: parts of a card touching in seven places, buttons side by side 3 to 12 px apart, 40 px instead of 24 under six page titles (an empty message area in the page's stack), a field's button up to 444 px from its field and 32 px tall beside 40 px fields. The cause: no decision or rule said how far apart parts are; the Carbon look (section 11.36 and the UI plan's "The Carbon look") took Carbon's colours, type and components, not its spacing values. The user then took three decisions:
+
+| Code | Decided |
+| --- | --- |
+| L1 | Buttons side by side are 8 px apart, Carbon's spacing-03 |
+| L2 | A button beside a 40 px field is 40 px tall, like the field (Carbon's md size) |
+| L3 | The values are written down, in the Spacing section of [docs/development-plan-dashboard-ui.md](docs/development-plan-dashboard-ui.md), and every browser round runs `tools/spacing-check.js` |
+
+Built the same day: one rule for the space after a card's block parts (16 px) and between a form's parts (12 px) instead of patches per pair, empty boxes that take no place, a button row, and a field's button next to its field. The check found no problem on 25 pages in three views. The choices the decisions did not settle wait for the user's approval in that section's point 6. Nothing is committed.
+
 ### 11.38. Own rules — 23 November 2026
 
 The user asked for "a feature to write our own rules", with a plan first: until then an application could switch CRS's rules off or narrow them, but nobody could add a rule for a site's own attacks. The plan, [docs/development-plan-own-rules.md](docs/development-plan-own-rules.md), has eight decisions, N1–N8, which the user took on 23 November 2026, each the first option, N4 and N6 after an explanation:

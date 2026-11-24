@@ -141,6 +141,13 @@ body[data-page="login"] .foot { text-align: center; }
    button; its tables scroll in their own box */
 .stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
 .stack.loading { opacity: 0.6; }
+/* An empty message area takes no place in its stack, so it adds no gap;
+   it stays rendered, so a screen reader reads what is put into it */
+.stack > [aria-live]:empty { position: absolute; }
+/* A box filled later takes no place while it is empty */
+.when-filled:empty { display: none; }
+/* In a stack its gap is the space between items; a paragraph adds none */
+.stack > p { margin: 0; }
 
 /* Page heading: the title, and the period and live sign on the right */
 .pagehead {
@@ -221,6 +228,9 @@ select[multiple], select[size] { background-image: none; cursor: default; }
 :root[data-theme="dark"] select { background-image: url("carbon/chevron--down-g100.svg"); }
 select[multiple], select[size], :root select[multiple] { background-image: none; }
 select option { background: var(--cds-layer-01); color: var(--text); }
+/* A radio button keeps the browser's own look at the checkbox's 16px, not a
+   field's 40px height, so its row is as tall as a checkbox row. */
+input[type="radio"] { flex: none; width: 16px; height: 16px; margin: 0; padding: 0; cursor: pointer; }
 /* Carbon's checkbox: a 16px square, filled with a check when chosen. */
 input[type="checkbox"] {
   appearance: none; flex: none; width: 16px; height: 16px; margin: 0; padding: 0; vertical-align: -3px;
@@ -321,6 +331,12 @@ cds-button.view-all { flex: none; }
 .card > h1 { font-size: 1.25rem; margin-bottom: 8px; }
 details.card > summary { cursor: pointer; font-weight: 600; }
 details.card[open] > summary { margin-bottom: 16px; }
+/* Space between the parts of a card (the Spacing section of
+   docs/development-plan-dashboard-ui.md): a block part keeps 16px
+   (Carbon's spacing-05) from the part after it, the parts of one form 12px
+   (spacing-04); a paragraph keeps its own 8px. */
+.card > :is(.table-wrap, table, pre, ul, ol, dl, .form-grid, .inline-form, .form-actions, .button-row):not(:last-child) { margin-bottom: 16px; }
+.card > :is(.form-grid, .inline-form, .form-actions):has(+ :is(.form-grid, .inline-form, .form-actions)) { margin-bottom: 12px; }
 .grid-2 { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
 .grid-2x2 { display: grid; gap: 16px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .grid-3 { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
@@ -440,6 +456,11 @@ dl.kv dd { margin: 0; overflow-wrap: anywhere; }
 dl.kv + .table-wrap, dl.kv + p { margin-top: 16px; }
 .findings + p { margin-top: 12px; }
 ul.plain { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+/* A list whose items carry a button each: 16px between the items; in an
+   item its lines are 4px apart and the button 8px below them */
+ul.plain.entries { gap: 16px; }
+ul.entries > li { display: grid; gap: 4px; justify-items: start; }
+ul.entries > li > button { margin-top: 4px; }
 pre.block {
   font-family: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace; font-size: 0.75rem; line-height: 1.33;
   background: var(--layer-2); padding: 12px 16px; overflow-x: auto;
@@ -644,8 +665,8 @@ pre.rule-text { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 28re
 table.apps td { vertical-align: top; }
 
 /* Pending changes (W7): the list, the preview, the form that applies */
-.changes-box:empty { display: none; }
-.changes-box { margin-bottom: 16px; }
+.changes-box:empty, .top-box:empty { display: none; }
+.changes-box, .top-box { margin-bottom: 16px; }
 ul.changes { list-style: none; margin: 0 0 16px; padding: 0; display: grid; gap: 0; }
 ul.changes li { padding: 12px 0; border-bottom: 1px solid var(--border-subtle); display: grid; gap: 4px; }
 ul.changes .what { font-weight: 600; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
@@ -660,9 +681,14 @@ ul.changes .what { font-weight: 600; display: flex; flex-wrap: wrap; gap: 8px; a
 table.history td { vertical-align: top; }
 
 /* Forms of the settings (W3, W4) */
-.form-grid { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px 16px; align-items: end; }
+.form-grid { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: start; }
 .form-grid > .form-row, .form-grid > .check-row { grid-column: 1; }
-.form-grid > button { grid-column: 2; justify-self: start; }
+/* A button that sets one field sits 12px beside it, with the field's top
+   and height: the label above the field is 16px, with 8px under it. The
+   column of fields is only as wide as a field, so the button stays near. */
+.form-grid:has(> button) { grid-template-columns: minmax(0, 36rem) auto; justify-content: start; }
+.form-grid > button { grid-column: 2; justify-self: start; min-height: 40px; margin-top: 24px; }
+.form-grid > .check-row + button { margin-top: 0; align-self: center; }
 /* Carbon's label above a field (label-01) and helper text below it */
 .form-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; min-width: 0; align-content: start; }
 .field-label { font-size: 0.75rem; line-height: 1.33; letter-spacing: 0.32px; color: var(--text-2); }
@@ -671,11 +697,16 @@ table.history td { vertical-align: top; }
 .form-row select, .form-row input, .form-row textarea { max-width: min(36rem, 100%); }
 .check-row { display: flex; gap: 8px; align-items: center; }
 .inline-form { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: end; margin-top: 12px; }
+.stack > .inline-form { margin-top: 0; }
 .inline-form .form-row input { min-width: 12rem; }
+/* Beside a 40px field a button is 40px too: Carbon's md size for both */
+.inline-form:has(.form-row) button:not(.copy) { min-height: 40px; }
+/* Buttons side by side are 8px apart (Carbon's spacing-03) */
+.form-actions, .button-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .form-actions { margin-top: 12px; }
 textarea { font-family: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace; height: auto; padding: 11px 16px; width: 100%; }
 tr.editor td { background: var(--layer-2); }
-@media (max-width: 900px) { .form-grid { grid-template-columns: minmax(0, 1fr); } .form-grid > button { grid-column: 1; } }
+@media (max-width: 900px) { .form-grid, .form-grid:has(> button) { grid-template-columns: minmax(0, 1fr); } .form-grid > button { grid-column: 1; margin-top: 0; } }
 
 /* The Profile tab (W15, W16) */
 textarea.profile-editor { min-height: 28rem; white-space: pre; overflow: auto; background: var(--layer-2); }
@@ -693,8 +724,7 @@ table.suggestions .param.attack code { color: var(--text-2); }
 .progress .bar { height: 100%; background: var(--interactive); }
 table.summary tr.total td { font-weight: 600; border-top: 2px solid var(--border-strong); }
 table.analysed td.error { color: var(--error); }
-.export-bar { display: flex; gap: 4px; align-items: center; justify-content: flex-end; font-size: 0.875rem; margin-bottom: 8px; }
-.export-bar .muted { margin-right: 4px; }
+.export-bar { display: flex; gap: 8px; align-items: center; justify-content: flex-end; font-size: 0.875rem; margin-bottom: 8px; }
 
 /* A select's text keeps clear of its arrow, whatever padding a bar gives
    its fields. */
@@ -709,6 +739,9 @@ a.go-link svg.icon { flex: none; }
 /* A page's title with its ⓘ (Carbon's toggletip) and its one-line
    subtitle (Y5); a card's title with its ⓘ. */
 .titles { display: grid; gap: 4px; min-width: 0; }
+/* The title takes the room the period and the live sign leave, and a long
+   subtitle wraps there, so they stay at the right on every page */
+.pagehead > .titles { flex: 1 1 20rem; }
 .title-row { display: flex; align-items: center; gap: 4px; min-width: 0; padding-inline-end: 24px; }
 .subtitle { margin: 0; color: var(--text-2); font-size: 0.875rem; line-height: 1.43; }
 .card-title { margin-bottom: 16px; }

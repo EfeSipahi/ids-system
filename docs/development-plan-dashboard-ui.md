@@ -210,6 +210,7 @@ Each stage ends with its tests passing and a short entry in the progress section
 4. **Fewer approval prompts (user, 24 Oct):**
    - browser work goes into one browser-use call per check round, never one call per page;
    - screenshots are saved outside the repository and looked at afterwards.
+5. **Spacing (user, 23 Nov):** the space between parts follows the values of [Spacing](#spacing-23-november-2026), and every browser round runs `tools/spacing-check.js`; a round counts only with no finding and no page left unchecked. A new kind of part gets its value in that section before it is used.
 
 ## Verification
 
@@ -397,3 +398,58 @@ The user's choice: the pages move from the header to a navigation panel on the l
 4. The content uses the width beside the panel, at most 1280 px. To fit: the Engine page's runs table shows the first 8 characters of a run ID (the whole one in its tooltip and the copy button) and "CRS 4.30.0" for "OWASP_CRS/4.30.0"; the alerts list's client column was widened again to 10.25 rem, so that every IPv4 address shows whole.
 5. Checked with Playwright as admin, analyst and viewer at 1024, 1280, 1366, 1440, 1536 and 1920 px, light and dark: each role sees its groups; no page and no table scrolls sideways (at 1024 px the alerts list scrolls 40 px inside its card, as it did before the panel); the request column of the alerts list has 126 px at 1366 px and 332 px at 1280 px with the panel folded; no console errors but the refused pages' 403.
 
+## Spacing (23 November 2026)
+
+1. The user saw that boxes, cards and controls sat too close in some places and that the spacing differed from screen to screen, and asked for an investigation first, desktop only. Measured with Playwright at 1366 and 1920 px, light and dark, on every page:
+   - parts of a card touching (0 px) in seven places: the own-rules card and the filters on Rules; a form and the table, the rule's text and the line under it on a rule's page; a form and the line under it on an application's Settings tab and on Settings; the code box, its Copy button and the line under them; two forms on Dashboard settings; the roles list and the line under it on Users; in Settings' "Rules off" list a rule's text touched its button and the rules were 4 px apart;
+   - buttons side by side 3, 4, 8 or 12 px apart, depending on the page;
+   - 40 px instead of 24 under the title on six pages, and 32 px instead of 16 under the tabs on five: an empty message area at the top of the page's stack added a gap of its own;
+   - a field's Set button 171 to 444 px away from its field, and 28 to 71 px lower than its top; buttons beside 40 px fields were 32 px tall;
+   - the Clients page head took two lines at 1366 px.
+2. Cause: no decision or rule said how far apart parts are. The Carbon look (18 November) took Carbon's colours, type and components, not its spacing values. A card had padding but no rule for its inside, so each part brought its own margin or none, and the same pair of parts was patched in some places and not in others.
+3. Decided by the user on 23 November 2026:
+
+   | Code | Question | Decided |
+   | --- | --- | --- |
+   | L1 | Buttons side by side: what one gap should every pair have? | 8 px, Carbon's spacing-03 |
+   | L2 | What height should a button beside a 40 px field have? | 40 px, like the field (Carbon's md size for both) |
+   | L3 | Should the values be written down and checked in future browser rounds? | Yes: this section, and `tools/spacing-check.js` in every round |
+
+4. The values, from Carbon's spacing scale (spacing-02 to spacing-06: 4, 8, 12, 16, 24 px):
+
+   | Where | Space |
+   | --- | --- |
+   | Under the page head | 24 px |
+   | Under the tabs, the breadcrumbs, the filters and the boxes above the filters | 16 px |
+   | Between cards, and between the items of a stack | 16 px |
+   | Inside a card, its padding | 16 px |
+   | After a block part of a card (a table, a code box, a list, a form, a row of buttons) | 16 px |
+   | Between the parts of one form (two forms, a form and its buttons) | 12 px |
+   | Between form rows | 12 px |
+   | Between buttons side by side | 8 px |
+   | A field's own button | 12 px beside the field, at its top, as tall as the field (40 px beside a field of several lines) |
+   | A label above its field | 8 px |
+   | Help text under its field | 4 px |
+   | A Copy button above its code box | 8 px |
+   | A list whose items have a button each | 16 px between items; 4 px between an item's lines; its button 8 px under them |
+   | After a paragraph in a card | 8 px; in a stack, the stack's 16 px only |
+   | A radio button or a checkbox | 16 px; its row as tall as its text |
+
+   The parts of one Carbon component keep their own spacing: the content switcher, the pager's arrows, the tabs, table cells, an alert's findings.
+5. How it is made (`app.css`, `app.js`, `templates/rules.html`):
+   - a card's block parts get 16 px after them, a form's parts 12 px, by one rule each, instead of patches per pair;
+   - an empty message area (`aria-live`) in a stack takes no place, and stays read by screen readers; a box filled later (`when-filled`, `top-box`) is hidden while empty; a paragraph in a stack has no margin of its own;
+   - `.button-row` and `.form-actions` put buttons 8 px apart; the alerts export bar, the mark bar, the records export, the own-rule editor and the exception editor use them;
+   - a form with a button per field is as wide as a field (36 rem) plus the button, so the button sits next to its field;
+   - the Copy button of the proxy's block sits above the code, as on an alert's page; the "Rules off" and CRS settings lists put the button under each item's text.
+6. Choices made in the work that the decisions did not settle, waiting for the user's approval:
+   1. A paragraph directly in a stack has no margin of its own, so a page's first line is 16 px from the card under it (24 or 32 px before, on Rules, an application's Rules tab and a rule's page).
+   2. Beside a field of several lines (hosts, paths) the button stays 40 px tall, at the field's top.
+   3. Radio buttons are 16 px like the checkboxes. They took a field's 40 px height, so in the own-rule form "Every request" and "Only:" were 51 px apart; found in this round's screenshots, from the own-rules stage 3.
+   4. The Users page's add form keeps its 16 px between fields, like the filter rows.
+7. Checked on a sandbox dashboard (port 18502, the user's records read only):
+   - `tools/spacing-check.js` on the build before the fix found the problems of point 1 but two: the own-rules card touching the filters and the Clients head. The check was widened (every part of a page, the page head's lines) and then found both, with the two old CSS rules put back for one run. Its false alarms (the content of closed `details` boxes, a row of two cards between two cards, two lines of text) were fixed in the check;
+   - after the fix: 25 pages, with the own-rule form open and a Test tab answer, at 1366 light, 1920 light and 1366 dark: no finding, no page left unchecked;
+   - screenshots of 14 pages in the three views looked at; the radio rows (point 6.3) were found there and fixed;
+   - a network blip in WSL (`ERR_NETWORK_CHANGED`) once broke a run's navigation for the rest of a view; the check now tries a page three times and lists any page left unchecked, and such a round does not count.
+8. How to run the check: in Playwright MCP, log in to the dashboard in a new context made with `ignoreHTTPSErrors`, and leave it open; then run `browser_run_code_unsafe` with `filename` set to `tools/spacing-check.js`. The script holds no password, logs in nowhere and changes nothing; it returns "No findings" or each finding with its page and views. A new context also starts with an empty cache: the browser keeps `app.css` under its versioned address.
