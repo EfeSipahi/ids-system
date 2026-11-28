@@ -50,6 +50,10 @@ type RuleSet struct {
 	// indexed by it.
 	byID   map[int]*rule
 	chains int
+
+	// opTexts holds each rule's operator as written, its argument cut,
+	// for a trace. It is kept apart from the rules, which stay small.
+	opTexts map[*rule]string
 }
 
 // item is one step of a phase: a rule to run, or a marker to jump to.

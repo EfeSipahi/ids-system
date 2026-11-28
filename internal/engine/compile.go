@@ -29,6 +29,7 @@ func Load(cfg Config) (*RuleSet, error) {
 			// What CRS's own setup rule 900000 does: it sets the blocking
 			// level, and rule 901 derives the detection level from it.
 			initial: map[string]string{"blocking_paranoia_level": strconv.Itoa(cfg.Level())},
+			opTexts: map[*rule]string{},
 		},
 		byID:      map[int]*rule{},
 		excluded:  map[int]string{},
@@ -319,6 +320,7 @@ func (c *compiler) compileOne(d, first seclang.Directive, chained bool) *rule {
 			fail("%v", err)
 		}
 		r.op = op
+		c.rs.opTexts[r] = operatorText(d.Operator.Name, d.Operator.Argument, d.Operator.Negated)
 		if r.opArg, err = parseTemplate(d.Operator.Argument); err != nil {
 			fail("operator argument: %v", err)
 		}

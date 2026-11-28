@@ -118,6 +118,11 @@ type transaction struct {
 	// ctl:ruleRemoveByTag actions.
 	removedTargets []targetRemoval
 	removedRules   []ruleRemoval
+	// trace, when not nil, records why each rule did or did not match
+	// (trace.go); removedBy then holds, for each of removedRules, the id of
+	// the rule whose ctl added it.
+	trace     *Trace
+	removedBy []int
 	// bodyFormat is the body reader that a ctl:requestBodyProcessor action
 	// chose, or "" when none did.
 	bodyFormat string
@@ -143,11 +148,17 @@ func (rs *RuleSet) Evaluate(req *httpmodel.Request) *Result {
 // the same as Evaluate. Neither the RuleSet nor t is changed, so both may
 // be used by many goroutines at once.
 func (rs *RuleSet) EvaluateWith(req *httpmodel.Request, t *Tuning) *Result {
+	return rs.evaluate(req, t, nil)
+}
+
+// evaluate runs the rules with a tuning and, when tr is not nil, fills the
+// trace (trace.go).
+func (rs *RuleSet) evaluate(req *httpmodel.Request, t *Tuning, tr *Trace) *Result {
 	initial := rs.initial
 	if t != nil {
 		initial = t.initial
 	}
-	tx := &transaction{rs: rs, req: req, vars: make(map[string]string, len(initial)), tuning: t}
+	tx := &transaction{rs: rs, req: req, vars: make(map[string]string, len(initial)), tuning: t, trace: tr}
 	for name, value := range initial {
 		tx.vars[name] = value
 	}
@@ -166,7 +177,7 @@ func (rs *RuleSet) EvaluateWith(req *httpmodel.Request, t *Tuning) *Result {
 // runPhase runs the rules of one phase in load order. After a rule with
 // skipAfter matches, everything up to the named marker is skipped.
 func (tx *transaction) runPhase(phase int) {
-	skipTo := ""
+	skipTo, skipBy := "", 0
 	for _, it := range tx.rs.phases[phase] {
 		if it.rule == nil {
 			if it.marker == skipTo {
@@ -175,10 +186,13 @@ func (tx *transaction) runPhase(phase int) {
 			continue
 		}
 		if skipTo != "" || tx.isRemoved(it.rule) {
+			if tx.trace != nil {
+				tx.traceNotRun(it.rule, skipTo != "", skipBy)
+			}
 			continue
 		}
 		if tx.runChain(it.rule) && it.rule.skipAfter != "" {
-			skipTo = it.rule.skipAfter
+			skipTo, skipBy = it.rule.skipAfter, it.rule.id
 		}
 	}
 }
@@ -187,18 +201,38 @@ func (tx *transaction) runPhase(phase int) {
 // it. It reports whether the whole chain matched.
 func (tx *transaction) runChain(first *rule) bool {
 	tx.matchedVars = tx.matchedVars[:0]
+	var rt *RuleTrace
+	before := 0
+	if tx.trace != nil {
+		if rt = tx.traceStart(first); rt != nil {
+			before = tx.inboundScore()
+		}
+	}
 	for r := first; r != nil; r = r.next {
-		if !tx.runRule(r, first) {
+		if !tx.runRule(r, first, rt) {
+			if rt != nil {
+				rt.Outcome = TraceNoMatch
+			}
 			return false
 		}
+	}
+	if rt != nil {
+		rt.Outcome, rt.Score = TraceMatched, tx.inboundScore()-before
 	}
 	return true
 }
 
 // runRule tests one rule against all of its values and reports whether any
-// of them matched.
-func (tx *transaction) runRule(r, first *rule) bool {
+// of them matched. rt, when not nil, is the chain's trace.
+func (tx *transaction) runRule(r, first *rule, rt *RuleTrace) bool {
+	var lt *LinkTrace
+	if rt != nil {
+		lt = tx.traceLink(rt, r)
+	}
 	if r.always {
+		if lt != nil {
+			lt.Matched = true
+		}
 		tx.onMatch(r, first, nil)
 		return true
 	}
@@ -211,6 +245,9 @@ func (tx *transaction) runRule(r, first *rule) bool {
 	matched := false
 	test := func(name, value string) {
 		res := r.op.Match(value, expand)
+		if lt != nil {
+			lt.add(name, value, res.Matched)
+		}
 		if !res.Matched {
 			return
 		}
@@ -239,6 +276,9 @@ func (tx *transaction) runRule(r, first *rule) bool {
 		}
 		test(v.name, value)
 	}
+	if lt != nil {
+		lt.Matched = matched
+	}
 	return matched
 }
 
@@ -262,6 +302,11 @@ func (tx *transaction) onMatch(r, first *rule, captures []string) {
 	}
 	tx.removedTargets = append(tx.removedTargets, r.removals...)
 	tx.removedRules = append(tx.removedRules, r.ruleRemovals...)
+	if tx.trace != nil {
+		for range r.ruleRemovals {
+			tx.removedBy = append(tx.removedBy, first.id)
+		}
+	}
 	if r.bodyFormat != "" {
 		tx.bodyFormat = r.bodyFormat
 	}

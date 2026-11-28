@@ -1671,6 +1671,17 @@ All five stages of [docs/development-plan-marks-users.md](docs/development-plan-
 
 **Next in the order:** the user's choice: a false positive turned into an exception (with a preview and a history), settings pages, more views, or the response rules (K8) and alerts by webhook and syslog.
 
+### 11.43. A rule sandbox — 28 November 2026
+
+The user found the Test tab "so pale" and asked for "a little trying sandbox": rules added from the Rules tab, mixed, and tried against requests "to see how they work", with an extensive plan first. The plan, [docs/development-plan-rule-sandbox.md](docs/development-plan-rule-sandbox.md), has sixteen questions, X1–X16; on 28 November 2026 the user took every recommendation at once and said not to stop between stages:
+
+1. X1–X3: the Test tab grows into a Sandbox, its one-request test kept; a mix holds CRS rules, own rules on disk and pending, and draft rules written only in the sandbox; a new mix starts from the IDS's rules, empty, or one attack file.
+2. X4–X5: every rule in a mix runs whatever its level; the setup, common exceptions, level gates and score always run, and the two 922 rules that need another bring it.
+3. X6–X8: rules are added from the Rules tab (checkboxes, whole files, each rule's page); mixes are kept per user on the server; a mix has up to 50 requests with what each should give.
+4. X9–X11: a run shows each request with the mix and with the IDS's rules, the rules' counts, the score's build-up and a trace of why each rule did or did not match (an engine change, off unless asked); a mix tries the threshold, CRS settings and exceptions.
+5. X12–X15: a mix can be proposed as pending changes; Analyse files can run a mix; rules that combine other rules wait for a plan of their own; analysts and admins use it.
+6. X16: the stages follow each other, each committed when done; nothing is pushed until the user says so.
+
 ### 11.42. The Test tab's CRS rule picker — 24 November 2026
 
 The user found it confusing that choosing a CRS rule on the Test tab loaded its first test by itself, and asked to test every test, of one rule or of all rules. Every request the tab runs already goes through all rules of the chosen configuration; the CRS fields only load a ready request and its expected rule, and running many tests is what Analyse files does. One question, S5 of [docs/development-plan-test-tab.md](docs/development-plan-test-tab.md), with three options (a link to Analyse files, a second runner on the Test tab, no automatic loading only); the user chose the first on 24 November 2026.

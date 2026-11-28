@@ -1,0 +1,263 @@
+# Development plan: a rule sandbox on the Test tab
+
+Written: 24 November 2026. Status: decisions X1–X16 taken by the user on 28 November 2026, each the recommended option; being built, stage by stage.
+
+## 1. Why, and what was checked first (24 November 2026)
+
+1. The user's request: the Test tab is "so pale". It should become "a little trying sandbox" for "every rule combination": rules added from the Rules tab, then requests tried against the mixed rules, "to see how they work". An extensive plan first.
+2. What the Test tab does today (decisions S1–S5, N8, N9):
+   - one request at a time, written as raw HTTP text or loaded from a built-in example, a CRS test (by rule) or an own rule;
+   - it runs against all rules of one chosen configuration, at its level or another, with the pending changes of one object or as on disk;
+   - the answer: the verdict, the score against the threshold, every finding with its matched value, the profile's findings, what the engine read, the answer as JSON. Nothing is kept.
+3. What the engine already allows, without a change (`internal/engine/tuning.go`): a `TuningSpec` per request holds a paranoia level, TX settings that win over CRS's defaults (such as the threshold), variables a rule skips, and rules that do not run (`Off`). The same prepared rule set serves every tuning. A mix of rules can therefore be "the configuration's rules with every rule not in the mix switched off". That costs milliseconds per request instead of building a new rule set, which takes 217 ms and keeps 13.4 MB (C2 of the test tab plan).
+4. What the engine does not have: a record of why a rule did or did not match. `EvaluateWith` keeps only the matches, the TX variables and the request read (`internal/engine/transaction.go`). Its loop is small (`runPhase`, `runChain`, `runRule`), so an optional trace is a contained change. The engine is shared by `ids-live` and `ids-offline`, so the change must leave their output and speed as they are.
+5. Can CRS's rules be mixed freely? A scan of the 14 attack files (911–944, 286 detection rules: 160 at paranoia level 1, 85 at level 2, 32 at level 3, 9 at level 4) found only two detection rules that read a TX variable another detection rule sets: 922100 needs 922160, and 922150 needs 922140 (multipart header counters). Every detection rule depends on three kinds of rules that are not detection:
+   - the setup rules (901), which set the thresholds, the allowed methods and the other settings;
+   - the level gates (such as 942011–942018), which skip a file's rules above the level by `skipAfter`;
+   - the score (949), which adds up `tx.inbound_anomaly_score_plN` and compares it with the threshold.
+   So a mix is sound when these always run. Rule 905's common exceptions are of the same kind.
+6. Requests that could come from the records: a record keeps the request line, three headers (User-Agent, Referer, Content-Type) and secrets masked as `[masked]`; all headers and the body only for alerts and only when `full_requests` is on (`docs/records-format.md`, R4). An alert loaded into the sandbox is therefore a request like the one sent, not the same one, and the plan must say so on the page.
+7. Others offer this kind of tool:
+   - Coraza lists a Playground, "a sandbox rule testing web interface" ([README](https://cdn.jsdelivr.net/gh/corazawaf/coraza@main/README.md));
+   - the CRS sandbox answers a request with the rules that matched, at a paranoia level and on a backend chosen by header ([CRS docs](https://coreruleset.org/docs/6-development/6-4-using-the-crs-sandbox/));
+   - Wazuh's dashboard has Tools › Ruleset test (`wazuh-logtest`): sample logs in, the decoders and rules that matched out, with a verbose mode for debugging a rule and sessions that keep the loaded rules ([Wazuh docs](https://documentation.wazuh.com/current/user-manual/ruleset/testing.html));
+   - Elastic Security's rule preview runs a rule over a past time range before it is turned on, to see what it would have matched, without making alerts ([Elastic docs](https://www.elastic.co/docs/solutions/security/detect-and-alert/validate-and-test-rules)).
+   None of them shows a mix of chosen rules side by side with the rules in use, or why each rule did not match; those two are what this plan adds.
+
+## 2. Questions
+
+Each question has options, the first one recommended. On 28 November 2026 the user took every recommendation at once: "okay do your recomendations and start the plan dont stop".
+
+X1. Where the sandbox lives.
+
+1. The Test tab grows into the sandbox. Its one-request test stays as it is today, as the first view; beside it, mixes of rules with sets of requests. The tab is renamed "Sandbox" in the navigation, and `/test` keeps working.
+2. A new page, "Sandbox", beside an unchanged Test tab.
+3. Inside Analyse files, as a third source of rules.
+
+Recommendation: 1. The Test tab already has the configuration, the examples, the CRS tests and the own rules a sandbox needs; two pages would split them.
+
+Decided by the user on 28 November 2026: 1.
+
+X2. What a mix of rules can hold.
+
+1. CRS rules (one by one, a whole attack file such as 942 "SQL injection", or every rule of a level), own rules as they are on disk, own rules waiting as pending changes, and draft rules written only in the sandbox (the own-rule form and its text, checked as own rules are, N4), never applied.
+2. The same without draft rules.
+3. CRS rules and own rules on disk only.
+
+Recommendation: 1, with draft rules in a later stage. A draft rule is the quickest way to see a new rule beside CRS's before anyone proposes it.
+
+Decided by the user on 28 November 2026: 1.
+
+X3. What a new mix starts from.
+
+1. A choice: the rules the IDS runs now (its configuration at its level, the mix then switches rules off and on), an empty mix, or one attack file.
+2. Always the rules the IDS runs.
+3. Always empty.
+
+Recommendation: 1.
+
+Decided by the user on 28 November 2026: 1.
+
+X4. Paranoia levels in a mix.
+
+1. Every rule in the mix runs, whatever its level; the rule shows its level, and the comparison (X9) says which ones the IDS would not run at its own level. The sandbox runs at level 4 with every rule outside the mix switched off, so the level gates let every chosen rule through and 949 counts every score.
+2. The mix has a level, as a configuration has; a chosen rule above it does not run and is marked, with a button to raise the level.
+
+Recommendation: 1. It is what "every rule combination" asks for, and the comparison keeps the IDS's own view in sight.
+
+Decided by the user on 28 November 2026: 1.
+
+X5. The rules that always run.
+
+1. The setup rules (901), the common exceptions (905), the level gates and the score (949) always run and are listed apart, each with why; adding 922100 or 922150 adds the rule it needs, with a note.
+2. The same, and an "expert" switch to turn them off too, with a warning that the score and settings may then be wrong.
+
+Recommendation: 1. Without them no rule's answer means what it means in the IDS.
+
+Decided by the user on 28 November 2026: 1.
+
+X6. Adding rules from the Rules tab.
+
+1. A checkbox on each row of the Rules page with a bar "Add 3 rules to the sandbox" (Carbon's batch actions), the same for a whole attack file, and "Add to the sandbox" on each rule's page; the bar asks which mix when there are several. The navigation shows the open mix and its count of rules.
+2. Only "Add to the sandbox" on each rule's page.
+
+Recommendation: 1.
+
+Decided by the user on 28 November 2026: 1.
+
+X7. Where mixes are kept.
+
+1. On the dashboard's server, per user, in its state folder (`sandboxes/<user>.json`): several named mixes, each with its rules, settings and requests, seen only by that user; at most 20 mixes and 4 MB per user. This changes one thing the Test tab promised (C1): the requests a user saves in a mix are kept, in the state folder.
+2. In the browser only: nothing kept on the server, lost in another browser or after clearing the site's data.
+3. On the server, shared by every user.
+
+Recommendation: 1. The dashboard is used from more than one device (home network and NetBird), and a request saved in a mix is the user's own choice to keep.
+
+Decided by the user on 28 November 2026: 1.
+
+X8. Requests in a mix.
+
+1. A set of up to 50 requests per mix, each with a name and, optionally, what it should give: an alert, no alert, or these rules. Sources: written by hand, the built-in examples, the CRS tests of the rules in the mix (added with the rule if wanted), an own rule's written request (N9), an alert from the records (as close as its record allows, item 6 of section 1), and files of the example folder. The one-request view's request can be added to a mix.
+2. One request at a time, as today.
+
+Recommendation: 1. "To see how they work" needs attacks and normal requests side by side.
+
+Decided by the user on 28 November 2026: 1.
+
+X9. What a run shows.
+
+1. A table of the mix's requests: for each, the score against the threshold, the alert, the rules that matched, and whether it gave what was expected; beside it the same request with the IDS's rules (the comparison: "your mix: 5, alert; the IDS: 23, alert"). Under the table, for the mix: each rule and how many requests it matched, and the rules that matched only requests other rules matched too. A request opens to the score's build-up (each rule's points up to the threshold) and the trace (X10).
+2. The table without the comparison and the counts.
+3. One request's answer, as today.
+
+Recommendation: 1.
+
+Decided by the user on 28 November 2026: 1.
+
+X10. Why a rule matched or did not: the trace.
+
+1. An optional trace in the engine, off unless asked; only the sandbox asks. For each rule of the mix: not run (above the level, switched off, skipped by a gate, or taken out by another rule's `ctl`, naming it), run without a match (the variables it tested and each value after its transformations), or matched (the value, and what it added to the score); for a chain, which link failed. `ids-live` and `ids-offline` pass no trace, so their output stays byte for byte the same and their speed within the benchmark's noise; both are checked.
+2. No engine change: only the rules that matched are explained, from what the answer has today.
+
+Recommendation: 1. The trace is what makes the sandbox more than a list of matches.
+
+Decided by the user on 28 November 2026: 1.
+
+X11. Settings tried in a mix.
+
+1. The threshold, the CRS settings a configuration may set (such as `allowed_methods`), and exceptions (a variable a rule skips), all through the tuning, with no rule set built.
+2. The threshold only.
+
+Recommendation: 1. Each is what a profile or a configuration can change, so a mix can try it before it is proposed.
+
+Decided by the user on 28 November 2026: 1.
+
+X12. From a mix to the IDS.
+
+1. "Propose as changes": the differences between the mix and the IDS's rules become pending changes through the existing change path (W7–W11, N7): rules switched off or back on for every application or one, exceptions, settings, and draft rules as own-rule proposals, with the preview and the admin's approval as for any change. Nothing is applied from the sandbox itself.
+2. Nothing: the sandbox only tries.
+
+Recommendation: 1, as the last stage.
+
+Decided by the user on 28 November 2026: 1.
+
+X13. A mix on many requests.
+
+1. Analyse files gains "with the rules of a mix": the example folder's files (all 5,072 CRS tests) or uploaded files run with the mix, in the background as today, and its expectations count as today.
+2. Only the mix's own requests (X8).
+
+Recommendation: 1.
+
+Decided by the user on 28 November 2026: 1.
+
+X14. Rules that combine other rules ("alert when 942100 and 920273 both match").
+
+1. Later, with a plan of its own: such a rule reads other rules' results, which an own rule may not do (N4), and SecLang has no standard way to say it.
+2. Now, as a new kind of own rule.
+
+Recommendation: 1.
+
+Decided by the user on 28 November 2026: 1.
+
+X15. Who uses the sandbox.
+
+1. Analysts and admins, as the Test tab; viewers do not see it.
+2. Admins only.
+
+Recommendation: 1.
+
+Decided by the user on 28 November 2026: 1.
+
+X16. How the work goes.
+
+1. As for own rules: stage 1 (the engine's trace) with a pause for the user's review, then the other stages one after another, each committed when done; nothing pushed until the user says so.
+2. A pause for review after every stage.
+
+Recommendation: 1.
+
+Decided by the user on 28 November 2026: 1, without the pause: the user said "okay do your recomendations and start the plan dont stop", so every stage follows the one before, each committed when done.
+
+## 3. The design, if every recommendation is taken
+
+### The page
+
+```
+Sandbox                                                     ⓘ
+[ One request ]  [ Mixes ]                                   ← tabs
+──────────────────────────────────────────────────────────────
+Mix: SQL injection, level 1 only ▾   New  Duplicate  Delete
+┌ Rules (12) ─────────┬ Requests (6) ───────────┬ Settings ─┐
+│ ✓ 942100 SQLi (libin│ ✓ union select   alert  │ Threshold │
+│ ✓ 942190 MSSQL ...  │ ✓ login form     no alert│ 5         │
+│ + 3 own, 1 draft    │ + add …                 │ Exceptions│
+│ Always: 901 905 949 │                         │           │
+└─────────────────────┴─────────────────────────┴───────────┘
+[ Run the mix ▶ ]   compared with: lab-site.json · level 1
+
+Request         Expected   Mix: score  Alert  IDS: score  Rules (mix)
+union select    alert      15 / 5      yes    23 / 5      942100 942190 +1
+login form      no alert    0 / 5      no      5 / 5  ✗   –
+…
+Rules of the mix: 942100 matched 4 of 6 · 942190 3 of 6 · 942360 0 of 6
+```
+
+A request opens to its score's build-up (942100 +5, 942190 +5, 942360 +5: 15 against 5) and the trace, rule by rule.
+
+### The server
+
+1. `internal/engine`: an optional `Trace` passed to `EvaluateWith` (or a new `EvaluateTraced`), filled only when not nil, with a size limit (values cut at 256 bytes, at most 64 values per rule, at most 1 MB per request).
+2. `internal/dashboard/sandbox.go` (new): the mixes per user (read, write, limits, a file lock as for `users.json`); a mix turned into a tuning (`Off` = every detection rule outside the mix, level 4, the settings and skips of X11); a run of the mix's requests in the tester's two slots, each also run with the IDS's rules for the comparison; the routes `GET/PUT/DELETE /api/sandbox/...`, analysts and admins.
+3. Draft rules: a configuration built in memory with the own-rules file plus the drafts, through the configuration's reader, as the Test tab builds one with pending changes (N8); kept among the tester's prepared rule sets.
+4. `docs/dashboard-state.md` gains the sandbox file.
+
+### Limits and safety
+
+1. Nothing in the sandbox changes the IDS: no configuration, profile or record is written; a proposal (X12) goes through the change path like any other.
+2. A request is never sent anywhere (C4); values are shown as text only (C5).
+3. The trace costs nothing when it is not asked for, and is checked to change no output of `ids-offline`.
+4. Limits: 20 mixes and 4 MB per user, 50 requests per mix of at most 1 MiB each (C3), drafts compiled and kept like the other prepared rule sets (at most 4).
+
+## 4. Stages
+
+1. The engine's trace, with tests, and the proof that `ids-offline`'s output and speed are unchanged.
+2. The sandbox on the server: mixes kept per user, a mix as a tuning, runs with the comparison, the API, and its tests.
+3. The page: the Mixes tab (rules, requests, settings), the run's table, the build-up and the trace.
+4. The Rules tab: checkboxes and the bar, a whole attack file, the rule page's button, the open mix in the navigation.
+5. Draft rules in a mix.
+6. "Propose as changes" and Analyse files with a mix.
+7. The close: the documents, a browser round in a sandbox as each role, light and dark, phone width, `tools/spacing-check.js`.
+
+## 5. Checks
+
+1. `gofmt -l .`, `go vet ./...`, `go test ./...`; `go test -race` for the engine and the dashboard, each alone (they are slow beside the other tests).
+2. Nothing changes without the sandbox: `ids-offline`'s output byte for byte the same for the CRS tests and the CSIC requests, the same fingerprints, and the engine's benchmark within its noise with no trace.
+3. A mix equal to the IDS's rules gives exactly the Test tab's answer for the 5,066 CRS tests that raw text can hold.
+4. A mix of one rule, run on that rule's CRS tests, matches that rule wherever its test expects it; the 922 pairs come together.
+5. The trace of every matched rule names the value the finding names; the trace of a rule above the level, switched off or skipped by a gate says so.
+6. Every route as each role; the limits; another user's mix is never seen or changed.
+7. The user's `records/` folder, configurations and profiles unchanged; sandbox runs use a sandbox dashboard with its own state and records folders.
+
+## 6. Progress
+
+| Step | Status |
+| --- | --- |
+| Decisions X1–X16 | All decided on 28 November 2026 |
+| 1. The engine's trace | Done 28 November 2026 |
+| 2. The sandbox on the server | Under way |
+| 3. The page | Not started |
+| 4. The Rules tab | Not started |
+| 5. Draft rules | Not started |
+| 6. Proposals and Analyse files | Not started |
+| 7. The close | Not started |
+
+## 7. Notes from the work
+
+Stage 1, the engine's trace, 28 November 2026:
+
+1. `internal/engine/trace.go`: `EvaluateTraced(req, tuning, trace)` fills a `Trace` with one entry per chain, in the order the rules came: matched, no match, skipped (by the `skipAfter` of rule `By`, such as a level gate), off (the tuning) or removed (by the `ctl` of rule `By`). A chain that ran lists each of its rules that ran, with the operator as written (its argument cut at 200 bytes), the transformations, and every value tested after them, with whether it matched; when the chain did not match, the last rule listed is the one that failed. A matched chain says what it added to the inbound anomaly score (the sum of `tx.inbound_anomaly_score_pl1` to `pl4`). `Only` limits the trace to some rules; every rule still runs.
+2. Limits: a value is cut at 256 bytes (not inside a character), at most 64 values per rule are listed and the rest counted.
+3. `Evaluate` and `EvaluateWith` pass no trace; the only additions on their path are a check for a trace where a rule is skipped or runs, and the number of the rule whose `skipAfter` is in force. The operators' texts are kept beside the rules (`RuleSet.opTexts`), not in them, so the rules stay as small as before.
+4. Tests (`trace_test.go`): every outcome on a small rule file (a value after `t:lowercase`, a chain whose second rule fails, a skip, a removal by `ctl`, a rule switched off, a `SecAction`), the result unchanged by a trace, `Only`, the limits; with CRS at level 4, all 5,072 CRS tests give the same matches and variables with and without a trace, and each finding is a matched rule of the trace with its value; at level 1, rule 942101 (level 2, phase 1) is skipped by its gate, 942013.
+5. `ids-offline`'s output is the same as before the change (a build of `d45ad19`) apart from the records folder and the run id: with `crs-first-engine.json` at levels 1 and 4, `crs-tests.json` at 4 and `csic-shop.json`, on all of `testdata/requests` (the summaries), and file by file with `crs-tests.json`, `-json -show-values` (296 files, 35,836 findings with their values). The CSIC requests are not on this machine (the `ids-model` data is missing), so they were not run.
+6. Speed, the engine's benchmarks, three rounds of two runs each, old and new in turn: with a tuning (as every request of an application runs) the five requests are within 0.4% of before (−0.1% to +0.4%); without one, the four small requests are 0.6% to 0.8% slower (about 6 µs of 0.7 to 1.3 ms) and the large form 0.8% faster. A first version kept the operator's text in every rule and was up to 1.2% slower; moving it beside the rules brought it to this.
+7. The checks: `gofmt`, `go vet ./...`, `go test ./...`. The user's `records/records.jsonl` is unchanged (1,049 lines, 2,073,205 bytes).
