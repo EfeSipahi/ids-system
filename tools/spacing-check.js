@@ -11,8 +11,9 @@
 
    It visits every page at 1366 and 1920 pixels in light, and at 1366 in
    dark, opens the own-rule form on Rules and runs one request on the
-   Test tab, and runs and traces the open mix of the sandbox; it changes
-   nothing (no change is added, applied or marked). It returns a report:
+   Test tab, runs and traces the open mix of the sandbox and lists the
+   changes it gives; it changes nothing (no change is added, applied or
+   marked). It returns a report:
    "No findings", or each finding with its page and the views it was seen
    in. Every number it expects is a value of the Spacing section; a new
    kind of page part gets its value there first. */
@@ -262,6 +263,14 @@ async (mcpPage) => {
             await page.waitForTimeout(500);
             note("/sandbox, a request traced", view, await page.evaluate(measure));
           }
+        }
+        // The changes the mix gives (X12): listing them adds none.
+        const list = page.locator("section.card button", { hasText: "List the changes" });
+        if (await list.count()) {
+          await list.first().click();
+          await page.waitForSelector(".proposal-group, .proposal-notes, .card .empty", { timeout: 15000 }).catch(() => {});
+          await page.waitForTimeout(300);
+          note("/sandbox, the changes of the mix listed", view, await page.evaluate(measure));
         }
       }
     }

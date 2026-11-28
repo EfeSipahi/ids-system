@@ -636,6 +636,172 @@ func TestSandboxDrafts(t *testing.T) {
 	}
 }
 
+// X12: a mix's differences become changes through the change path: an
+// analyst's proposals, an admin's pending changes; switching rules off is
+// chosen only by the user, and the application's exceptions stay.
+func TestSandboxPropose(t *testing.T) {
+	d, sessions, path := controlDashboard(t)
+	analyst, admin := sessions[RoleAnalyst], sessions[RoleAdmin]
+	var err error
+	if d.srv.test, err = newTester(path, []string{path, crsFirst}, "", d.clock.now); err != nil {
+		t.Fatal(err)
+	}
+	before := read(t, path)
+	m := newMix(t, d, analyst, map[string]string{"name": "shop"})
+	// The mix starts at the configuration's level, 1; the shop runs 2.
+	m.Rules = append(slices.DeleteFunc(m.Rules, func(id int) bool { return id == 942100 || id == 942190 }), 942200, 932350)
+	m.Skips = map[string][]string{"942200": {"ARGS:q"}, "932350": {"ARGS_NAMES:id"}}
+	m.Settings = map[string]string{"arg_length": "400", "crs_validate_utf8_encoding": "0"}
+	m.Threshold = 10
+	form := adminForm()
+	text, err := ownText(99999, form)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m.Drafts = []sandboxDraft{{ID: 99999, Text: text}}
+	m = saveMix(t, d, analyst, m)
+
+	type proposal struct {
+		Changes []mixChange `json:"changes"`
+		Notes   []string    `json:"notes"`
+		Apps    []string    `json:"applications"`
+	}
+	list := func(session *http.Cookie, to string) proposal {
+		t.Helper()
+		w := d.do("GET", "/api/sandbox/"+m.ID+"/proposal?to="+to, nil, session)
+		var p proposal
+		decode(t, w, &p)
+		if w.Code != 200 {
+			t.Fatalf("proposal for %s: %d %s", to, w.Code, w.Body)
+		}
+		return p
+	}
+	find := func(p proposal, key string) *mixChange {
+		for i := range p.Changes {
+			if p.Changes[i].Key == key {
+				return &p.Changes[i]
+			}
+		}
+		return nil
+	}
+
+	// For the shop: its level-2 rules and the two left out are listed off,
+	// not chosen; a skip only adds (932350 skips ARGS_NAMES:id already);
+	// the settings that differ; the draft as a new own rule.
+	shop := list(analyst, "app:csic-shop")
+	if off := find(shop, "off:942100"); off == nil || off.Chosen || off.Change.Kind != kindRuleOff || off.Object != "app:csic-shop" || off.What != "Rule 942100 off for csic-shop" {
+		t.Errorf("942100 off: %+v", off)
+	}
+	if skip := find(shop, "skip:942200"); skip == nil || !skip.Chosen || !slices.Equal(skip.Change.Targets, []string{"ARGS:q"}) {
+		t.Errorf("942200's skip: %+v", skip)
+	}
+	if c := find(shop, "skip:932350"); c != nil {
+		t.Errorf("a skip the shop has already: %+v", c)
+	}
+	if c := find(shop, "setting:arg_length"); c == nil || !c.Chosen || *c.Change.Value != "400" {
+		t.Errorf("arg_length: %+v", c)
+	}
+	if c := find(shop, "setting:"+thresholdSetting); c != nil {
+		t.Errorf("the threshold, which no profile sets: %+v", c)
+	}
+	if c := find(shop, "setting:crs_validate_utf8_encoding"); c != nil {
+		t.Errorf("a setting the shop has already: %+v", c)
+	}
+	draft := find(shop, "draft:99999")
+	if draft == nil || !draft.Chosen || draft.Object != objectGlobal || draft.Change.Own == nil || draft.Change.Text != "" || draft.Cannot != "" {
+		t.Errorf("the draft: %+v", draft)
+	}
+	if !slices.ContainsFunc(shop.Notes, func(n string) bool {
+		return strings.Contains(n, "the exceptions of csic-shop stay") && strings.Contains(n, "rule 932350 skips ARGS_NAMES:id, ARGS_NAMES:pwd")
+	}) ||
+		!slices.ContainsFunc(shop.Notes, func(n string) bool { return strings.Contains(n, "restricted_headers_extended") }) ||
+		!slices.ContainsFunc(shop.Notes, func(n string) bool { return strings.Contains(n, "threshold of 10") }) {
+		t.Errorf("the notes: %q", shop.Notes)
+	}
+
+	// For every application an analyst can't switch rules off.
+	global := list(analyst, "global")
+	if c := find(global, "off:942100"); c == nil || c.Change.Kind != kindExclude || c.Cannot == "" || c.Chosen {
+		t.Errorf("942100 for every application: %+v", c)
+	}
+	if !slices.ContainsFunc(global.Notes, func(n string) bool { return strings.Contains(n, "are an application's") }) {
+		t.Errorf("the notes for every application: %q", global.Notes)
+	}
+
+	propose := func(session *http.Cookie, to, reason string, keys ...string) (int, []mixProposed, string) {
+		w := d.postJSON("/api/sandbox/"+m.ID+"/propose", map[string]any{"to": to, "keys": keys, "reason": reason}, session)
+		var a struct {
+			Done []mixProposed `json:"done"`
+		}
+		json.Unmarshal(w.Body.Bytes(), &a)
+		return w.Code, a.Done, w.Body.String()
+	}
+	if code, _, body := propose(analyst, "app:csic-shop", "", "skip:942200"); code != 400 || !strings.Contains(body, "give a reason") {
+		t.Errorf("no reason: %d %s", code, body)
+	}
+	if code, _, body := propose(analyst, "app:csic-shop", "x", "off:1"); code != 409 {
+		t.Errorf("a key the list lacks: %d %s", code, body)
+	}
+	code, done, body := propose(analyst, "app:csic-shop", "Tried in the sandbox", "off:942100", "skip:942200", "setting:arg_length", "draft:99999")
+	if code != 200 || len(done) != 4 {
+		t.Fatalf("propose: %d %s", code, body)
+	}
+	for _, x := range done {
+		if x.Error != "" || !x.Proposal {
+			t.Errorf("proposed: %+v", x)
+		}
+	}
+	if done[3].What != "Own rule 1000, CRITICAL, for every request: Admin pages reached from outside the office" || done[3].Object != objectGlobal {
+		t.Errorf("the draft proposed: %+v", done[3])
+	}
+	shopPending, err := d.srv.control.pending("app:csic-shop")
+	if err != nil || len(shopPending) != 3 || shopPending[0].Reason != "Tried in the sandbox" || shopPending[0].User != "ana" {
+		t.Errorf("the shop's pending changes: %+v %v", shopPending, err)
+	}
+	if read(t, path) != before {
+		t.Error("the configuration changed")
+	}
+
+	// An admin's changes are pending changes; a draft written as text
+	// takes the next own-rule number.
+	adminMix := newMix(t, d, admin, map[string]string{"name": "admin's"})
+	asText := strings.Replace(strings.Replace(text, "99999", "99990", 1), "msg:'Admin pages", "msg:'Text admin pages", 1)
+	if formed, _ := formOf(99990, asText); formed != nil {
+		asText = strings.Replace(asText, "t:none,", "t:none,t:lowercase,", 1)
+	}
+	adminMix.Drafts = []sandboxDraft{{ID: 99990, Text: asText}}
+	adminMix.Rules = slices.DeleteFunc(adminMix.Rules, func(id int) bool { return id == 942100 })
+	adminMix = saveMix(t, d, admin, adminMix)
+	m = adminMix
+	ap := list(admin, "global")
+	if c := find(ap, "draft:99990"); c == nil || c.Change.Own != nil || c.Cannot != "" {
+		t.Fatalf("a text draft for an admin: %+v", c)
+	}
+	if c := find(ap, "off:942100"); c == nil || c.Cannot != "" {
+		t.Errorf("942100 for every application, for an admin: %+v", c)
+	}
+	code, done, body = propose(admin, "global", "Tried", "off:942100", "draft:99990")
+	if code != 200 || len(done) != 2 || done[0].Error != "" || done[0].Proposal || done[1].Error != "" {
+		t.Fatalf("an admin's: %d %s", code, body)
+	}
+	global2, _ := d.srv.control.pending(objectGlobal)
+	i := slices.IndexFunc(global2, func(c pendingChange) bool {
+		return c.Kind == kindOwnRuleAdd && c.Text != "" && strings.Contains(c.Text, "Text admin pages")
+	})
+	if i < 0 || global2[i].Rule != 1001 || !strings.Contains(global2[i].Text, "id:1001") || strings.Contains(global2[i].Text, "99990") {
+		t.Errorf("the text draft added: %+v", global2)
+	}
+
+	// Only the IDS's configuration's mixes.
+	other := newMix(t, d, analyst, map[string]string{"name": "other", "config": "crs-first-engine.json", "from": "empty"})
+	if w := d.do("GET", "/api/sandbox/"+other.ID+"/proposal?to=global", nil, analyst); w.Code != 409 || !strings.Contains(w.Body.String(), "only a mix of the IDS's configuration") {
+		t.Errorf("another configuration's mix: %d %s", w.Code, w.Body)
+	}
+	if read(t, path) != before {
+		t.Error("the configuration changed")
+	}
+}
+
 // crsExamples are the CRS tests that raw text can hold, as the sandbox
 // reads them.
 func crsExamples(t *testing.T, rs *ruleSet) (list []offline.Example, texts []sandboxRequest) {

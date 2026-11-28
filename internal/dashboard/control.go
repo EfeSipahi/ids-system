@@ -554,27 +554,24 @@ func checkChange(object string, ch *pendingChange) error {
 	return nil
 }
 
-// prepareOwn gives an own-rule change what it needs from the files and the
-// object's other pending changes (list): a new rule its number (N3), a
-// rule of the form its text, and each its What. The rule must be there
-// to be changed or removed, and a new one's number free.
-func (c *control) prepareOwn(object string, list []pendingChange, ch *pendingChange) error {
+// ownNumbers returns the own rules of the object's files with the changes
+// of list made, and the numbers own rules have had: on disk, in list, in
+// those files, and those the records and the versions know, so that a
+// removed rule's number is not given again.
+func (c *control) ownNumbers(object string, list []pendingChange) (now []engine.OwnRule, onDisk, pending, have, known []int, err error) {
 	b, err := c.build(object, list)
 	if err != nil {
-		return err
+		return nil, nil, nil, nil, nil, err
 	}
-	now, err := engine.ReadOwnRules(b.product.Config)
-	if err != nil {
-		return fmt.Errorf("the own rules can't be read: %w", err)
+	if now, err = engine.ReadOwnRules(b.product.Config); err != nil {
+		return nil, nil, nil, nil, nil, fmt.Errorf("the own rules can't be read: %w", err)
 	}
-	var onDisk []int
 	if p, err := config.Load(c.path); err == nil {
 		rules, _ := engine.ReadOwnRules(p.Config)
 		for _, r := range rules {
 			onDisk = append(onDisk, r.ID)
 		}
 	}
-	var pending, have []int
 	for _, x := range list {
 		if slices.Contains(ownKinds, x.Kind) {
 			pending = append(pending, x.Rule)
@@ -583,9 +580,6 @@ func (c *control) prepareOwn(object string, list []pendingChange, ch *pendingCha
 	for _, r := range now {
 		have = append(have, r.ID)
 	}
-	// The numbers the records know, and those of every own rule a version
-	// wrote, so that a removed rule's number is not given again.
-	var known []int
 	if c.ownUsed != nil {
 		known = c.ownUsed()
 	}
@@ -597,6 +591,37 @@ func (c *control) prepareOwn(object string, list []pendingChange, ch *pendingCha
 				}
 			}
 		}
+	}
+	return now, onDisk, pending, have, known, nil
+}
+
+// nextOwn is the number the next new own rule gets (N3), with the pending
+// changes for every application as they are now.
+func (c *control) nextOwn() (int, error) {
+	if c.path == "" {
+		return 0, errNoConfig
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	p, err := c.readPending()
+	if err != nil {
+		return 0, err
+	}
+	_, onDisk, pending, have, known, err := c.ownNumbers(objectGlobal, p.Objects[objectGlobal])
+	if err != nil {
+		return 0, err
+	}
+	return nextOwnID(onDisk, pending, have, known)
+}
+
+// prepareOwn gives an own-rule change what it needs from the files and the
+// object's other pending changes (list): a new rule its number (N3), a
+// rule of the form its text, and each its What. The rule must be there
+// to be changed or removed, and a new one's number free.
+func (c *control) prepareOwn(object string, list []pendingChange, ch *pendingChange) error {
+	now, onDisk, pending, have, known, err := c.ownNumbers(object, list)
+	if err != nil {
+		return err
 	}
 	next, err := nextOwnID(onDisk, pending, have, known)
 	if err != nil && ch.Kind == kindOwnRuleAdd && ch.Own != nil {

@@ -1065,6 +1065,8 @@
   // ---- Settings: one application's (W3), and every application's (W4) ----
 
   // formRow is a label, its control and a line of help.
+  // sentence writes a note of the server, a clause, as a sentence.
+  const sentence = (n) => n ? n[0].toUpperCase() + n.slice(1) + "." : "";
   const formRow = (label, control, help) => el("label", { class: "form-row" }, el("span", { class: "field-label" }, label), control, help ? el("span", { class: "help" }, help) : null);
   // lines splits a list typed one per line, or with commas.
   const lines = (text) => text.split(/[\n,]/).map((x) => x.trim()).filter(Boolean);
@@ -1248,10 +1250,28 @@
     configSel.addEventListener("change", fillApps);
     fillApps();
     const writeSel = info.write ? el("select", { name: "write" }, option("", "Nothing: show the result only"), option("records", "A run of records, at the time of the analysis"), option("replay", "A replay: records at the requests' own times")) : null;
+    // The rules: the configuration's, or a mix of the sandbox's (X13).
+    const mixes = info.mixes || [];
+    const rulesSel = mixes.length ? el("select", { name: "rules" }, option("", "The configuration's"),
+      mixes.map((m) => option(m.id, `The mix ${m.name} · ${m.rules} ${m.rules === 1 ? "rule" : "rules"} · ${m.config}`))) : null;
+    const rulesRow = rulesSel ? formRow("Rules", rulesSel, "A mix of the sandbox runs its own rules, at every level, for every request, with its settings and exceptions, on its configuration.") : null;
     const fileRow = formRow("Request files", files, `JSON files in ids-offline's format, ${Math.round(info.max_bytes / (1 << 20))} MB at most together.`);
     const folderRow = formRow("Example files", folder, "Hold Ctrl to choose several.");
     const showSource = () => { fileRow.hidden = source.value !== "upload"; folderRow.hidden = source.value !== "folder"; };
     source.addEventListener("change", showSource);
+    const configRow = formRow("Configuration", configSel), levelRow = formRow("Paranoia level", levelSel),
+      appRow = formRow("Application", appSel, "By Host and path, as the IDS decides, or every request as one application's."),
+      writeRow = writeSel ? formRow("Write into the records", writeSel, "A run of records appears on every page, for everyone; ids-live must not be running, as one program writes the records folder at a time.") : null;
+    // A mix has its configuration and runs every rule of it for every
+    // request; its results are not written into the records.
+    const showRules = () => {
+      const m = rulesSel && rulesSel.value;
+      for (const row of [configRow, levelRow, appRow, writeRow]) if (row) row.hidden = !!m;
+    };
+    if (rulesSel) {
+      rulesSel.addEventListener("change", showRules);
+      if (mixes.some((m) => m.id === params.get("mix"))) rulesSel.value = params.get("mix");
+    }
     // The Test tab links here with a CRS rule's file, or * for every file,
     // and its configuration, level and application (S5); nothing starts
     // until Analyse is pressed.
@@ -1268,6 +1288,7 @@
     if (["1", "2", "3", "4"].includes(params.get("level"))) levelSel.value = params.get("level");
     if (params.get("application") && [...appSel.options].some((o) => o.value === params.get("application"))) appSel.value = params.get("application");
     showSource();
+    showRules();
     const start = el("button", { type: "button", class: "primary" }, "Analyse", icon("play"));
     const status = el("div", { "aria-live": "polite" });
     const resultBox = el("div", { class: "stack when-filled" });
@@ -1275,9 +1296,12 @@
     start.addEventListener("click", async () => {
       const form = new FormData();
       form.append("config", configSel.value);
-      form.append("level", levelSel.value);
-      form.append("application", appSel.value);
-      if (writeSel) form.append("write", writeSel.value);
+      if (rulesSel && rulesSel.value) form.append("mix", rulesSel.value);
+      else {
+        form.append("level", levelSel.value);
+        form.append("application", appSel.value);
+        if (writeSel) form.append("write", writeSel.value);
+      }
       if (source.value === "upload") for (const f of files.files) form.append("files", f, f.name);
       else for (const o of folder.selectedOptions) form.append("folder", o.value);
       start.disabled = true;
@@ -1306,7 +1330,7 @@
       if (j.running) {
         const bar = el("div", { class: "progress" }, el("div", { class: "bar" }));
         bar.firstChild.style.width = (j.total ? (100 * j.done / j.total).toFixed(1) : 0) + "%";
-        refill(status, card(null, el("p", {}, `Analysing ${nf.format(j.done)} of ${nf.format(j.total)} requests of ${j.files.length} ${j.files.length === 1 ? "file" : "files"}, with ${j.config}…`), bar,
+        refill(status, card(null, el("p", {}, `Analysing ${nf.format(j.done)} of ${nf.format(j.total)} requests of ${j.files.length} ${j.files.length === 1 ? "file" : "files"}, with ${j.mix ? "the mix " + j.mix + " of " : ""}${j.config}…`), bar,
           el("button", { type: "button", class: "small", onclick: async () => { try { await send("/api/analyse/stop", {}); } catch (err) { /* it ended */ } } }, "Stop", icon("stop"))));
         watch();
         return;
@@ -1377,15 +1401,19 @@
       refill(resultBox,
         j.error ? banner("error", "The analysis did not finish.", j.error) : null,
         j.stopped ? banner("warning", "Stopped.", `${nf.format(j.requests)} of ${nf.format(j.total)} requests were analysed before the stop.`) : null,
-        card(`${j.files.length} ${j.files.length === 1 ? "file" : "files"}, ${nf.format(j.requests)} requests, with ${j.config}`,
-          kv([["Started", `${fmtTime(j.started)} by ${j.user}`], ["Level", j.level ? String(j.level) : "as configured"], ["Application", j.application || "by Host and path"],
+        card(`${j.files.length} ${j.files.length === 1 ? "file" : "files"}, ${nf.format(j.requests)} requests, with ${j.mix ? "the mix " + j.mix : j.config}`,
+          kv([["Started", `${fmtTime(j.started)} by ${j.user}`],
+            ...(j.mix ? [["Rules", `the mix ${j.mix} of ${j.config}: ${count(j.mix_rules, "rule")}, at every level, for every request`]]
+              : [["Level", j.level ? String(j.level) : "as configured"], ["Application", j.application || "by Host and path"]]),
             ["Alerts", nf.format(j.alerts)], ["Expectations not met", nf.format(j.unmet)],
             ["Records", j.record_run ? [`${nf.format(j.written)} written as run `, el("code", {}, j.record_run.slice(0, 8)), j.write === "replay" ? ", a replay on the requests' own times" : ", at the time of the analysis"] : "none written"]]),
           j.summary.length ? el("div", { class: "table-wrap" }, el("table", { class: "wide summary" },
             el("thead", {}, el("tr", {}, head.map((h, i) => el("th", { class: i >= 2 ? "num" : "" }, h)))),
             el("tbody", {}, j.summary.map((g) => line(g.source, g.rule_status, g)), j.summary.length > 1 ? line("total", "", total, true) : null))) : null,
           el("p", { class: "muted" }, "Flagged: the score reached the threshold. Failed: a CRS test's expectation was not met although the whole request was inspected; not inspected: the body could not be read." +
-            (prof ? " Profile: requests with a profile finding; unknown path: of these, paths no endpoint takes; p. alerts: alerts because of a profile in alert mode; no app: requests of no application." : ""))),
+            (prof ? " Profile: requests with a profile finding; unknown path: of these, paths no endpoint takes; p. alerts: alerts because of a profile in alert mode; no app: requests of no application." : "")),
+          j.notes && j.notes.length ? el("ul", { class: "plain notes" }, j.notes.map((n) => el("li", { class: "muted" }, sentence(n)))) : null,
+          j.mix_id && j.user === me ? el("div", { class: "button-row" }, goLink("/sandbox?" + query({ mix: j.mix_id }), "The mix in the sandbox")) : null),
         card("Each request", el("div", { class: "inline-form" }, formRow("Show", filter)), table),
         card("Try pending changes on these requests",
           el("p", { class: "muted" }, "The preview of a change works it out from the records; a change that adds detection (a higher level, a rule back on, new CRS settings) needs requests. Here these requests run with the configuration as it is and as the pending changes would make it."),
@@ -1396,9 +1424,7 @@
     replace(el("div", { class: "stack" }, notice,
       card("What to analyse",
         el("div", { class: "form-grid analyse-form" },
-          formRow("From", source), fileRow, folderRow,
-          formRow("Configuration", configSel), formRow("Paranoia level", levelSel), formRow("Application", appSel, "By Host and path, as the IDS decides, or every request as one application's."),
-          writeSel ? formRow("Write into the records", writeSel, "A run of records appears on every page, for everyone; ids-live must not be running, as one program writes the records folder at a time.") : null),
+          formRow("From", source), fileRow, folderRow, rulesRow, configRow, levelRow, appRow, writeRow),
         el("div", { class: "form-actions" }, start)),
       status, resultBox), false);
     load();
@@ -3739,6 +3765,9 @@
     let making = !info.mixes.length, renaming = false, deleting = false, editing = null;
     // draftEditor is the open form of a draft rule: { rule, box }.
     let draftEditor = null;
+    // proposing is the open list of changes the mix gives (X12): { to,
+    // pr, chosen, reason, busy }.
+    let proposing = null;
     const maxDrafts = info.max_drafts;
     // A draft rule has no page of its own; ruleLink names it instead.
     const isDraft = (id) => !!mix && (mix.drafts || []).some((d) => d.id === id);
@@ -3766,7 +3795,7 @@
       answer = null;
       traced = null;
       stale = false;
-      editing = draftEditor = null;
+      editing = draftEditor = proposing = null;
       renaming = deleting = making = false;
       if (remember && info.open !== id) {
         try {
@@ -3838,7 +3867,7 @@
 
     function draw() {
       refill(box, mixBar(), making ? newMixCard() : null,
-        mix ? [rulesCard(), draftsCard(), requestsCard(), settingsCard(), runCard(), answer ? resultCards() : null, traced ? traceCard() : null] : null);
+        mix ? [rulesCard(), draftsCard(), requestsCard(), settingsCard(), runCard(), answer ? resultCards() : null, traced ? traceCard() : null, proposeCard()] : null);
       fitChips(box);
     }
 
@@ -4283,6 +4312,122 @@
             el("div", { class: "test-bar" }, field("Rule", skipRule), field("Variable", skipVar), button("Add", addSkip, "small", "add")))));
     }
 
+    // ---- From the mix to the IDS (X12) ----
+
+    // The groups of the changes a mix gives, in their order.
+    const proposalGroups = [
+      ["draft", "Draft rules, as new own rules", "For every application's changes: each gets the next own rule's number."],
+      ["skip", "Exceptions", "Each adds the places the mix skips to those the rule skips already."],
+      ["setting", "CRS settings", ""],
+      ["on", "Rules switched back on", () => "Rules of the mix the IDS has switched off. None is chosen at first: choose those you mean."],
+      ["off", "Rules switched off", (pr) => `The mix holds ${nf.format(pr.kept)} of the ${nf.format(pr.runs)} detection rules the IDS runs for ${reachName(pr.to)}; these are the others. A mix keeps the rules it started from, so none is chosen at first: choose those you mean to switch off.`],
+    ];
+
+    async function listProposal(to) {
+      proposing = Object.assign(proposing || { reason: "" }, { to, pr: null, error: "", busy: true });
+      draw();
+      try {
+        const pr = await api("/api/sandbox/" + encodeURIComponent(mix.id) + "/proposal?" + query({ to }));
+        if (!proposing || proposing.to !== to) return;
+        proposing.pr = pr;
+        proposing.chosen = new Set(pr.changes.filter((c) => c.chosen).map((c) => c.key));
+      } catch (err) {
+        if (err.message === "login required") return;
+        if (proposing) proposing.error = err.message;
+      }
+      if (!proposing) return;
+      proposing.busy = false;
+      draw();
+    }
+
+    async function propose() {
+      const p = proposing;
+      const keys = p.pr.changes.filter((c) => p.chosen.has(c.key)).map((c) => c.key);
+      p.busy = true;
+      draw();
+      let a;
+      try {
+        a = await send("/api/sandbox/" + encodeURIComponent(mix.id) + "/propose", { to: p.to, keys, reason: p.reason.trim() });
+      } catch (err) {
+        p.busy = false;
+        draw();
+        fail("Nothing was proposed")(err);
+        return;
+      }
+      const done = a.done.filter((x) => !x.error), failed = a.done.filter((x) => x.error);
+      const objects = [...new Set(done.map((x) => x.object))];
+      const where = (object) => object === "global" ? "/settings" : appLink(object.replace(/^app:/, ""));
+      const proposal = done.some((x) => x.proposal);
+      proposing = null;
+      draw();
+      say(failed.length ? "warning" : "success",
+        done.length ? `${count(done.length, "change")} ${proposal ? "proposed" : "added to the pending changes"}.` : "Nothing was proposed.",
+        proposal ? "An admin applies them, after their preview, or turns them down. Nothing changed in the mix." : done.length ? "They are applied with the others, after their preview. Nothing changed in the mix." : "",
+        done.length ? el("ul", { class: "plain" }, done.map((x) => el("li", {}, x.what))) : null,
+        failed.length ? el("div", {}, el("div", { class: "sub" }, `${count(failed.length, "change")} not added`),
+          el("ul", { class: "plain" }, failed.map((x) => el("li", {}, `${x.what}: ${x.error}`)))) : null,
+        objects.length ? el("div", { class: "button-row" }, objects.map((o) => goLink(where(o), `The pending changes for ${reachName(o)}`))) : null);
+      notice.scrollIntoView({ block: "nearest" });
+    }
+
+    function proposeCard() {
+      const c = configOf(mix.config);
+      if (!c || !c.ids) return null;
+      const lead = el("p", { class: "muted" }, adminRole
+        ? "The differences between the mix and the rules the IDS runs become pending changes, for every application or one, applied after their preview as any change is. Nothing is applied from here."
+        : "The differences between the mix and the rules the IDS runs become proposals, for every application or one; an admin applies them after their preview, or turns them down. Nothing is applied from here.");
+      if (!proposing) {
+        return el("section", { class: "card" }, el("h2", {}, "Propose as changes"), lead,
+          el("div", { class: "button-row" }, button(adminRole ? "List the changes" : "List the changes to propose", () => listProposal("global"), "small", "pending")));
+      }
+      const p = proposing;
+      const toSel = el("select", { name: "propose-to", "aria-label": "For" }, option("global", "Every application"),
+        ((p.pr && p.pr.applications) || []).map((a) => option("app:" + a, a)));
+      if (p.pr || p.error) toSel.value = p.to;
+      toSel.disabled = p.busy;
+      toSel.addEventListener("change", () => listProposal(toSel.value));
+      const close = button("Close", () => { proposing = null; draw(); });
+      const head = el("div", { class: "test-bar" }, field("For", toSel, "wide"));
+      if (p.error) return el("section", { class: "card" }, el("h2", {}, "Propose as changes"), lead, head,
+        banner("error", "The changes could not be listed.", p.error), el("div", { class: "button-row" }, close));
+      if (!p.pr) return el("section", { class: "card" }, el("h2", {}, "Propose as changes"), lead, head, el("p", { class: "muted" }, "Listing the changes…"));
+
+      const changes = p.pr.changes;
+      const sendButton = button("", propose, "small primary", "arrow--right");
+      const reason = el("input", { name: "propose-reason", value: p.reason, maxlength: 1000, autocomplete: "off", placeholder: "Tried in the sandbox with mix " + mix.name });
+      reason.addEventListener("input", () => { p.reason = reason.value; });
+      const needReason = () => changes.some((c) => p.chosen.has(c.key) && c.group !== "draft" && c.change.kind !== "rule_on" && c.change.kind !== "include");
+      const update = () => {
+        const n = p.chosen.size;
+        refill(sendButton, n ? (adminRole ? `Add ${count(n, "change")} to the pending changes` : `Propose ${count(n, "change")}`) : "Choose the changes", icon("arrow--right"));
+        sendButton.disabled = p.busy || !n;
+      };
+      const groups = proposalGroups.map(([g, title, about]) => {
+        const items = changes.filter((c) => c.group === g);
+        if (!items.length) return null;
+        const can = items.filter((c) => !c.cannot);
+        const boxes = items.map((c) => {
+          const b = el("input", { type: "checkbox", value: c.key, checked: p.chosen.has(c.key), disabled: !!c.cannot || p.busy });
+          b.addEventListener("change", () => { if (b.checked) p.chosen.add(c.key); else p.chosen.delete(c.key); update(); });
+          return b;
+        });
+        const all = (on) => { can.forEach((c) => { if (on) p.chosen.add(c.key); else p.chosen.delete(c.key); }); boxes.forEach((b) => { if (!b.disabled) b.checked = on; }); update(); };
+        return el("div", { class: "proposal-group" },
+          el("h3", {}, `${title} · ${items.length}`),
+          about ? el("p", { class: "muted" }, typeof about === "function" ? about(p.pr) : about) : null,
+          can.length > 1 ? el("div", { class: "button-row" }, button("Choose all", () => all(true), "link"), button("Choose none", () => all(false), "link")) : null,
+          el("ul", { class: "plain proposal-list" }, items.map((c, i) => el("li", {},
+            el("label", { class: "check-row" }, boxes[i], el("span", {}, c.what || c.key)),
+            c.cannot ? el("div", { class: "muted proposal-cannot" }, "Not for you: " + c.cannot) : null))));
+      });
+      update();
+      return el("section", { class: "card" }, el("h2", {}, "Propose as changes"), lead, head,
+        changes.length ? groups : el("p", { class: "empty" }, `The mix gives no change for ${reachName(p.to)}.`),
+        p.pr.notes.length ? el("div", { class: "proposal-notes" }, el("h3", {}, "What is not proposed"), el("ul", { class: "plain notes" }, p.pr.notes.map((n) => el("li", { class: "muted" }, sentence(n))))) : null,
+        changes.length ? el("div", { class: "test-bar" }, field(needReason() ? "Reason, shown next to each exception" : "Reason", reason, "wide")) : null,
+        el("div", { class: "button-row" }, changes.length ? sendButton : null, close));
+    }
+
     // ---- Running the mix ----
 
     const runButton = el("button", { type: "button", class: "primary" }, "Run the mix", icon("play"));
@@ -4295,7 +4440,8 @@
         el("div", { class: "test-run mix-run" }, runButton,
           el("span", { class: "muted" }, mix.requests.length
             ? `Each request runs twice: with the mix, and as the IDS runs it (${mix.config} as on disk, at level ${cat.level || (c && c.paranoia_level) || "?"}, each request's application by Host and path).`
-            : "Add a request to run the mix.")),
+            : "Add a request to run the mix."),
+          goLink("/analyse?" + query({ mix: mix.id }), "Run it on request files in Analyse files")),
         stale ? el("p", { class: "muted" }, "The mix changed after the results below; run it again.") : null);
     }
 

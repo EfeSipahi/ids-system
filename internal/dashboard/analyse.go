@@ -31,6 +31,7 @@ import (
 	"github.com/EfeSipahi/ids-system/internal/batch"
 	"github.com/EfeSipahi/ids-system/internal/config"
 	"github.com/EfeSipahi/ids-system/internal/engine"
+	"github.com/EfeSipahi/ids-system/internal/httpmodel"
 	"github.com/EfeSipahi/ids-system/internal/offline"
 	"github.com/EfeSipahi/ids-system/internal/profile"
 	"github.com/EfeSipahi/ids-system/internal/record"
@@ -84,7 +85,15 @@ type job struct {
 	Stopped bool      `json:"stopped,omitempty"`
 	Error   string    `json:"error,omitempty"`
 
-	Config      string   `json:"config"`
+	Config string `json:"config"`
+	// Mix names the sandbox's mix whose rules the analysis runs (X13 of
+	// docs/development-plan-rule-sandbox.md), with its number of rules
+	// and what the mix's run says of it.
+	Mix      string   `json:"mix,omitempty"`
+	MixID    string   `json:"mix_id,omitempty"`
+	MixRules int      `json:"mix_rules,omitempty"`
+	Notes    []string `json:"notes,omitempty"`
+
 	Level       int      `json:"level,omitempty"`
 	Application string   `json:"application,omitempty"`
 	Write       string   `json:"write,omitempty"`
@@ -106,6 +115,23 @@ type job struct {
 	cancel   context.CancelFunc
 	examples []queuedExample
 	surveys  map[string]*profile.Survey // by application
+	mix      *mixRules
+}
+
+// mixRules are a mix's rules and the tuning that runs only them; in are
+// the rules of the mix.
+type mixRules struct {
+	rules  *engine.RuleSet
+	tuning *engine.Tuning
+	in     map[int]bool
+}
+
+// analyseMix is a mix of the user's, which an analysis may run.
+type analyseMix struct {
+	ID     string `json:"id"`
+	Name   string `json:"name"`
+	Config string `json:"config"`
+	Rules  int    `json:"rules"`
 }
 
 // analyser runs one analysis at a time.
@@ -159,6 +185,8 @@ type analysePage struct {
 	MaxBytes int        `json:"max_bytes"`
 	Write    bool       `json:"write"`
 	Job      *job       `json:"job,omitempty"`
+	// Mixes are the user's mixes of the sandbox.
+	Mixes []analyseMix `json:"mixes"`
 }
 
 func (s *Server) apiAnalyse(w http.ResponseWriter, r *http.Request) {
@@ -166,6 +194,12 @@ func (s *Server) apiAnalyse(w http.ResponseWriter, r *http.Request) {
 		Write: allows(s.auth.users.role(s.auth.user(sessionToken(r))), RoleAdmin)}
 	if p.Configs == nil {
 		p.Configs = []analyseConfig{}
+	}
+	p.Mixes = []analyseMix{}
+	if sf, err := s.sandbox.read(s.sandboxUser(r)); err == nil {
+		for _, m := range sf.Mixes {
+			p.Mixes = append(p.Mixes, analyseMix{ID: m.ID, Name: m.Name, Config: m.Config, Rules: len(m.Rules) + len(m.Drafts)})
+		}
 	}
 	if s.test.dir != "" {
 		if files, err := s.test.files(); err == nil {
@@ -210,6 +244,24 @@ func (s *Server) apiAnalyseStart(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	cfgChoice := configs[ci]
+	var mix *sandboxMix
+	if id := get("mix"); id != "" {
+		sf, err := s.sandbox.read(user)
+		if err != nil {
+			s.writeTestError(w, err)
+			return
+		}
+		i := sf.find(id)
+		if i < 0 {
+			writeJSON(w, http.StatusNotFound, map[string]string{"error": fmt.Sprintf("you have no mix %q", id)})
+			return
+		}
+		mix = &sf.Mixes[i]
+		if get("level") != "" && get("level") != "0" || get("application") != "" || get("write") != "" {
+			badRequest(w, errors.New("a mix runs its own rules, at every level, for every request: choose no level or application, and nothing is written into the records"))
+			return
+		}
+	}
 	level := 0
 	if v := get("level"); v != "" && v != "0" {
 		if level, err = strconv.Atoi(v); err != nil || level < 1 || level > engine.MaxParanoiaLevel {
@@ -305,15 +357,39 @@ func (s *Server) apiAnalyseStart(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	cfg, err := config.Load(cfgChoice.path)
-	if err != nil {
-		badRequest(w, fmt.Errorf("%s does not load: %v", cfgChoice.Name, err))
-		return
+	var cfg *config.Product
+	var parsing httpmodel.Options
+	var run *mixRules
+	var notes []string
+	if mix != nil {
+		ms, err := s.sandboxSets(*mix)
+		if err != nil {
+			s.writeTestError(w, err)
+			return
+		}
+		tuning, in, missing, more, err := mixTuning(ms.mix.rules, *mix, ms.drafts)
+		if err != nil {
+			s.writeTestError(w, err)
+			return
+		}
+		run, parsing = &mixRules{ms.mix.rules, tuning, in}, ms.mix.parsing
+		notes = append(append(notes, ms.notes...), more...)
+		if len(missing) > 0 {
+			notes = append(notes, fmt.Sprintf("%d %s of the mix the configuration does not have: %v", len(missing), plural(len(missing), "rule", "rules"), missing))
+		}
+		notes = append(notes, "the expectations count as for the IDS: a request expected to match a rule the mix leaves out does not meet it")
+		cfgChoice = analyseConfig{Name: mix.Config}
+	} else {
+		if cfg, err = config.Load(cfgChoice.path); err != nil {
+			badRequest(w, fmt.Errorf("%s does not load: %v", cfgChoice.Name, err))
+			return
+		}
+		parsing = cfg.Parsing()
 	}
 	var order []queuedExample
 	var files []string
 	for _, in := range inputs {
-		examples, err := offline.LoadWith(bytes.NewReader(in.data), cfg.Parsing())
+		examples, err := offline.LoadWith(bytes.NewReader(in.data), parsing)
 		if err != nil {
 			badRequest(w, fmt.Errorf("%s: %v", in.name, err))
 			return
@@ -336,7 +412,10 @@ func (s *Server) apiAnalyseStart(w http.ResponseWriter, r *http.Request) {
 
 	j := &job{ID: strings.ToLower(rand.Text()[:10]), User: user, Started: s.now().UTC(), Running: true, Config: cfgChoice.Name,
 		Level: level, Application: app, Write: write, Files: files, Bytes: total, Total: len(order),
-		Summary: []batch.Group{}, Rows: []jobRow{}, examples: order, surveys: map[string]*profile.Survey{}}
+		Summary: []batch.Group{}, Rows: []jobRow{}, examples: order, surveys: map[string]*profile.Survey{}, mix: run, Notes: notes}
+	if mix != nil {
+		j.Mix, j.MixID, j.MixRules = mix.Name, mix.ID, len(mix.Rules)+len(mix.Drafts)
+	}
 	s.analyse.mu.Lock()
 	if s.analyse.job != nil && s.analyse.job.Running {
 		s.analyse.mu.Unlock()
@@ -358,24 +437,31 @@ func (a *analyser) run(ctx context.Context, j *job, cfg *config.Product, level i
 		j.Error, j.Running, j.Ended = err.Error(), false, a.now().UTC()
 		a.mu.Unlock()
 	}
-	if level != 0 {
-		cfg.ParanoiaLevel = level
-	}
-	rules, err := engine.Load(cfg.Config)
-	if err != nil {
-		fail(fmt.Errorf("the rules do not load: %w", err))
-		return
-	}
-	apps, err := profile.NewSet(rules, cfg.Applications, cfg.RequireProfile)
-	if err != nil {
-		fail(fmt.Errorf("the applications can't be prepared: %w", err))
-		return
-	}
+	var rules *engine.RuleSet
+	var apps *profile.Set
 	var forced *profile.App
-	if appName != "" {
-		forced = apps.ByName(appName)
+	profiled := false
+	if j.mix != nil {
+		// A mix's rules run for every request, with no application (X4).
+		rules = j.mix.rules
+	} else {
+		if level != 0 {
+			cfg.ParanoiaLevel = level
+		}
+		var err error
+		if rules, err = engine.Load(cfg.Config); err != nil {
+			fail(fmt.Errorf("the rules do not load: %w", err))
+			return
+		}
+		if apps, err = profile.NewSet(rules, cfg.Applications, cfg.RequireProfile); err != nil {
+			fail(fmt.Errorf("the applications can't be prepared: %w", err))
+			return
+		}
+		if appName != "" {
+			forced = apps.ByName(appName)
+		}
+		profiled = len(apps.Apps()) > 0
 	}
-	profiled := len(apps.Apps()) > 0
 
 	var recorder *record.Recorder
 	var clock time.Time
@@ -417,11 +503,17 @@ func (a *analyser) run(ctx context.Context, j *job, cfg *config.Product, level i
 		if j.Write == writeReplay {
 			clock = q.ex.Time
 		}
-		app := forced
-		if app == nil {
-			app = apps.Match(q.ex.Request)
+		var app *profile.App
+		var res *engine.Result
+		var prof *profile.Result
+		if j.mix != nil {
+			res = rules.EvaluateWith(q.ex.Request, j.mix.tuning)
+		} else {
+			if app = forced; app == nil {
+				app = apps.Match(q.ex.Request)
+			}
+			res, prof = analysis.Run(rules, apps, q.ex.Request, app)
 		}
-		res, prof := analysis.Run(rules, apps, q.ex.Request, app)
 		an := result.NewAnalysed(res, prof, app, rules.ParanoiaLevel(), result.Options{})
 		exp := batch.Check(q.ex, res)
 		it := batch.Item{Source: q.source, Exceeded: an.Score.Exceeded, Complete: an.Analysis.Complete, ByProfile: slices.Contains(an.AlertBy, result.AlertByProfile), Expectation: exp}
@@ -486,6 +578,14 @@ func (a *analyser) run(ctx context.Context, j *job, cfg *config.Product, level i
 	j.Summary, j.Rows, j.Profiled = batch.Summarize(items, rules.Statuses(), profiled), rows, profiled
 	if j.Summary == nil {
 		j.Summary = []batch.Group{}
+	}
+	if j.mix != nil {
+		// A CRS test file's rule that the mix leaves out does not run.
+		for i := range j.Summary {
+			if id, err := strconv.Atoi(j.Summary[i].Source); err == nil && j.Summary[i].RuleStatus == "active" && !j.mix.in[id] {
+				j.Summary[i].RuleStatus = "not in the mix"
+			}
+		}
 	}
 	if recorder != nil {
 		j.RecordRun, j.Written = recorder.Run(), written

@@ -84,6 +84,85 @@ func TestAnalyseGivesIDSOfflinesNumbers(t *testing.T) {
 	}
 }
 
+// X13: Analyse files runs a mix's rules, at every level, for every
+// request; its expectations count as for the IDS; nothing is written.
+func TestAnalyseWithAMix(t *testing.T) {
+	d := newDashboard(t, "")
+	d.srv.test = newTestTester(t, crsFirst)
+	d.srv.cfg.TestConfigs = []string{crsFirst}
+	session := d.login(t, "admin", d.password)
+	only := newMix(t, d, session, map[string]string{"name": "only 942100", "from": "empty"})
+	only.Rules = []int{942100}
+	only = saveMix(t, d, session, only)
+	empty := newMix(t, d, session, map[string]string{"name": "nothing", "from": "empty"})
+
+	var p analysePage
+	decode(t, d.do("GET", "/api/analyse", nil, session), &p)
+	if len(p.Mixes) != 2 || p.Mixes[0].Name != "only 942100" || p.Mixes[0].Rules != 1 || p.Mixes[0].Config != filepath.Base(crsFirst) {
+		t.Errorf("the mixes: %+v", p.Mixes)
+	}
+	analyse := func(mix string) *job {
+		t.Helper()
+		w := d.analyseForm(t, session, map[string][]string{"config": {"0"}, "mix": {mix}, "folder": {"942100", "941100"}}, nil)
+		if w.Code != http.StatusAccepted {
+			t.Fatalf("%d %s", w.Code, w.Body)
+		}
+		return d.waitJob(t, session)
+	}
+	j := analyse(only.ID)
+	if j.Error != "" || j.Mix != "only 942100" || j.MixRules != 1 || j.Config != filepath.Base(crsFirst) || j.Requests == 0 || j.Profiled {
+		t.Fatalf("the job: %+v", j)
+	}
+	if !slices.ContainsFunc(j.Notes, func(n string) bool { return strings.Contains(n, "the expectations count as for the IDS") }) {
+		t.Errorf("the notes: %q", j.Notes)
+	}
+	flagged, status := map[string]int{}, map[string]string{}
+	for _, g := range j.Summary {
+		flagged[g.Source], status[g.Source] = g.Flagged, g.RuleStatus
+	}
+	if flagged["942100"] == 0 || flagged["941100"] != 0 || status["942100"] != "active" || status["941100"] != "not in the mix" {
+		t.Errorf("by file: flagged %v, rule %v", flagged, status)
+	}
+	for _, r := range j.Rows {
+		for _, id := range r.Rules {
+			if id >= 911000 && id < 949000 && id != 942100 {
+				t.Fatalf("request %d matched %d, outside the mix", r.Index, id)
+			}
+		}
+		if r.Application != "" {
+			t.Errorf("request %d has an application: %s", r.Index, r.Application)
+		}
+	}
+	if j := analyse(empty.ID); j.Error != "" || j.Alerts != 0 || j.Unmet == 0 {
+		t.Errorf("an empty mix: %d alerts, %d unmet, %s", j.Alerts, j.Unmet, j.Error)
+	}
+
+	for name, tc := range map[string]struct {
+		fields map[string][]string
+		code   int
+	}{
+		"a level":       {map[string][]string{"config": {"0"}, "mix": {only.ID}, "level": {"2"}, "folder": {"942100"}}, http.StatusBadRequest},
+		"records":       {map[string][]string{"config": {"0"}, "mix": {only.ID}, "write": {"records"}, "folder": {"942100"}}, http.StatusBadRequest},
+		"no such mix":   {map[string][]string{"config": {"0"}, "mix": {"nope"}, "folder": {"942100"}}, http.StatusNotFound},
+		"another's mix": {map[string][]string{"config": {"0"}, "mix": {only.ID}, "folder": {"942100"}}, http.StatusNotFound},
+	} {
+		s := session
+		if name == "another's mix" {
+			password, err := AddUser(d.cfg.StateDir, "ana", RoleAnalyst)
+			if err != nil {
+				t.Fatal(err)
+			}
+			s = d.login(t, "ana", password)
+		}
+		if w := d.analyseForm(t, s, tc.fields, nil); w.Code != tc.code {
+			t.Errorf("%s: %d %s", name, w.Code, w.Body)
+		}
+	}
+	if entries, _ := os.ReadDir(d.cfg.RecordsDir); len(entries) != 0 {
+		t.Errorf("records were written: %v", entries)
+	}
+}
+
 // Uploaded files, an analyst, and records written by an admin only, and
 // only while no other program writes the records folder.
 func TestAnalyseUploadsAndRecords(t *testing.T) {

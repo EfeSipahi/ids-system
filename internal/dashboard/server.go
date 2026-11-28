@@ -233,6 +233,8 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("POST /api/sandbox/{id}/rules", s.requireAPI(RoleAnalyst, s.apiSandboxRules))
 	mux.Handle("POST /api/sandbox/{id}/run", s.requireAPI(RoleAnalyst, s.apiSandboxRun))
 	mux.Handle("POST /api/sandbox/{id}/draft", s.requireAPI(RoleAnalyst, s.apiSandboxDraft))
+	mux.Handle("GET /api/sandbox/{id}/proposal", s.requireAPI(RoleAnalyst, s.apiSandboxProposal))
+	mux.Handle("POST /api/sandbox/{id}/propose", s.requireAPI(RoleAnalyst, s.apiSandboxPropose))
 	mux.Handle("POST /api/sandbox/{id}/trace", s.requireAPI(RoleAnalyst, s.apiSandboxTrace))
 	mux.Handle("GET /api/analyse", s.requireAPI(RoleAnalyst, s.apiAnalyse))
 	mux.Handle("POST /api/analyse", s.requireAPI(RoleAnalyst, s.apiAnalyseStart))

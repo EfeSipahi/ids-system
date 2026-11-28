@@ -145,6 +145,8 @@ The rule sandbox's mixes, since 28 November 2026: `sandboxes/<user>.json`, priva
 
 A user has at most 20 mixes, and the file at most 4 MB. Removing a user leaves the file; adding a user of the same name later finds it.
 
+"Propose as changes" (X12) writes nothing here: the changes a mix gives go to `pending.json` (section 6) as any change does, with the user, the reason and, for an analyst, `proposal`; `changes.jsonl` logs each. An analysis with a mix (X13) is kept in memory only, as every analysis is.
+
 ## 9. Settings of `dashboard.json` added on 21 November 2026
 
 | Setting | Content |

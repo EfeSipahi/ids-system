@@ -664,6 +664,16 @@ table.rules td.pick, table.rules th.pick { padding-right: 0; }
 .test-bar > .bar-text { align-self: center; }
 table.mix-table { min-width: 880px; }
 table.mix-drafts { min-width: 640px; }
+/* The changes a mix gives (X12): a group of check rows each, a long group
+   scrolls in its own box. */
+.card > .proposal-group, .card > .proposal-notes { margin-bottom: 16px; }
+.proposal-group h3, .proposal-notes h3 { margin: 0 0 8px; font-size: 1rem; }
+.proposal-group > .button-row { margin-bottom: 8px; }
+.proposal-list { max-height: 20rem; overflow-y: auto; }
+.proposal-list .check-row { align-items: flex-start; }
+.proposal-list .check-row input { margin-top: 2px; flex: none; }
+.proposal-cannot { margin-left: 24px; font-size: 0.875rem; }
+.test-bar [name="propose-reason"] { width: 36rem; }
 table.mix-table td:first-child { min-width: 11rem; }
 tr.selected td { background: var(--layer-selected); }
 ol.trace-links { margin: 0; padding-left: 20px; display: grid; gap: 8px; }
@@ -738,6 +748,9 @@ ul.changes .what { font-weight: 600; display: flex; flex-wrap: wrap; gap: 8px; a
 .item-actions { display: flex; gap: 8px; margin-top: 4px; }
 .preview { border-left: 3px solid var(--interactive); padding-left: 16px; margin: 8px 0 16px; }
 .preview h3 { margin: 0; font-size: 1rem; }
+/* The line that names a list of the preview keeps a paragraph's 8px above
+   its table. */
+.preview .sub + :is(table, .table-wrap) { margin-top: 8px; }
 .apply-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .apply-bar input[name="reason"] { flex: 1 1 24rem; min-width: 12rem; }
 .apply-bar input[name="password"] { flex: 0 1 14rem; }
