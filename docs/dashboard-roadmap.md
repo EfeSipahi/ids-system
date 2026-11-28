@@ -16,8 +16,11 @@ Since 21 November 2026, [development-plan-dashboard-control.md](development-plan
 | Marks on alerts, roles (viewer, analyst, admin), Users, Account and Log pages, change log | 20 November | [development-plan-marks-users.md](development-plan-marks-users.md) |
 | Replay of request files on their own clock (`ids-offline -replay`) | 20 November | main plan, section 11.33 |
 | The pages in a navigation panel on the left, in named groups | 21 November | [development-plan-dashboard-ui.md](development-plan-dashboard-ui.md), "The side navigation" |
+| Changes to the IDS: pending changes with a preview, versions and undo; analysts propose, admins apply; `ids-live` takes a change without stopping | 21 November | [development-plan-dashboard-control.md](development-plan-dashboard-control.md) |
+| Own rules, written in the dashboard and checked by the engine | 23 November | [development-plan-own-rules.md](development-plan-own-rules.md) |
+| A rule sandbox: mixes of rules tried on requests, with a trace of why each rule matched or not; a mix proposed as changes; Analyse files with a mix | 28 November | [development-plan-rule-sandbox.md](development-plan-rule-sandbox.md) |
 
-What the dashboard still can't do: change anything of the IDS. Its exceptions, levels, modes, profiles and rules are edited by hand in files, and `ids-live` reads them only when it starts.
+Until 21 November the dashboard could not change anything of the IDS; since then it changes the IDS's configuration and profiles through the change path above.
 
 ## 2. Foundations: needed by several parts below
 
@@ -57,6 +60,7 @@ Built on 23 November 2026 ([development-plan-own-rules.md](development-plan-own-
 | 5.1 | Rules of one's own | Rules for an application's own attacks, such as "alert when `/admin` is reached from outside the office network". Kept in a rule file of their own, never inside CRS's files | Written as SecLang text, or built with a form (target, operator, value, score); which rule numbers they get; global or per application |
 | 5.2 | Checked before they go live | The engine's loader refuses what it doesn't support; the rule is tried in the Test tab and previewed on recorded traffic (2.2) | |
 | 5.3 | Rules for one application only | An engine change: today an application can switch rules off or narrow them, not have rules of its own | How the engine keeps one shared rule set (decision F's option B) while some rules run only for one application |
+| 5.4 | Rules that combine other rules | "Alert when 942100 and 920273 both match": a rule that reads other rules' results, which an own rule may not do (N4); SecLang has no standard way to say it. Left for a plan of its own by the sandbox plan (X14 of [development-plan-rule-sandbox.md](development-plan-rule-sandbox.md), 28 November) | How such a rule is written, where it runs (after the score?), and how it adds to the score |
 
 ## 6. The Rules page (group 7, second part)
 

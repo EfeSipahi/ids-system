@@ -378,7 +378,16 @@ The user found that the Test tab could load CRS's own tests by rule but had no w
 
 The user found it confusing that choosing a CRS rule on the Test tab loaded its first test by itself, and asked to test every test, of one rule or of all rules. The answer first: every request the tab runs already goes through all of the configuration's rules, and the CRS fields only pick a ready request and the rule it should match; a run of one rule alone would not be what the IDS does. Of three options (S5, main plan section 11.42), the user chose a link to Analyse files, which already runs many requests and counts the expectations not met: choosing a rule now lists its tests and loads none, and a link runs all its tests, or every rule's, there. The browser round found two older defects of Analyse files, its summary table drawn sideways and its file list not marking the chosen files, both from a style rule meant for something else; both were corrected.
 
-## 5. How the work was done
+### 4.18. A rule sandbox (28 November)
+
+The user found the Test tab "so pale" and asked for "a little trying sandbox": rules mixed and tried on requests, to see how they work. A plan with sixteen questions (X1–X16, main plan section 11.43) came first; the user took every recommendation and asked for the stages without a stop, each committed when done.
+
+1. The engine learned to say why: a trace of each rule, matched or not, with the values it tested after their transformations, or the gate that skipped it. It is off unless asked, and `ids-offline`'s output and speed stayed as they were (measured against the build before).
+2. A mix is a set of rules with requests and what each should give, kept per user. Every rule of a mix runs whatever its level, and every other detection rule is off. Each request also runs as the IDS runs it, for the comparison. A mix of the rules the IDS runs at level 1 gave the IDS's own results on all 5,066 CRS tests that raw text can hold.
+3. Rules come from the Rules tab, and requests from the examples, CRS's tests, own rules and alerts. Draft rules are written only in the sandbox and checked as own rules are. A mix also tries a threshold, CRS settings and exceptions.
+4. What a mix shows can become real: its differences from the IDS are proposed as changes, through the same path, preview and approval as any change. Analyse files runs whole request files with a mix's rules.
+
+
 
 ### 5.1. Decisions before code
 

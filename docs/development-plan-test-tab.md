@@ -99,7 +99,7 @@ Each stage ends with its tests passing and a note in the progress section.
 | 3. Shared analysis and tester | Done 19 November 2026 |
 | 4. API and page | Done 19 November 2026 |
 | 5. Close | Done 19 November 2026 |
-| S5. The CRS rule picker | Done 24 November 2026, not committed |
+| S5. The CRS rule picker | Done and committed 24 November 2026 (d45ad19) |
 
 ### Notes from the work
 

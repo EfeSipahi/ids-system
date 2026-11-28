@@ -1682,6 +1682,34 @@ The user found the Test tab "so pale" and asked for "a little trying sandbox": r
 5. X12–X15: a mix can be proposed as pending changes; Analyse files can run a mix; rules that combine other rules wait for a plan of their own; analysts and admins use it.
 6. X16: the stages follow each other, each committed when done; nothing is pushed until the user says so.
 
+### 11.44. The rule sandbox built — 28 November 2026
+
+The seven stages were built and committed one by one, without a pause, as the user asked (X16). They are not pushed. The plan's notes per stage say what each built and how it was checked. Without a trace nothing changed in the engine: `ids-offline`'s output equals that of the build before, file by file, and its speed is within 1%. A mix of the rules the IDS runs at level 1 gives the IDS's own results on all 5,066 CRS tests that raw text can hold. The checks of the whole: `go test ./...`, `go test -race`, every route as each role, a browser round per stage and a closing one (each role, light and dark, 390 pixels wide), and `tools/spacing-check.js` with no finding on 20 pages in 3 views. The user's `records/` folder was not changed.
+
+Choices the decisions did not settle, made in the work and waiting for the user's approval:
+
+1. The trace cuts a value at 256 bytes and lists at most 64 values per rule (stage 1, note 2).
+2. Limits of a mix: at most 2,000 rules, 50 requests of at most 1 MiB, 200 exceptions; 20 mixes per user; the threshold 1 to 10,000 (stage 2, note 1). A run takes one of the Test tab's two slots (stage 2, note 4).
+3. An own rule in a mix runs for every request, whatever its applications; the page says so (stage 2, note 3).
+4. The navigation's "Test a request" became "Sandbox", with the tabs One request and Mixes (stage 3, note 1).
+5. On the Rules tab, the bar of chosen rules stays under the header while the page scrolls (stage 4, note 1).
+6. Adding from the Rules tab with no mix makes an empty mix "From the Rules tab" of the IDS's configuration (stage 4, note 4).
+7. An alert's request is written from its record, so it is approximate: the headers the record keeps, the masked values masked (stage 4, note 6).
+8. The Rules table keeps at least 1,000 pixels and scrolls in its frame on a phone (stage 4, note 7).
+9. An analyst may write a draft rule as text, which the Rules tab keeps for admins, since a draft is never applied (stage 5, note 1).
+10. Draft rules are numbered from 99,999 down, away from the own rules, which count up from 1,000 (stage 5, note 2).
+11. Only a mix of the IDS's configuration can be proposed as changes (stage 6, note 1).
+12. Rules switched off, or back on, by a proposal are listed but not chosen at first (stage 6, note 2).
+13. A mix's exceptions only add: the application's own exceptions and settings that the mix ran without stay, and the list says so (stage 6, note 3).
+14. A draft written as text takes the next own rule's number when it is proposed. An analyst can't propose it, as with text own rules (stage 6, notes 2 and 4).
+15. One reason is given for all the changes proposed together (stage 6, note 1).
+16. Analyse files with a mix ignores the level and the application and writes no records (stage 6, note 5).
+17. In the preview of pending changes, the line above a list's table keeps 8 pixels from it, a fix of an older spot found by the spacing check (stage 6, note 8).
+
+An older finding of the closing round, left for the user: at 1,366 pixels the table of alerts in the preview of pending changes is wider than its box, and its last column is cut (stage 7, note 2).
+
+Left for later, with a plan of its own (X14): rules that combine other rules (the roadmap's item 5.4).
+
 ### 11.42. The Test tab's CRS rule picker — 24 November 2026
 
 The user found it confusing that choosing a CRS rule on the Test tab loaded its first test by itself, and asked to test every test, of one rule or of all rules. Every request the tab runs already goes through all rules of the chosen configuration; the CRS fields only load a ready request and its expected rule, and running many tests is what Analyse files does. One question, S5 of [docs/development-plan-test-tab.md](docs/development-plan-test-tab.md), with three options (a link to Analyse files, a second runner on the Test tab, no automatic loading only); the user chose the first on 24 November 2026.
@@ -1692,7 +1720,7 @@ Built the same day: choosing a CRS rule lists its tests and loads none; a link u
 2. The link carries the tab's configuration, level, application and pending changes.
 3. The link is a line under the pickers, not a button.
 
-Not committed.
+Committed on 24 November 2026 (d45ad19).
 
 ### 11.41. Own rules on the Test tab — 24 November 2026
 

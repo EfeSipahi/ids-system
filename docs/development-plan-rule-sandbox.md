@@ -248,7 +248,7 @@ A request opens to its score's build-up (942100 +5, 942190 +5, 942360 +5: 15 aga
 | 4. The Rules tab | Done 28 November 2026 |
 | 5. Draft rules | Done 28 November 2026 |
 | 6. Proposals and Analyse files | Done 28 November 2026 |
-| 7. The close | Not started |
+| 7. The close | Done 28 November 2026 |
 
 ## 7. Notes from the work
 
@@ -333,3 +333,15 @@ Stage 6, proposals and Analyse files, 28 November 2026:
    - Fixed on the way: the count of rules held moved from the notes to its group; the notes are written as sentences, and none starts with an application's name; the reason field is wider; the summary says "not in the mix".
 8. `tools/spacing-check.js` now also lists the open mix's changes. It found nothing in the new card or on Analyse files with a mix. Its 5 findings were one older place: in the preview of pending changes, the line "They are" touched its table (0 pixels). It showed because this sandbox dashboard had pending changes for the first time. That line now keeps 8 pixels above its table; the stage 7 round measures it again.
 9. The checks: `gofmt`, `go vet ./...`, `go test ./...`. The user's `records/records.jsonl` is unchanged.
+
+Stage 7, the close, 28 November 2026:
+
+1. The documents: `context.md` (what exists, the code, the plans, the step done), the main plan's section 11.44 (the choices waiting for the user's approval), `docs/project-history.md` section 4.18, `docs/dashboard-roadmap.md` (the sandbox among what exists; X14 as item 5.4), and `docs/dashboard-state.md` (section 8: proposals go to `pending.json`). Two older lines were corrected on the way: the Test tab plan's S5 row and the main plan's section 11.42 said "not committed", though S5 was committed as d45ad19 on 24 November.
+2. The closing browser round was done in the sandbox dashboard, with its scratch IDS configuration.
+   - As an admin, every page of the navigation: no error in the console but a 404 on the csic-shop application's Summary. That is older behaviour: the application has no records or runs in this sandbox's records, and the API says so.
+   - As an analyst: the sandbox's pages, the Rules tab's 286 boxes, and the page that says an admin page needs the role.
+   - As a viewer: no Sandbox and no mix in the navigation; Sandbox and Analyse files say the role is missing; no boxes or file buttons on the Rules tab; the proposal API answers 403.
+   - Dark mode at 1,366 pixels with the changes listed, and both themes at 390 pixels: nothing wider than the screen.
+   - An older finding, left for the user: at 1,366 pixels the table of alerts in the preview of pending changes is wider than its box, and its last column is cut ("Attack grou…"). The preview is older than the sandbox; nothing scrolls sideways on the page (main plan, section 11.44).
+3. `tools/spacing-check.js`: no findings on 20 pages in 3 views. The run included the open mix run, traced and its changes listed, and Analyse files with a mix's result.
+4. The checks: `gofmt`, `go vet ./...`, `go test ./...`; `go test -race` for the engine and its operators, profile, analysis, config, record, offline and `ids-offline` (19 minutes for the engine), then alone for the dashboard and `ids-dashboard` (7 minutes): all pass, no race found. The user's `records/records.jsonl` is unchanged (1,049 lines, 2,073,205 bytes).
