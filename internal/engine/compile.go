@@ -23,22 +23,7 @@ func Load(cfg Config) (*RuleSet, error) {
 	if err := cfg.validate(); err != nil {
 		return nil, err
 	}
-	c := &compiler{
-		rs: &RuleSet{
-			level: cfg.Level(),
-			// What CRS's own setup rule 900000 does: it sets the blocking
-			// level, and rule 901 derives the detection level from it.
-			initial: map[string]string{"blocking_paranoia_level": strconv.Itoa(cfg.Level())},
-			opTexts: map[*rule]string{},
-		},
-		byID:      map[int]*rule{},
-		excluded:  map[int]string{},
-		ids:       map[int]seclang.Position{},
-		markers:   map[string]bool{},
-		defaults:  map[int]defaults{},
-		usedExcl:  map[int]bool{},
-		skipSites: map[string]seclang.Position{},
-	}
+	c := newCompiler(cfg.Level())
 	for _, ex := range cfg.Exclude {
 		c.excluded[ex.ID] = ex.Reason
 	}
@@ -104,6 +89,25 @@ func (c *compiler) markSensitiveTexts() {
 	for _, first := range c.rules {
 		first.msgSensitive = first.msg.usesRequestContent(tainted)
 		first.logdataSensitive = first.logdata.usesRequestContent(tainted)
+	}
+}
+
+func newCompiler(level int) *compiler {
+	return &compiler{
+		rs: &RuleSet{
+			level: level,
+			// What CRS's own setup rule 900000 does: it sets the blocking
+			// level, and rule 901 derives the detection level from it.
+			initial: map[string]string{"blocking_paranoia_level": strconv.Itoa(level)},
+			opTexts: map[*rule]string{},
+		},
+		byID:      map[int]*rule{},
+		excluded:  map[int]string{},
+		ids:       map[int]seclang.Position{},
+		markers:   map[string]bool{},
+		defaults:  map[int]defaults{},
+		usedExcl:  map[int]bool{},
+		skipSites: map[string]seclang.Position{},
 	}
 }
 

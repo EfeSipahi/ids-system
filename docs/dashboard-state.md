@@ -139,7 +139,7 @@ The rule sandbox's mixes, since 28 November 2026: `sandboxes/<user>.json`, priva
 | `id`, `name` | A random ID, and the name the user gave (one line, at most 80 characters) |
 | `config` | The file name of a configuration of the Test tab; `pending` runs it with the pending changes for every application (the IDS's configuration only) |
 | `rules` | The detection rules of the mix (rules with a paranoia level, CRS's and own); the other rules always run |
-| `drafts` | Rules written only in the sandbox: `id` and `text` (stage 5) |
+| `drafts` | At most 20 draft rules, written only in the sandbox and never applied: `id` (1,000 to 99,999; the form gives the highest free one from 99,999 down) and `text`, one own rule of that number, checked as own rules are. A draft always runs in its mix, after the configuration's own rules |
 | `threshold`, `settings`, `skips` | The inbound threshold (0 keeps the configuration's), CRS settings a profile may change, and exceptions by rule number |
 | `requests` | At most 50, each with `name`, `text` (at most 1 MiB), `client`, `body_crlf`, and what it should give: `expect` (`alert`, `no alert` or nothing), `expect_ids`, `no_expect_ids` |
 

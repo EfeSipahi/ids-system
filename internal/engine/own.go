@@ -21,6 +21,7 @@ package engine
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -228,6 +229,25 @@ type OwnRule struct {
 	Severity     string   `json:"severity"`
 	Applications []string `json:"applications,omitempty"`
 	Text         string   `json:"text"`
+}
+
+// CheckOwnText checks own rules' text as Load checks an own-rules file,
+// without the configuration's other files: the check of this file, then
+// the compilation of every rule, so a pattern RE2 can't read is found too.
+// name is the text's name in errors. Load still decides: a number taken by
+// a rule of another file is only found there.
+func CheckOwnText(name string, data []byte) error {
+	directives, err := seclang.Parse(name, bytes.NewReader(data))
+	if err != nil {
+		return err
+	}
+	if errs := checkOwn(directives); len(errs) > 0 {
+		return errors.Join(errs...)
+	}
+	c := newCompiler(DefaultParanoiaLevel)
+	c.own = true
+	c.addFile(directives)
+	return errors.Join(c.errs...)
 }
 
 // ReadOwnRules reads the own-rules file of cfg, through cfg.ReadFile when

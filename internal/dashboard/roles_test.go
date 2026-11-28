@@ -215,6 +215,7 @@ func TestRoutesByRole(t *testing.T) {
 		{"POST", "/api/sandbox/abc/run", RoleAnalyst},
 		{"POST", "/api/sandbox/abc/trace", RoleAnalyst},
 		{"POST", "/api/sandbox/abc/rules", RoleAnalyst},
+		{"POST", "/api/sandbox/abc/draft", RoleAnalyst},
 		{"GET", "/api/sandbox/abc/catalogue", RoleAnalyst},
 		{"POST", "/api/sandbox/open", RoleAnalyst},
 		{"GET", "/account", RoleViewer},

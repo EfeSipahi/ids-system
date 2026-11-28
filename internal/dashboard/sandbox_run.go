@@ -16,9 +16,11 @@ import (
 	"time"
 
 	"github.com/EfeSipahi/ids-system/internal/analysis"
+	"github.com/EfeSipahi/ids-system/internal/config"
 	"github.com/EfeSipahi/ids-system/internal/engine"
 	"github.com/EfeSipahi/ids-system/internal/httpmodel"
 	"github.com/EfeSipahi/ids-system/internal/offline"
+	"github.com/EfeSipahi/ids-system/internal/profile"
 	"github.com/EfeSipahi/ids-system/internal/result"
 )
 
@@ -59,6 +61,18 @@ type sandboxCatalogue struct {
 	Level int           `json:"level"`
 	Rules []sandboxRule `json:"rules"`
 	Notes []string      `json:"notes,omitempty"`
+	// Drafts are the mix's draft rules, and Form the own-rule form's
+	// choices for them, with the configuration's applications.
+	Drafts []draftRow    `json:"drafts"`
+	Form   ownFormChoice `json:"form"`
+}
+
+// ownFormChoice is what the own-rule form offers.
+type ownFormChoice struct {
+	Places       []ownPlace    `json:"places"`
+	Tests        []ownTest     `json:"tests"`
+	Severities   []ownSeverity `json:"severities"`
+	Applications []string      `json:"applications"`
 }
 
 var crsFileGroup = regexp.MustCompile(`^(?:REQUEST|RESPONSE)-(\d{3})-`)
@@ -88,6 +102,9 @@ type mixSets struct {
 func (s *Server) sandboxSets(mix sandboxMix) (mixSets, error) {
 	t := s.test
 	ms := mixSets{ci: t.configIndex(mix.Config), pending: map[int]bool{}, drafts: map[int]bool{}}
+	for _, d := range mix.Drafts {
+		ms.drafts[d.ID] = true
+	}
 	if ms.ci < 0 {
 		return ms, sandboxErr(http.StatusNotFound, "the Test tab no longer has the configuration %s; choose another for this mix", mix.Config)
 	}
@@ -125,7 +142,16 @@ func (s *Server) sandboxCatalogue(mix sandboxMix) (sandboxCatalogue, error) {
 	if err != nil {
 		return sandboxCatalogue{}, err
 	}
-	cat := sandboxCatalogue{Config: mix.Config, Level: ms.disk.level, Rules: []sandboxRule{}, Notes: ms.notes}
+	cat := sandboxCatalogue{Config: mix.Config, Level: ms.disk.level, Rules: []sandboxRule{}, Notes: ms.notes,
+		Form: ownFormChoice{Places: ownPlaces, Tests: ownTests, Severities: ownSeverities, Applications: []string{}}}
+	var apps []profile.AppConfig
+	if p, err := config.Load(s.test.configs[ms.ci]); err == nil {
+		apps = p.Applications
+		for _, a := range apps {
+			cat.Form.Applications = append(cat.Form.Applications, a.Name)
+		}
+	}
+	cat.Drafts = draftRows(mix.Drafts, apps)
 	for _, st := range ms.mix.rules.Statuses() {
 		r := sandboxRule{ID: st.ID, Msg: st.Msg, Level: st.ParanoiaLevel, File: filepath.Base(st.Pos.File), Group: mixGroup(st), Own: st.Own,
 			Applications: st.Applications, Pending: ms.pending[st.ID], Draft: ms.drafts[st.ID]}

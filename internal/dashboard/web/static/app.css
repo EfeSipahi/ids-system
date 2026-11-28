@@ -663,6 +663,7 @@ table.rules td.pick, table.rules th.pick { padding-right: 0; }
 .test-bar > .button-row button { min-height: 32px; padding: 0 12px; }
 .test-bar > .bar-text { align-self: center; }
 table.mix-table { min-width: 880px; }
+table.mix-drafts { min-width: 640px; }
 table.mix-table td:first-child { min-width: 11rem; }
 tr.selected td { background: var(--layer-selected); }
 ol.trace-links { margin: 0; padding-left: 20px; display: grid; gap: 8px; }

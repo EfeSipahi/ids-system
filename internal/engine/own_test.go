@@ -159,6 +159,24 @@ func TestOwnRulesCheck(t *testing.T) {
 		if msg := err.Error(); !strings.Contains(msg, c.want) || !strings.Contains(msg, "own.conf:") {
 			t.Errorf("%s: %v\nwant %q with the file and line", c.name, err, c.want)
 		}
+		// The check of a text alone (the sandbox's drafts) finds the same.
+		if err := CheckOwnText("draft", []byte(c.own)); err == nil || !strings.Contains(err.Error(), c.want) || !strings.Contains(err.Error(), "draft:") {
+			t.Errorf("%s, the text alone: %v\nwant %q with the name and line", c.name, err, c.want)
+		}
+	}
+}
+
+// The text of good own rules passes the check alone: the example file.
+func TestCheckOwnText(t *testing.T) {
+	data, err := os.ReadFile("../../testdata/own-rules/own-rules.conf")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := CheckOwnText("own-rules.conf", data); err != nil {
+		t.Error(err)
+	}
+	if err := CheckOwnText("draft", []byte(`SecRule REQUEST_FILENAME "@streq /x" "id:1000,phase:1,block,msg:'x'`)); err == nil {
+		t.Error("an unfinished rule passes")
 	}
 }
 
@@ -168,6 +186,9 @@ func TestOwnRulesAreCompiled(t *testing.T) {
 	own := `SecRule REQUEST_FILENAME "@rx (?<=a)b" "id:1000,phase:1,block,msg:'x',severity:'CRITICAL',setvar:'tx.inbound_anomaly_score_pl1=+%{tx.critical_anomaly_score}'"`
 	if _, err := Load(ownConfig(t, own)); err == nil || !strings.Contains(err.Error(), "rule 1000") {
 		t.Errorf("a look-behind: %v", err)
+	}
+	if err := CheckOwnText("draft", []byte(own)); err == nil || !strings.Contains(err.Error(), "rule 1000") {
+		t.Errorf("a look-behind, the text alone: %v", err)
 	}
 }
 

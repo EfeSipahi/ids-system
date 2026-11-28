@@ -2456,8 +2456,15 @@
   // which the IDS checks as it checks every own rule (N4). start is
   // { rule, form, text }: rule 0 for a new rule, form null for a rule only
   // its text can show. close takes the editor away.
-  function ownEditor(info, start, close) {
+  //
+  // With mode, it writes a draft rule of a mix of the sandbox (X2 of
+  // docs/development-plan-rule-sandbox.md): mode.url answers as the
+  // own-rules draft does, mode.save(answer) keeps the rule in the mix, and
+  // close gets the answer. A draft is never applied, so an analyst may
+  // write it as text too.
+  function ownEditor(info, start, close, mode) {
     const editing = !!start.rule;
+    const canText = adminRole || !!mode;
     const notice = el("div", { "aria-live": "polite" });
     const f = start.form ? JSON.parse(JSON.stringify(start.form)) :
       { msg: "", severity: "CRITICAL", applications: [], conditions: [{ place: "REQUEST_FILENAME", test: "beginsWith", value: "" }] };
@@ -2510,12 +2517,12 @@
       "aria-label": "The rule as SecLang text", oninput: (e) => { state.draft = e.target.value; } });
     const shown = el("div", { class: "when-filled" });
     const formNow = () => Object.assign({}, f, { applications: forWho() });
-    const label = analyst && !adminRole ? "Propose" : "Add to the pending changes";
+    const label = mode ? "Save the draft" : analyst && !adminRole ? "Propose" : "Add to the pending changes";
 
     // The draft: the rule's number and text, or why it can't be added.
     const draft = async (body) => {
       try {
-        const d = await send("/api/own-rules/draft", Object.assign({ rule: start.rule || 0 }, body));
+        const d = await send(mode ? mode.url : "/api/own-rules/draft", Object.assign({ rule: start.rule || 0 }, body));
         if (d.error) refill(notice, banner("error", "Not ready.", d.error));
         else refill(notice);
         return d;
@@ -2525,6 +2532,11 @@
       }
     };
     const add = async (change) => {
+      if (mode) {
+        const d = await draft(change);
+        if (d && !d.error && await mode.save(d)) close(d);
+        return;
+      }
       const kind = editing ? "own_rule_edit" : "own_rule_add";
       const ch = await addChange("global", Object.assign({ kind, rule: start.rule || 0 }, change), notice);
       if (ch) { close(ch); window.scrollTo({ top: 0, behavior: "smooth" }); }
@@ -2534,24 +2546,26 @@
     const draw = () => {
       if (state.text) {
         textArea.value = state.draft;
-        refill(box, el("h3", {}, editing ? `Rule ${start.rule} as text` : "The new rule as text"),
-          el("p", { class: "muted" }, "SecLang, as in CRS's files. The IDS checks it: SecRule only, its number kept, a msg and a severity, and only its severity's score added; no ctl, skipAfter or @pmFromFile."),
-          adminRole ? textArea : el("pre", { class: "block rule-text" }, state.draft),
+        refill(box, el("h3", {}, mode ? (editing ? `Draft rule ${start.rule} as text` : "The new draft rule as text") : editing ? `Rule ${start.rule} as text` : "The new rule as text"),
+          el("p", { class: "muted" }, "SecLang, as in CRS's files. The IDS checks it: SecRule only, " +
+            (mode ? `a number of its own from ${nf.format(1000)} to ${nf.format(99999)}` : "its number kept") + ", a msg and a severity, and only its severity's score added; no ctl, skipAfter or @pmFromFile."),
+          canText ? textArea : el("pre", { class: "block rule-text" }, state.draft),
           notice,
           el("div", { class: "button-row" },
-            adminRole ? el("button", { type: "button", class: "small", onclick: async () => {
+            canText ? el("button", { type: "button", class: "small", onclick: async () => {
               const d = await draft({ text: state.draft });
-              if (d && !d.error) refill(notice, banner("success", "The text can be added.", d.what + "."));
+              if (d && !d.error) refill(notice, banner("success", mode ? "The text can be saved." : "The text can be added.", d.what + "."));
             } }, "Check the text") : null,
-            adminRole ? el("button", { type: "button", class: "small primary", onclick: () => add({ text: state.draft }) }, "Add to the pending changes") : null,
+            canText ? el("button", { type: "button", class: "small primary", onclick: () => add({ text: state.draft }) }, mode ? "Save the draft" : "Add to the pending changes") : null,
             start.form || !editing ? el("button", { type: "button", class: "small", onclick: () => { state.text = false; draw(); } }, "Back to the form") : null,
             cancel),
-          !adminRole ? el("p", { class: "muted" }, "This rule is written as text, which an admin edits; you can propose to remove it.") : null);
+          !canText ? el("p", { class: "muted" }, "This rule is written as text, which an admin edits; you can propose to remove it.") : null);
         return;
       }
       drawConds();
-      refill(box, el("h3", {}, editing ? `Change rule ${start.rule}` : "New rule"),
-        el("p", { class: "muted" }, "When every condition matches, the rule adds its severity's points to the request's score; 5 makes an alert. It only detects: switching other rules off is what exceptions do."),
+      refill(box, el("h3", {}, mode ? (editing ? `Change draft rule ${start.rule}` : "New draft rule") : editing ? `Change rule ${start.rule}` : "New rule"),
+        el("p", { class: "muted" }, (mode ? "A draft runs in this mix only, never in the IDS. " : "") +
+          "When every condition matches, the rule adds its severity's points to the request's score; 5 makes an alert. It only detects: switching other rules off is what exceptions do."),
         condBox,
         el("div", { class: "form-grid own-fields" },
           formRow("Message", msg, "Shown with every match, on the alert and in the records"),
@@ -2563,10 +2577,10 @@
         el("div", { class: "button-row" },
           el("button", { type: "button", class: "small", onclick: async () => {
             const d = await draft({ own: formNow() });
-            if (d && d.text) refill(shown, el("div", { class: "sub" }, `Rule ${d.rule}, as the IDS will read it`), el("pre", { class: "block rule-text" }, d.text));
+            if (d && d.text) refill(shown, el("div", { class: "sub" }, mode ? `Draft rule ${d.rule}, as the IDS reads it` : `Rule ${d.rule}, as the IDS will read it`), el("pre", { class: "block rule-text" }, d.text));
           } }, "Show the rule"),
           el("button", { type: "button", class: "small primary", onclick: () => add({ own: formNow() }) }, label),
-          adminRole ? el("button", { type: "button", class: "small", onclick: async () => {
+          canText ? el("button", { type: "button", class: "small", onclick: async () => {
             const d = await draft({ own: formNow() });
             if (d && d.text) { state.draft = d.text; state.text = true; draw(); }
           } }, "Edit as text") : null,
@@ -3723,6 +3737,13 @@
     // request traced; what the page is doing (a form open).
     let mix = null, cat = null, answer = null, stale = false, traced = null;
     let making = !info.mixes.length, renaming = false, deleting = false, editing = null;
+    // draftEditor is the open form of a draft rule: { rule, box }.
+    let draftEditor = null;
+    const maxDrafts = info.max_drafts;
+    // A draft rule has no page of its own; ruleLink names it instead.
+    const isDraft = (id) => !!mix && (mix.drafts || []).some((d) => d.id === id);
+    const ruleLink = (id, cls) => isDraft(id) ? el("span", { class: cls || null, title: "A draft rule of this mix" }, `${id} draft`)
+      : el("a", { class: cls || null, href: "/rules/" + id, title: cls ? groupOf(id) : null }, String(id));
 
     async function reloadList() {
       try {
@@ -3745,7 +3766,7 @@
       answer = null;
       traced = null;
       stale = false;
-      editing = null;
+      editing = draftEditor = null;
       renaming = deleting = making = false;
       if (remember && info.open !== id) {
         try {
@@ -3817,7 +3838,7 @@
 
     function draw() {
       refill(box, mixBar(), making ? newMixCard() : null,
-        mix ? [rulesCard(), requestsCard(), settingsCard(), runCard(), answer ? resultCards() : null, traced ? traceCard() : null] : null);
+        mix ? [rulesCard(), draftsCard(), requestsCard(), settingsCard(), runCard(), answer ? resultCards() : null, traced ? traceCard() : null] : null);
       fitChips(box);
     }
 
@@ -3934,7 +3955,7 @@
       // The mixable rules of each file, and how many of them are in the mix.
       const files = new Map();
       for (const r of cat.rules) {
-        if (r.kind !== "mixable" || r.pending) continue;
+        if (r.kind !== "mixable" || r.pending || r.draft) continue;
         const f = files.get(r.group) || { all: 0, in: [] };
         f.all++;
         files.set(r.group, f);
@@ -3967,7 +3988,7 @@
         const a = await changeRules({ file: fileSel.value }, "Adding the file");
         if (a) say("success", `${count(a.added, "rule")} of ${fileName(fileSel.value)} added.`, "");
       };
-      const ownToAdd = cat.rules.filter((r) => r.own && r.kind === "mixable" && !mix.rules.includes(r.id));
+      const ownToAdd = cat.rules.filter((r) => r.own && !r.draft && r.kind === "mixable" && !mix.rules.includes(r.id));
       const ownSel = el("select", { name: "own" }, ownToAdd.map((r) => option(String(r.id), `${r.id}: ${r.msg}${r.pending ? " (pending)" : ""}`)));
       const addOwn = () => changeRules({ add: [Number(ownSel.value)] }, "Adding the own rule");
 
@@ -4023,6 +4044,60 @@
           ". Every rule of the mix runs, whatever its level; every other detection rule is off."));
     }
 
+    // ---- Draft rules (X2, stage 5) ----
+
+    // draftsCard lists the mix's draft rules, with the own-rule form to
+    // write one or change one. The open form is kept while the page is
+    // drawn again.
+    function draftsCard() {
+      if (cat.error) return null;
+      const drafts = cat.drafts || [];
+      const closeEditor = () => { draftEditor = null; draw(); };
+      const openEditor = (start) => {
+        const mode = {
+          url: "/api/sandbox/" + encodeURIComponent(mix.id) + "/draft",
+          save: (d) => save((m) => {
+            const list = (m.drafts || []).filter((x) => x.id !== (start.rule || d.rule));
+            const at = (m.drafts || []).findIndex((x) => x.id === start.rule);
+            list.splice(at >= 0 ? at : list.length, 0, { id: d.rule, text: d.text });
+            m.drafts = list;
+          }, () => { draftEditor = null; }).then(async (ok) => {
+            if (!ok) return false;
+            await loadCatalogue();
+            draw();
+            say("success", start.rule ? `Draft rule ${d.rule} is saved.` : `Draft rule ${d.rule} is in the mix.`, "Run the mix to see what it finds beside the other rules.");
+            return true;
+          }),
+        };
+        draftEditor = { rule: start.rule, box: ownEditor(cat.form, start, (d) => { if (!d) closeEditor(); }, mode) };
+        draw();
+        draftEditor.box.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      };
+      const remove = (d) => save((m) => { m.drafts = (m.drafts || []).filter((x) => x.id !== d.id); }).then(async (ok) => {
+        if (!ok) return;
+        if (draftEditor && draftEditor.rule === d.id) draftEditor = null;
+        await loadCatalogue();
+        draw();
+      });
+      const full = drafts.length >= maxDrafts;
+      return el("section", { class: "card" },
+        el("div", { class: "card-head" }, el("h2", {}, `Draft rules: ${drafts.length}`),
+          !draftEditor && !full ? button("New draft rule", () => openEditor({ rule: 0, form: null, text: "" }), "small primary", "add") : null),
+        el("p", { class: "muted" }, `Own rules written only for this mix, with the New rule form or as SecLang text, at most ${maxDrafts}. The IDS checks them as it checks own rules; they always run in this mix, at every level, and never in the IDS.`),
+        drafts.length ? el("div", { class: "table-wrap" }, el("table", { class: "mix-rules mix-drafts" },
+          el("thead", {}, el("tr", {}, el("th", {}, "Rule"), el("th", {}, "Message"), el("th", {}, "Severity"), el("th", {}, "For"), el("th", { class: "actions", "aria-label": "Change or remove" }))),
+          el("tbody", {}, drafts.map((d) => el("tr", { class: draftEditor && draftEditor.rule === d.id ? "selected" : "" },
+            el("td", { class: "nowrap" }, String(d.id)),
+            el("td", { class: "wrap" }, d.msg || "–", d.form ? null : el("div", { class: "sub" }, "written as text")),
+            el("td", {}, d.severity || "–"),
+            el("td", { class: "wrap" }, forWhom(d.applications),
+              (d.applications || []).length ? el("div", { class: "sub" }, "here for every request") : null),
+            el("td", { class: "actions nowrap" },
+              button("Change", () => openEditor({ rule: d.id, form: d.form, text: d.text }), "small", "edit"),
+              button("Remove", () => remove(d), "small danger", "trash-can"))))))) : null,
+        draftEditor ? draftEditor.box : null);
+    }
+
     // ---- Requests ----
 
     function requestsCard() {
@@ -4064,9 +4139,17 @@
         addRequests(list, `rule ${testSel.value}'s CRS tests`);
       });
       const ownRules = (tests.own || []).filter((r) => mix.rules.includes(r.id));
-      const ownSel = el("select", { name: "own-request" }, option("", "Choose an own rule…"), ownRules.map((r) => option(String(r.id), `${r.id}: ${r.msg}`)));
+      const draftRules = cat.drafts || [];
+      const ownSel = el("select", { name: "own-request" }, option("", "Choose an own rule…"), ownRules.map((r) => option(String(r.id), `${r.id}: ${r.msg}`)),
+        draftRules.map((d) => option("draft:" + d.id, `${d.id} (draft): ${d.msg}`)));
       ownSel.addEventListener("change", async () => {
         if (!ownSel.value) return;
+        if (ownSel.value.startsWith("draft:")) {
+          const d = draftRules.find((x) => "draft:" + x.id === ownSel.value);
+          if (!d.request) say("warning", `No request is written for draft rule ${d.id}.`, `${d.why[0].toUpperCase() + d.why.slice(1)}. Write one it should match.`);
+          else addRequests([fromExample(d.request, [d.id])], `draft rule ${d.id}`);
+          return;
+        }
         let o;
         try {
           o = await api("/api/test/own/" + encodeURIComponent(ownSel.value));
@@ -4099,7 +4182,7 @@
           button("Write a request", () => { editing = -1; draw(); }, "small", "add"),
           field("Built-in example", exampleSel, "wide"),
           withTests.length ? field("CRS tests of", testSel, "wide") : null,
-          ownRules.length ? field("Own rule's request", ownSel, "wide") : null));
+          ownRules.length || draftRules.length ? field("Own rule's request", ownSel, "wide") : null));
     }
 
     function requestEditor(i) {
@@ -4236,7 +4319,7 @@
 
     const scoreCell = (o) => el("td", { class: "num nowrap" }, `${o.score} / ${o.threshold}`);
     const alertCell = (o) => el("td", { class: "nowrap" }, o.alert ? el("span", { class: "badge alert" }, "alert") : el("span", { class: "badge" }, "no alert"));
-    const ruleChips = (ids) => ids.length ? el("div", { class: "chips" }, ids.map((id) => el("a", { class: "chip", href: "/rules/" + id, title: groupOf(id) }, String(id)))) : el("span", { class: "muted" }, "–");
+    const ruleChips = (ids) => ids.length ? el("div", { class: "chips" }, ids.map((id) => ruleLink(id, "chip"))) : el("span", { class: "muted" }, "–");
 
     function resultCards() {
       const a = answer;
@@ -4265,8 +4348,8 @@
         if (!c.matched) note = "matched no request";
         else if (!c.alone) note = "matched only requests other rules of the mix matched too";
         return el("tr", {},
-          el("td", { class: "nowrap" }, el("a", { href: "/rules/" + c.id }, String(c.id))),
-          el("td", { class: "nowrap" }, c.group === "own" ? ownGroup : c.group),
+          el("td", { class: "nowrap" }, ruleLink(c.id)),
+          el("td", { class: "nowrap" }, c.draft ? "Draft rules" : c.group === "own" ? ownGroup : c.group),
           el("td", { class: "num" }, c.level ? String(c.level) : "–"),
           el("td", { class: "wrap" }, c.msg || "–"),
           el("td", { class: "num nowrap" }, `${c.matched} of ${reqs}`),
@@ -4349,7 +4432,7 @@
       const traceTable = (list) => el("div", { class: "table-wrap" }, el("table", { class: "trace-table" },
         el("thead", {}, el("tr", {}, el("th", {}, "Rule"), el("th", {}, "Outcome"), el("th", {}, "Why"), el("th", { class: "num" }, "Points"))),
         el("tbody", {}, list.map((r) => el("tr", {},
-          el("td", { class: "nowrap" }, el("a", { href: "/rules/" + r.id }, String(r.id)), el("div", { class: "sub" }, short(msg.get(r.id) || "", 60))),
+          el("td", { class: "nowrap" }, ruleLink(r.id), el("div", { class: "sub" }, short(msg.get(r.id) || "", 60))),
           el("td", { class: "nowrap" }, el("span", { class: "badge" + (r.outcome === "matched" ? " alert" : r.outcome === "no match" ? "" : " off") }, outcomes[r.outcome] || r.outcome)),
           el("td", { class: "wrap" }, why(r)),
           el("td", { class: "num" }, r.score ? `+${r.score}` : "–"))))));

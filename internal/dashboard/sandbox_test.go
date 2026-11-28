@@ -15,6 +15,7 @@ import (
 
 	"github.com/EfeSipahi/ids-system/internal/engine"
 	"github.com/EfeSipahi/ids-system/internal/offline"
+	"github.com/EfeSipahi/ids-system/internal/result"
 )
 
 func (d *testDashboard) sendJSON(method, path string, v any, session *http.Cookie) *httptest.ResponseRecorder {
@@ -450,6 +451,43 @@ func TestSandboxPendingOwnRule(t *testing.T) {
 		t.Error("the configuration changed")
 	}
 
+	// A draft can't take the number of the pending own rule, nor name an
+	// application the configuration lacks; one of its own number for
+	// csic-shop runs beside it.
+	decode(t, d.do("GET", "/api/sandbox/"+m.ID, nil, analyst), &m)
+	draft := func(form ownForm, id int) sandboxDraft {
+		text, err := ownText(id, form)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return sandboxDraft{ID: id, Text: text}
+	}
+	for name, c := range map[string]struct {
+		draft sandboxDraft
+		want  string
+	}{
+		"the pending rule's number": {draft(adminForm(), 1000), "csic-shop.json has an own rule of this number"},
+		"an unknown application":    {draft(adminForm("nope"), 99999), "the application nope, which csic-shop.json does not have"},
+	} {
+		c2 := m
+		c2.Drafts = []sandboxDraft{c.draft}
+		if w := d.sendJSON("PUT", "/api/sandbox/"+m.ID, c2, analyst); w.Code != 400 || !strings.Contains(w.Body.String(), c.want) {
+			t.Errorf("%s: %d %s", name, w.Code, w.Body)
+		}
+	}
+	m.Drafts = []sandboxDraft{draft(adminForm("csic-shop"), 99999)}
+	m.Requests[0].ExpectIDs = []int{1000, 99999}
+	m = saveMix(t, d, analyst, m)
+	if a := runSandbox(t, d, analyst, m.ID); !*a.Rows[0].Met || a.Rows[0].Mix.Score != 10 {
+		t.Errorf("a draft beside the pending rule: %+v, missed %v", a.Rows[0].Mix, a.Rows[0].Missed)
+	}
+	if read(t, path) != before {
+		t.Error("the configuration changed")
+	}
+	m.Drafts = nil
+	m.Requests[0].ExpectIDs = []int{1000}
+	m = saveMix(t, d, analyst, m)
+
 	// Once the changes are dropped, the mix says so and runs without the
 	// rule.
 	if w := d.postJSON("/api/changes", changeRequest{Action: "drop", Object: objectGlobal, ID: proposed.ID, Reason: "not now"}, sessions[RoleAdmin]); w.Code != 200 {
@@ -458,6 +496,143 @@ func TestSandboxPendingOwnRule(t *testing.T) {
 	a = runSandbox(t, d, analyst, m.ID)
 	if !slices.Contains(a.Missing, 1000) || len(a.Notes) == 0 || *a.Rows[0].Met {
 		t.Errorf("after the drop: missing %v, notes %q", a.Missing, a.Notes)
+	}
+}
+
+// X2, stage 5: draft rules, written with the own-rule form or as text,
+// checked as own rules are, run in their mix only and never anywhere else.
+func TestSandboxDrafts(t *testing.T) {
+	d, sessions := sandboxDashboard(t)
+	analyst := sessions[RoleAnalyst]
+	m := newMix(t, d, analyst, map[string]string{"name": "drafts", "from": "file:942"})
+	type draftAnswer struct {
+		Rule  int      `json:"rule"`
+		Text  string   `json:"text"`
+		Form  *ownForm `json:"form"`
+		What  string   `json:"what"`
+		Error string   `json:"error"`
+	}
+	ask := func(in ownDraft) draftAnswer {
+		t.Helper()
+		w := d.postJSON("/api/sandbox/"+m.ID+"/draft", in, analyst)
+		var a draftAnswer
+		decode(t, w, &a)
+		if w.Code != 200 {
+			t.Fatalf("draft %+v: %d %s", in, w.Code, w.Body)
+		}
+		return a
+	}
+
+	// The form's rule takes the highest free number; a second one the next
+	// down, once the first is in the mix.
+	form := adminForm()
+	first := ask(ownDraft{Own: &form})
+	if first.Error != "" || first.Rule != 99999 || !strings.Contains(first.Text, "id:99999,") || first.Form == nil ||
+		first.What != "Draft rule 99999, CRITICAL, for every request: Admin pages reached from outside the office" {
+		t.Fatalf("a draft of the form: %+v", first)
+	}
+	m.Drafts = []sandboxDraft{{ID: first.Rule, Text: first.Text}}
+	m.Rules = append(m.Rules, 99999)
+	m.Requests = []sandboxRequest{
+		{Name: "admin", Text: "GET /admin/users HTTP/1.1\nHost: localhost:8080\nUser-Agent: curl/8.0\nAccept: */*\n", Client: "203.0.113.5", Expect: "alert", ExpectIDs: []int{99999}},
+		{Name: "office", Text: "GET /admin/users HTTP/1.1\nHost: localhost:8080\nUser-Agent: curl/8.0\nAccept: */*\n", Client: "10.1.2.3", Expect: "no alert", NoExpectIDs: []int{99999}},
+		{Name: "union", Text: unionText, Expect: "alert"},
+	}
+	m = saveMix(t, d, analyst, m)
+	if slices.Contains(m.Rules, 99999) || len(m.Rules) != 60 {
+		t.Errorf("a draft's number among the mix's rules: %d rules", len(m.Rules))
+	}
+	second := ask(ownDraft{Own: &ownForm{Msg: "a path", Severity: "WARNING", Conditions: []ownCondition{{Place: "REQUEST_FILENAME", Test: "contains", Value: "secret"}}}})
+	if second.Rule != 99998 || second.Error != "" {
+		t.Errorf("the second draft: %+v", second)
+	}
+	// Changing a draft keeps its number; a text that changes it is refused.
+	form.Severity = "WARNING"
+	if a := ask(ownDraft{Rule: 99999, Own: &form}); a.Rule != 99999 || !strings.Contains(a.Text, "severity:'WARNING'") || a.Error != "" {
+		t.Errorf("a draft changed: %+v", a)
+	}
+	if a := ask(ownDraft{Rule: 99999, Text: second.Text}); !strings.Contains(a.Error, "its text is rule 99998; a draft keeps its number") {
+		t.Errorf("a draft's text of another number: %+v", a)
+	}
+	if w := d.postJSON("/api/sandbox/"+m.ID+"/draft", ownDraft{Rule: 12345, Own: &form}, analyst); w.Code != 404 {
+		t.Errorf("a draft the mix lacks: %d %s", w.Code, w.Body)
+	}
+	// An analyst may write a draft as text; the check is the IDS's own.
+	text := strings.Replace(second.Text, "99998", "5000", 1)
+	if a := ask(ownDraft{Text: text}); a.Rule != 5000 || a.Error != "" || a.Form == nil {
+		t.Errorf("a draft as text: %+v", a)
+	}
+	bad := strings.Replace(text, "msg:", "ctl:ruleRemoveById=942100,msg:", 1)
+	if a := ask(ownDraft{Text: bad}); !strings.HasPrefix(a.Error, "draft rule 5000: line 1: ctl is not allowed in own rules") {
+		t.Errorf("a draft with ctl: %+v", a)
+	}
+
+	// The catalogue lists the drafts; the run finds them, and the IDS never.
+	m.Drafts = append(m.Drafts, sandboxDraft{ID: second.Rule, Text: second.Text})
+	m = saveMix(t, d, analyst, m)
+	var cat sandboxCatalogue
+	decode(t, d.do("GET", "/api/sandbox/"+m.ID+"/catalogue", nil, analyst), &cat)
+	i := slices.IndexFunc(cat.Rules, func(r sandboxRule) bool { return r.ID == 99999 })
+	if i < 0 || !cat.Rules[i].Draft || cat.Rules[i].Group != "own" || cat.Rules[i].Kind != ruleMixable || cat.Rules[i].Pending ||
+		len(cat.Drafts) != 2 || cat.Drafts[0].Form == nil || cat.Drafts[0].Msg != "Admin pages reached from outside the office" || len(cat.Form.Places) == 0 {
+		t.Fatalf("the catalogue: %+v, drafts %+v", cat.Rules[max(i, 0)], cat.Drafts)
+	}
+	// A request is written from a draft's form (X8), when the form's
+	// conditions say what it holds: not for a "not".
+	if q := cat.Drafts[1].Request; q == nil || !strings.Contains(strings.SplitN(q.Text, "\n", 2)[0], "secret") || !slices.Equal(q.ExpectIDs, []int{99998}) {
+		t.Errorf("the second draft's request: %+v, why %q", q, cat.Drafts[1].Why)
+	}
+	if cat.Drafts[0].Request != nil || !strings.Contains(cat.Drafts[0].Why, `"not"`) {
+		t.Errorf("the first draft's request: %+v, why %q", cat.Drafts[0].Request, cat.Drafts[0].Why)
+	}
+	if w := d.postJSON("/api/sandbox/"+m.ID+"/rules", map[string]any{"add": []int{99999}}, analyst); w.Code != 400 || !strings.Contains(w.Body.String(), "a draft of the mix") {
+		t.Errorf("a draft added as a rule: %d %s", w.Code, w.Body)
+	}
+	a := runSandbox(t, d, analyst, m.ID)
+	for _, row := range a.Rows {
+		if row.Met == nil || !*row.Met || slices.Contains(row.IDS.Rules, 99999) {
+			t.Errorf("%s: %+v, the IDS %+v, missed %v", row.Name, row.Mix, row.IDS, row.Missed)
+		}
+	}
+	if a.Rows[0].Mix.Score != 5 || a.Rows[0].IDS.Alert {
+		t.Errorf("the draft's request: %+v, the IDS %+v", a.Rows[0].Mix, a.Rows[0].IDS)
+	}
+	c := slices.IndexFunc(a.Counts, func(c sandboxCount) bool { return c.ID == 99999 })
+	if c < 0 || !a.Counts[c].Draft || a.Counts[c].Matched != 1 || a.Counts[c].Alone != 1 {
+		t.Errorf("the draft's count: %+v", a.Counts[max(c, 0)])
+	}
+	var tr sandboxTraceAnswer
+	decode(t, d.postJSON("/api/sandbox/"+m.ID+"/trace", map[string]int{"request": 0}, analyst), &tr)
+	if !slices.ContainsFunc(tr.Findings, func(f result.Finding) bool { return f.RuleID == 99999 }) {
+		t.Errorf("the trace's findings: %+v", tr.Findings)
+	}
+
+	// Saving checks every draft.
+	for name, c := range map[string]struct {
+		drafts []sandboxDraft
+		want   string
+	}{
+		"ctl":             {[]sandboxDraft{{ID: 5000, Text: bad}}, "ctl is not allowed in own rules"},
+		"another number":  {[]sandboxDraft{{ID: 99999, Text: second.Text}}, "its text is rule 99998"},
+		"twice":           {[]sandboxDraft{{ID: 99998, Text: second.Text}, {ID: 99998, Text: second.Text}}, "two draft rules have the number 99998"},
+		"two rules":       {[]sandboxDraft{{ID: 99998, Text: second.Text + "\n" + first.Text}}, "give one rule"},
+		"an application":  {[]sandboxDraft{{ID: 99998, Text: strings.Replace(second.Text, "msg:", "tag:'application/shop',msg:", 1)}}, "the application shop, which crs-first-engine.json does not have"},
+		"a CRS number":    {[]sandboxDraft{{ID: 942100, Text: strings.Replace(second.Text, "99998", "942100", 1)}}, "own rules use the numbers 1000 to 99999"},
+		"too many drafts": {make([]sandboxDraft, maxMixDrafts+1), "at most 20 draft rules"},
+	} {
+		c2 := m
+		c2.Drafts = c.drafts
+		if w := d.sendJSON("PUT", "/api/sandbox/"+m.ID, c2, analyst); w.Code != 400 || !strings.Contains(w.Body.String(), c.want) {
+			t.Errorf("%s: %d %s", name, w.Code, w.Body)
+		}
+	}
+
+	// Without drafts, the mix runs on the rules on disk again.
+	m.Drafts = nil
+	m.Requests = m.Requests[1:]
+	m = saveMix(t, d, analyst, m)
+	if a := runSandbox(t, d, analyst, m.ID); !*a.Rows[0].Met || slices.ContainsFunc(a.Counts, func(c sandboxCount) bool { return c.Draft }) {
+		t.Errorf("without drafts: %+v", a)
 	}
 }
 

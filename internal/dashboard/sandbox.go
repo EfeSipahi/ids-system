@@ -328,6 +328,7 @@ type sandboxPage struct {
 	// Limits, for the page to say.
 	MaxMixes    int `json:"max_mixes"`
 	MaxRequests int `json:"max_requests"`
+	MaxDrafts   int `json:"max_drafts"`
 }
 
 type sandboxSetting struct {
@@ -363,7 +364,7 @@ func (s *Server) apiSandbox(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, sandboxPage{Open: sf.Open, Mixes: summaries(sf), Configs: s.test.page(s.store.newestConfig()).Configs,
-		Settings: mixSettings(), MaxMixes: maxMixes, MaxRequests: maxMixRequests})
+		Settings: mixSettings(), MaxMixes: maxMixes, MaxRequests: maxMixRequests, MaxDrafts: maxMixDrafts})
 }
 
 // apiSandboxNew makes a mix (X3): from the rules the IDS's configuration
@@ -563,7 +564,8 @@ func (s *Server) apiSandboxRules(w http.ResponseWriter, r *http.Request) {
 	mixable := map[int]bool{}
 	ofFile := 0
 	for _, rule := range cat.Rules {
-		if rule.Kind == ruleMixable {
+		// A draft is always in its mix.
+		if rule.Kind == ruleMixable && !rule.Draft {
 			mixable[rule.ID] = true
 			if in.File != "" && rule.Group == in.File && !rule.Pending {
 				in.Add = append(in.Add, rule.ID)
@@ -576,6 +578,10 @@ func (s *Server) apiSandboxRules(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	for _, rule := range in.Add {
+		if slices.ContainsFunc(sf.Mixes[i].Drafts, func(d sandboxDraft) bool { return d.ID == rule }) {
+			s.writeTestError(w, sandboxErr(http.StatusBadRequest, "rule %d is a draft of the mix, which is always in it", rule))
+			return
+		}
 		if !mixable[rule] {
 			s.writeTestError(w, sandboxErr(http.StatusBadRequest, "rule %d is not a detection rule of %s, so it can't be added; the rules that are not detection always run", rule, cat.Config))
 			return
