@@ -1876,6 +1876,9 @@
     const id = body.dataset.id;
     changesPanel("global", document.getElementById("changes"));
     const notice = el("div", { "aria-live": "polite" });
+    // A detection rule goes into a mix of the sandbox (X6).
+    const ruleAdd = analyst ? sandboxAdder(() => ({ add: [Number(id)] }), null) : null;
+    const ruleAddButton = el("button", { type: "button", class: "small", onclick: () => ruleAdd.add("the rule") }, "Add to the sandbox", icon("add"));
     // An own rule's Edit and Remove, drawn once, as the rule on disk is.
     let ownShown = false;
     const showOwn = async () => {
@@ -1975,7 +1978,9 @@
         card("The rule as written",
           p.text ? el("pre", { class: "block rule-text" }, p.text) : el("p", { class: "muted" }, "Its text can't be shown: " + p.text_error + "."),
           analyst && p.test_file ? el("p", {}, "CRS has tests for this rule. ", goLink("/test?" + query({ file: p.test_file }), "Try them in the sandbox")) : null,
-          analyst && r.own ? el("p", {}, goLink("/test?" + query({ own: id }), "Try it in the sandbox")) : null)));
+          analyst && r.own ? el("p", {}, goLink("/test?" + query({ own: id }), "Try it in the sandbox")) : null,
+          ruleAdd && r.active && r.paranoia_level > 0 ? [el("div", { class: "button-row" }, ruleAddButton,
+            el("span", { class: "muted" }, "In a mix it runs whatever its level, beside the rules you choose.")), ruleAdd.notice] : null)));
     });
     period.onChange(() => {
       history.replaceState(null, "", location.pathname + "?" + query({ range: period.value }));
@@ -2230,6 +2235,14 @@
     const ip = r.client && r.client.ip;
     const line = `${req.method} ${req.path}${req.query ? "?" + req.query : ""} ${req.version || ""}`.trim();
     document.title = `${r.alert ? "Alert" : "Record"} ${fmtTime(r.time)} · IDS dashboard`;
+    // The request, as near as the record keeps it, can go into a mix of the
+    // sandbox (X8 of docs/development-plan-rule-sandbox.md).
+    const written = recordRequest(r);
+    const toMix = analyst ? mixRequestAdder(() => ({
+      name: cutName(`${r.alert ? "Alert" : "Record"} ${fmtTime(r.time)}: ${req.method} ${req.path}`), text: written.text, client: written.client,
+      body_crlf: false, expect: "", expect_ids: [], no_expect_ids: [] }),
+    `Written from the record${written.lacks.length ? ", without " + written.lacks.join(" and ") : ""}; secret values stay masked, so the request is near the one received, not the same.` +
+      (r.full ? "" : " With full_requests on, alerts keep every header and the body.")) : null;
 
     // One entry per rule, in the order the rules matched; the places it
     // matched open below it (P29). The score rule is not a finding of its
@@ -2354,7 +2367,8 @@
         ["Body length", req.body_length !== undefined ? bytes(req.body_length) : ""],
         ["Header names", req.header_names && req.header_names.length ? chips(req.header_names) : ""],
         ["Cookies", req.cookies && req.cookies.length ? chips(req.cookies.map((c) => `${c.name} #${c.hash}`)) : ""]]),
-        el("p", { class: "muted" }, "Secret values (passwords, tokens, cookies, Authorization) are masked before a record is written.")),
+        el("p", { class: "muted" }, "Secret values (passwords, tokens, cookies, Authorization) are masked before a record is written."),
+        toMix ? [el("div", { class: "button-row" }, toMix.button), toMix.box] : null),
       proxyCard || responseCard ? el("div", { class: "grid-2" }, proxyCard, responseCard) : null,
       card("Analysis", kv([
         ["Complete", a.complete ? "yes" : "no — a clean result does not cover the parts that were not inspected"],
@@ -2630,6 +2644,70 @@
 
   // ---- Rules ----
 
+  // ---- Adding rules to the sandbox (X6 of docs/development-plan-rule-sandbox.md) ----
+
+  // showNavMix names the open mix in the navigation after a change.
+  function showNavMix(m) {
+    const a = document.getElementById("side-mix");
+    if (!a || !m) return;
+    a.hidden = false;
+    a.href = "/sandbox?" + query({ mix: m.id });
+    a.title = "The open mix of the sandbox: the Rules tab adds to it";
+    a.textContent = `${m.name} · ${m.rules.length} ${m.rules.length === 1 ? "rule" : "rules"}`;
+  }
+
+  // sandboxAdder is the part of a page that adds rules to a mix (X6): to
+  // the only one; with several it asks which, the open one chosen; with
+  // none it makes one, of the IDS's configuration. what() gives the rules
+  // to add, as the server takes them: {add: [numbers]} or {file: "942"};
+  // done(answer) is called after. The list of mixes is read at each add,
+  // so a mix made in another tab is offered too.
+  function sandboxAdder(what, done) {
+    const notice = el("div", { "aria-live": "polite" });
+    const said = (label, a) => {
+      showNavMix(a.mix);
+      refill(notice, el("div", { class: "stack" }, banner("success",
+        a.added ? `${count(a.added, "rule")} added to ${a.mix.name}.` : `Nothing added: ${label} ${label.endsWith("s") ? "were" : "was"} in ${a.mix.name} already.`,
+        `The mix has ${count(a.mix.rules.length, "rule")} now; it is the open mix.`),
+        el("div", { class: "button-row" }, goLink("/sandbox?" + query({ mix: a.mix.id }), "Open the mix in the sandbox"),
+          el("button", { type: "button", class: "small", onclick: () => notice.replaceChildren() }, "Close"))));
+      if (done) done(a);
+    };
+    const addTo = async (id, label) => {
+      const body = what();
+      if (!body) return;
+      try {
+        if (!id) id = (await send("/api/sandbox", { name: "From the Rules tab", from: "empty" })).id;
+        said(label, await send("/api/sandbox/" + encodeURIComponent(id) + "/rules", body));
+      } catch (err) {
+        if (err.message !== "login required") refill(notice, banner("error", "Not added to the sandbox.", err.message));
+      }
+    };
+    async function add(label) {
+      if (!what()) return;
+      let list;
+      try {
+        list = await api("/api/sandbox");
+      } catch (err) {
+        if (err.message !== "login required") refill(notice, banner("error", "Your mixes could not be listed.", err.message));
+        return;
+      }
+      if (list.mixes.length < 2) {
+        addTo(list.mixes.length ? list.mixes[0].id : "", label);
+        return;
+      }
+      const sel = el("select", { name: "to-mix", "aria-label": "The mix to add to" },
+        list.mixes.map((m) => el("option", { value: m.id }, `${m.name} (${count(m.rules, "rule")})`)));
+      sel.value = list.mixes.some((m) => m.id === list.open) ? list.open : list.mixes[0].id;
+      refill(notice, el("div", { class: "mix-choice" }, el("span", { class: "muted" }, `Add ${label} to`), sel,
+        el("span", { class: "button-row" },
+          el("button", { type: "button", class: "small primary", onclick: () => addTo(sel.value, label) }, "Add", icon("add")),
+          el("button", { type: "button", class: "small", onclick: () => notice.replaceChildren() }, "Cancel"))));
+      sel.focus();
+    }
+    return { notice, add };
+  }
+
   function rulesPage() {
     const form = document.getElementById("filters");
     // On an application's Rules tab the application is fixed (W3).
@@ -2640,6 +2718,49 @@
     }
     const appValue = () => fixed || (form.elements.app ? form.elements.app.value : "");
     let data = null;
+
+    // Rules chosen to go into the sandbox (X6): detection rules only, those
+    // with a paranoia level; the bar adds them to a mix.
+    const mixable = (r) => r.active && (r.paranoia_level || 0) > 0;
+    const picked = new Set();
+    const addPicked = el("button", { type: "button", class: "small primary" });
+    const clearPicked = el("button", { type: "button", class: "small" }, "Clear the choice");
+    const adder = analyst ? sandboxAdder(() => (picked.size ? { add: [...picked] } : null), () => { picked.clear(); showPicked(); draw(); }) : null;
+    const pickBar = analyst ? el("div", { class: "mark-bar sandbox-bar", hidden: true },
+      el("span", { class: "muted", id: "picked-count" }), el("span", { class: "button-row" }, addPicked, clearPicked)) : null;
+    // The bar, the question which mix and what was added stay under the
+    // header while the page scrolls, as the rules are chosen far below.
+    const dock = analyst ? el("div", { class: "sandbox-dock" }, pickBar, adder.notice) : null;
+    function showPicked() {
+      if (!pickBar) return;
+      pickBar.hidden = picked.size === 0;
+      pickBar.querySelector("#picked-count").textContent = `${nf.format(picked.size)} ${picked.size === 1 ? "rule" : "rules"} chosen`;
+      addPicked.textContent = `Add ${nf.format(picked.size)} ${picked.size === 1 ? "rule" : "rules"} to the sandbox`;
+    }
+    if (analyst) {
+      addPicked.addEventListener("click", () => adder.add(picked.size === 1 ? "the rule" : "the rules"));
+      clearPicked.addEventListener("click", () => { picked.clear(); chose(); draw(); });
+    }
+    // chose follows a change of the choice: what was said of the last one
+    // goes.
+    function chose() {
+      adder.notice.replaceChildren();
+      showPicked();
+    }
+    const fileAdders = new Map(); // a CRS file's number -> its adder
+    const fileNumber = (file) => { const m = /^(?:REQUEST|RESPONSE)-(\d{3})-/.exec(file); return m ? m[1] : null; };
+    const pickCell = (r) => el("td", { class: "pick" }, mixable(r) ? el("input", {
+      type: "checkbox", checked: picked.has(r.id), "aria-label": `Choose rule ${r.id} for the sandbox`,
+      onchange: (e) => { if (e.target.checked) picked.add(r.id); else picked.delete(r.id); chose(); },
+    }) : null);
+    const sectionBox = (rules) => {
+      const can = rules.filter(mixable);
+      if (!can.length) return null;
+      const box = el("input", { type: "checkbox", "aria-label": "Choose every rule shown of this file for the sandbox",
+        onchange: (e) => { for (const r of can) { if (e.target.checked) picked.add(r.id); else picked.delete(r.id); } chose(); draw(); } });
+      box.checked = can.every((r) => picked.has(r.id));
+      return box;
+    };
     let own = true; // the user changed the filters: sections open as the filters say
     const status = (r, level) => (!r.active ? "excluded" : r.not_for ? "not_for" : r.off ? "off" : (r.paranoia_level || 0) > level ? "above" : "runs");
 
@@ -2713,6 +2834,22 @@
 
     const are = (n) => `${nf.format(n)} ${n === 1 ? "is" : "are"}`;
 
+    // fileTools adds a whole attack file's detection rules to the sandbox,
+    // every level of it, as the mix's configuration has them.
+    function fileTools(sec) {
+      const n = fileNumber(sec.file) || (sec.rules[0].own ? "own" : null);
+      if (!n || !sec.rules.some(mixable)) return null;
+      if (!fileAdders.has(n)) fileAdders.set(n, sandboxAdder(() => ({ file: n }), null));
+      const a = fileAdders.get(n);
+      const k = sec.rules.filter(mixable).length;
+      const label = n === "own" ? (k === 1 ? "the own rule" : "the own rules") : k === 1 ? "the file's detection rule" : "the file's detection rules";
+      return el("div", { class: "file-tools" },
+        el("p", {}, el("button", { type: "button", class: "link", onclick: () => a.add(label) }, icon("add"),
+          n === "own" ? (k === 1 ? "Add the own rule to the sandbox" : `Add the ${k} own rules to the sandbox`)
+            : k === 1 ? `Add the detection rule of file ${n} to the sandbox` : `Add the ${k} detection rules of file ${n} to the sandbox, at every level`)),
+        a.notice);
+    }
+
     // exceptionText says what an exception changes.
     const exceptionText = (ex) => ex.setting ? `Setting ${ex.setting} = "${ex.value}"` : ex.off ? `Rule ${ex.rule} off` : `Rule ${ex.rule} skips ${ex.skip.join(", ")}`;
 
@@ -2763,11 +2900,14 @@
           el("span", { class: "muted" }, sec.rules[0].group),
           el("span", { class: "counts muted" }, `${sec.rules.length} ${sec.rules.length === 1 ? "rule" : "rules"} · ${sec.fired} fired` +
             (sec.shown.length < sec.rules.length ? ` · ${sec.shown.length} shown` : ""))),
+        analyst ? fileTools(sec) : null,
         // The same column widths in every section (app.css, table.rules).
-        el("div", { class: "table-wrap" }, el("table", { class: "wide rules" },
-          el("colgroup", {}, ["id", "msg", "line", "phase", "level", "status", "fired", "fp", "go"].map((c) => el("col", { class: c }))),
-          el("thead", {}, el("tr", {}, ["Rule", "Description", "Line", "Phase", "Level", "Status", "Fired", "False positive"].map((h, i) => el("th", { class: i >= 6 ? "num" : "", title: i === 7 ? "Records of this rule in the period that someone marked false positive, also records that are no longer kept" : null }, h)), goHead())),
+        el("div", { class: "table-wrap" }, el("table", { class: "wide rules" + (analyst ? " picking" : "") },
+          el("colgroup", {}, (analyst ? ["pick"] : []).concat(["id", "msg", "line", "phase", "level", "status", "fired", "fp", "go"]).map((c) => el("col", { class: c }))),
+          el("thead", {}, el("tr", {}, analyst ? el("th", { class: "pick" }, sectionBox(sec.shown)) : null,
+            ["Rule", "Description", "Line", "Phase", "Level", "Status", "Fired", "False positive"].map((h, i) => el("th", { class: i >= 6 ? "num" : "", title: i === 7 ? "Records of this rule in the period that someone marked false positive, also records that are no longer kept" : null }, h)), goHead())),
           el("tbody", {}, sec.shown.map((r) => linkedRow("/rules/" + r.id + "?" + query({ range: f.range }), null,
+            analyst ? pickCell(r) : null,
             el("td", {}, el("a", { class: "row-link", href: "/rules/" + r.id + "?" + query({ range: f.range }), title: "This rule's page: where it runs, and what it found" }, String(r.id))),
             el("td", { class: "wrap" }, r.msg || el("span", { class: "muted" }, "–"),
               r.own ? el("div", { class: "sub" }, "Own rule, for " + forWhom(r.applications)) : null),
@@ -2780,6 +2920,7 @@
 
       replace(el("div", { class: "stack" },
         notice,
+        dock,
         el("p", { class: "muted" }, `${nf.format(data.rules.length)} rules of ${data.engine.crs} at paranoia level ${level}` +
           (data.app ? ` for ${data.app === "none" ? "requests of no application" : "the application " + data.app}` : "") + ": " +
           `${nf.format(counts.runs)} run, ${are(counts.above)} above the level and skipped, ${are(counts.excluded)} excluded` +
@@ -3225,45 +3366,11 @@
     // The request can go into a mix of the sandbox (X8 of
     // docs/development-plan-rule-sandbox.md), with what a CRS test or an
     // own rule expects of it while its text is unchanged.
-    const mixBox = el("div", { class: "mix-add", hidden: true });
-    const toMix = el("button", { type: "button", class: "small" }, "Add to a mix", icon("add"));
-    toMix.addEventListener("click", async () => {
-      let list;
-      try {
-        list = await api("/api/sandbox");
-      } catch (err) {
-        if (err.message !== "login required") refill(mixBox, banner("error", "Your mixes could not be listed.", err.message));
-        mixBox.hidden = false;
-        return;
-      }
-      mixBox.hidden = false;
-      if (!list.mixes.length) {
-        refill(mixBox, el("p", {}, "You have no mixes yet. ", goLink("/sandbox", "Make one on the Mixes tab"), ", then add this request to it."));
-        return;
-      }
-      const sel = el("select", { name: "to-mix" }, list.mixes.map((m) => option(m.id, `${m.name} · ${m.requests} of ${list.max_requests} requests`)));
-      sel.value = list.mixes.some((m) => m.id === list.open) ? list.open : list.mixes[0].id;
+    const toMix = mixRequestAdder(() => {
       const same = loaded && loaded.text === text.value;
-      const name = el("input", { name: "mix-request-name", value: same ? cutName(loaded.name) : "", placeholder: "Request name", maxlength: 80, autocomplete: "off" });
-      const add = async () => {
-        let m;
-        try {
-          m = await api("/api/sandbox/" + encodeURIComponent(sel.value));
-          const exp = same && loaded.expect ? loaded.expect : null;
-          m.requests.push({ name: name.value.trim() || `Request ${m.requests.length + 1}`, text: text.value, client: client.value.trim(),
-            body_crlf: crlfSel.value === "1", expect_ids: exp ? exp.ids : [], no_expect_ids: exp ? exp.not : [] });
-          m = await send("/api/sandbox/" + encodeURIComponent(m.id), m, "PUT");
-        } catch (err) {
-          if (err.message !== "login required") refill(mixBox, banner("error", "The request was not added.", err.message));
-          return;
-        }
-        refill(mixBox, el("div", { class: "button-row" }, banner("success", `Added to ${m.name}.`, `It has ${count(m.requests.length, "request")} now.`),
-          goLink("/sandbox?" + query({ mix: m.id }), "Open the mix")));
-      };
-      refill(mixBox, el("div", { class: "test-bar" }, field("Mix", sel, "wide"), field("Name", name, "wide"),
-        el("div", { class: "button-row" }, el("button", { type: "button", class: "small primary", onclick: add }, "Add", icon("add")),
-          el("button", { type: "button", class: "small", onclick: () => { mixBox.hidden = true; } }, "Cancel"))));
-      name.focus();
+      const exp = same && loaded.expect ? loaded.expect : null;
+      return { name: same ? cutName(loaded.name) : "", text: text.value, client: client.value.trim(), body_crlf: crlfSel.value === "1",
+        expect_ids: exp ? exp.ids : [], no_expect_ids: exp ? exp.not : [] };
     });
 
     function showError(title, message) {
@@ -3461,8 +3568,8 @@
           field("Client address", client),
           field("Body line ends", crlfSel)),
         configNote,
-        el("div", { class: "test-run" }, runButton, el("span", { class: "muted" }, "or Ctrl+Enter"), size, toMix),
-        mixBox,
+        el("div", { class: "test-run" }, runButton, el("span", { class: "muted" }, "or Ctrl+Enter"), size, toMix.button),
+        toMix.box,
         lengthNote),
       result), false);
 
@@ -3514,6 +3621,82 @@
   // The CRS files a mix can start from: those with detection rules.
   const attackFiles = Object.entries(groups).filter(([n]) => !notAttacks.includes(Number(n)));
   const isGate = (id) => id % 1000 >= 11 && id % 1000 <= 18;
+
+  // mixRequestAdder is "Add to a mix" for a request a page holds. make()
+  // gives the request as a mix keeps it, its name the one to offer; it is
+  // asked again when the request is added, so a change made meanwhile goes
+  // with it. note says what the request lacks, if anything.
+  function mixRequestAdder(make, note) {
+    const box = el("div", { class: "mix-add", hidden: true });
+    const button = el("button", { type: "button", class: "small" }, "Add to a mix", icon("add"));
+    button.addEventListener("click", async () => {
+      let list;
+      box.hidden = false;
+      try {
+        list = await api("/api/sandbox");
+      } catch (err) {
+        if (err.message !== "login required") refill(box, banner("error", "Your mixes could not be listed.", err.message));
+        return;
+      }
+      if (!list.mixes.length) {
+        refill(box, el("p", {}, "You have no mixes yet. ", goLink("/sandbox", "Make one on the Mixes tab"), ", then add this request to it."));
+        return;
+      }
+      const sel = el("select", { name: "to-mix" }, list.mixes.map((m) => el("option", { value: m.id }, `${m.name} · ${m.requests} of ${list.max_requests} requests`)));
+      sel.value = list.mixes.some((m) => m.id === list.open) ? list.open : list.mixes[0].id;
+      const name = el("input", { name: "mix-request-name", value: make().name, placeholder: "Request name", maxlength: 80, autocomplete: "off" });
+      const add = async () => {
+        let m;
+        try {
+          m = await api("/api/sandbox/" + encodeURIComponent(sel.value));
+          const q = make();
+          q.name = name.value.trim() || `Request ${m.requests.length + 1}`;
+          m.requests.push(q);
+          m = await send("/api/sandbox/" + encodeURIComponent(m.id), m, "PUT");
+        } catch (err) {
+          if (err.message !== "login required") refill(box, banner("error", "The request was not added.", err.message));
+          return;
+        }
+        refill(box, el("div", { class: "button-row" }, banner("success", `Added to ${m.name}.`, `It has ${count(m.requests.length, "request")} now.`),
+          goLink("/sandbox?" + query({ mix: m.id }), "Open the mix")));
+      };
+      const label = (text, control) => el("label", { class: "wide" }, text, control);
+      refill(box, el("div", { class: "test-bar" }, label("Mix", sel), label("Name", name),
+        el("div", { class: "button-row" }, el("button", { type: "button", class: "small primary", onclick: add }, "Add", icon("add")),
+          el("button", { type: "button", class: "small", onclick: () => { box.hidden = true; } }, "Cancel"))),
+        note ? el("p", { class: "muted" }, note) : null);
+      name.focus();
+    });
+    return { button, box };
+  }
+
+  // recordRequest writes a record's request as raw text for a mix: with
+  // full_requests its headers and body as recorded; otherwise the request
+  // line, Host and the headers a record keeps. Secret values stay masked
+  // and cookies are left out, so it is the request only approximately.
+  function recordRequest(r) {
+    const req = r.request || {};
+    const line = `${req.method} ${req.path}${req.query ? "?" + req.query : ""} ${req.version || "HTTP/1.1"}`;
+    let headers = [], body = "";
+    if (r.full) {
+      headers = r.full.headers;
+      body = r.full.body || "";
+    } else {
+      if (r.server && r.server.host) headers.push(["Host", r.server.host]);
+      if (req.user_agent) headers.push(["User-Agent", req.user_agent]);
+      if (req.referer) headers.push(["Referer", req.referer]);
+      if (req.content_type) headers.push(["Content-Type", req.content_type]);
+    }
+    const text = [line, ...headers.map(([n, v]) => `${n}: ${v}`)].join("\n") + "\n" + (body ? "\n" + body : "");
+    const lacks = [];
+    if (!r.full) {
+      const kept = ["host", "user-agent", "referer", "content-type"];
+      const others = (req.header_names || []).filter((n) => !kept.includes(n.toLowerCase()));
+      if (others.length) lacks.push(`the other headers (${others.join(", ")})`);
+      if (req.body_length) lacks.push(`the body (${bytes(req.body_length)})`);
+    }
+    return { text, client: (r.client && r.client.ip) || "", lacks };
+  }
 
   async function sandboxPage() {
     let info, tests;

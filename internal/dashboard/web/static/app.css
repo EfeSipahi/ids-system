@@ -425,7 +425,9 @@ table.list.many col.groups { width: 11rem; }
 table.list.many col.rules { width: 8rem; }
 
 /* Rules: the same columns in every file section */
-table.rules { table-layout: fixed; }
+/* The fixed columns take 50rem; 1000px leaves the description about 200px
+   on a phone, where the table scrolls in its frame. At 1366 it is 1030px. */
+table.rules { table-layout: fixed; min-width: 1000px; }
 table.rules col.id { width: 6.5rem; }
 table.rules col.line, table.rules col.phase, table.rules col.level, table.rules col.fired { width: 5rem; }
 table.rules col.status { width: 12rem; }
@@ -638,6 +640,25 @@ details.mix-file > .button-row { padding: 8px 16px; }
 .mix-item { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 8px; }
 .card > .check-row:not(:last-child) { margin-bottom: 16px; }
 .mix-run { margin-top: 0; }
+/* Rules chosen for the sandbox on the Rules tab (X6) */
+table.rules col.pick { width: 2.25rem; }
+table.rules td.pick, table.rules th.pick { padding-right: 0; }
+.sandbox-dock {
+  position: sticky; top: 48px; z-index: 5; display: grid; gap: 8px;
+  margin: -8px 0; padding: 8px 0; background: var(--cds-background);
+}
+.sandbox-dock:has(> .sandbox-bar[hidden]):has(> [aria-live]:empty) { display: none; }
+.sandbox-dock > .sandbox-bar { margin: 0; }
+.file-tools { display: grid; gap: 8px; margin-bottom: 16px; }
+.file-tools > p { margin: 0; }
+.mix-choice { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.mix-choice select { height: 32px; padding: 0 12px; font-size: 0.875rem; width: 18rem; max-width: 100%; }
+.side-mix {
+  display: block; padding: 0 16px 8px 48px; font-size: 0.75rem; line-height: 1.33; letter-spacing: 0.32px;
+  color: var(--cds-text-secondary); text-decoration: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.side-mix:hover { color: var(--cds-text-primary); text-decoration: underline; }
+.side-mix[hidden] { display: none; }
 /* Buttons side by side in a bar of fields keep 8px, as in a button row */
 .test-bar > .button-row button { min-height: 32px; padding: 0 12px; }
 .test-bar > .bar-text { align-self: center; }

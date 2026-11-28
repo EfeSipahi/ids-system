@@ -146,6 +146,9 @@ type pageData struct {
 	// of it shown (W3).
 	App string
 	Tab string
+	// Mix is the open mix of the user's sandbox, which the navigation
+	// names for an analyst or admin (X6), or nil.
+	Mix *navMix
 	// Static is the address of the static files of this build
 	// (assets.go).
 	Static string
@@ -367,6 +370,9 @@ func (s *Server) render(w http.ResponseWriter, status int, name string, data pag
 		data.Role = s.auth.users.role(data.User)
 		data.Analyst = allows(data.Role, RoleAnalyst)
 		data.Admin = allows(data.Role, RoleAdmin)
+		if data.Analyst {
+			data.Mix = s.sandbox.openMix(data.User)
+		}
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(status)

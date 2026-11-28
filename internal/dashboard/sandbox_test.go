@@ -138,6 +138,9 @@ func TestSandboxMixes(t *testing.T) {
 			t.Errorf("add %d: %d %s", rule, code, body)
 		}
 	}
+	if code, body := add(map[string]any{"file": "999"}); code != 400 || !strings.Contains(body, "no detection rules of file") {
+		t.Errorf("add a file the configuration doesn't have: %d %s", code, body)
+	}
 	if code, body := add(map[string]any{"file": "913", "remove": []int{920300}}); code != 200 {
 		t.Errorf("add a file: %d %s", code, body)
 	}
@@ -173,6 +176,17 @@ func TestSandboxMixes(t *testing.T) {
 	decode(t, d.do("GET", "/api/sandbox", nil, admin), &page)
 	if page.Open != sqli.ID {
 		t.Errorf("open is %s, not %s", page.Open, sqli.ID)
+	}
+	// The navigation names the open mix, for its user only.
+	nav := fmt.Sprintf(`href="/sandbox?mix=%s" title="The open mix of the sandbox: the Rules tab adds to it">SQL injection · %d rules</a>`, sqli.ID, len(sqli.Rules))
+	if body := d.do("GET", "/rules", nil, admin).Body.String(); !strings.Contains(body, nav) {
+		t.Errorf("the navigation does not name the open mix: %s", nav)
+	}
+	if body := d.do("GET", "/rules", nil, sessions[RoleAnalyst]).Body.String(); !strings.Contains(body, `<a class="side-mix" id="side-mix" href="/sandbox" hidden></a>`) {
+		t.Error("the analyst's navigation names a mix")
+	}
+	if body := d.do("GET", "/rules", nil, sessions[RoleViewer]).Body.String(); strings.Contains(body, "side-mix") {
+		t.Error("a viewer's navigation has the sandbox's mix")
 	}
 	if w := d.postJSON("/api/sandbox/open", map[string]string{"id": "nothere"}, admin); w.Code != 404 {
 		t.Errorf("open a mix that isn't there: %d", w.Code)

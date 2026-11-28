@@ -56,6 +56,7 @@
     {{template "navlink" (nav . "/rules" "rule" "Rules" "rules" "rule")}}
     {{if .Analyst}}<span class="side-label" aria-hidden="true">Tools</span>
     {{template "navlink" (nav . "/test" "test-tool" "Sandbox" "test" "sandbox")}}
+    <a class="side-mix" id="side-mix" {{with .Mix}}href="/sandbox?mix={{.ID}}" title="The open mix of the sandbox: the Rules tab adds to it">{{.Name}} · {{.Rules}} {{if eq .Rules 1}}rule{{else}}rules{{end}}{{else}}href="/sandbox" hidden>{{end}}</a>
     {{template "navlink" (nav . "/analyse" "document--import" "Analyse files" "analyse")}}{{end}}
     <span class="side-label" aria-hidden="true">System</span>
     {{template "navlink" (nav . "/settings" "settings" "Settings" "settings" "settingshistory")}}

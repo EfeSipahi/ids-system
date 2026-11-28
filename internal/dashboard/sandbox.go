@@ -151,6 +151,39 @@ func (st sandboxStore) update(user string, change func(*sandboxFile) error) (san
 	return sf, writeFileAtomic(st.path(user), data, 0o600)
 }
 
+// navMix is the open mix as the navigation names it.
+type navMix struct {
+	ID    string
+	Name  string
+	Rules int
+}
+
+// openMix returns the user's open mix, or nil when there is none or the
+// file can't be read (the page still shows).
+func (st sandboxStore) openMix(user string) *navMix {
+	var sf struct {
+		Open  string `json:"open"`
+		Mixes []struct {
+			ID    string `json:"id"`
+			Name  string `json:"name"`
+			Rules []int  `json:"rules"`
+		} `json:"mixes"`
+	}
+	if !validName.MatchString(user) {
+		return nil
+	}
+	data, err := os.ReadFile(st.path(user))
+	if err != nil || json.Unmarshal(data, &sf) != nil || sf.Open == "" {
+		return nil
+	}
+	for _, m := range sf.Mixes {
+		if m.ID == sf.Open {
+			return &navMix{ID: m.ID, Name: m.Name, Rules: len(m.Rules)}
+		}
+	}
+	return nil
+}
+
 // find returns the index of a mix, or -1.
 func (sf *sandboxFile) find(id string) int {
 	return slices.IndexFunc(sf.Mixes, func(m sandboxMix) bool { return m.ID == id })
@@ -528,13 +561,19 @@ func (s *Server) apiSandboxRules(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	mixable := map[int]bool{}
+	ofFile := 0
 	for _, rule := range cat.Rules {
 		if rule.Kind == ruleMixable {
 			mixable[rule.ID] = true
 			if in.File != "" && rule.Group == in.File && !rule.Pending {
 				in.Add = append(in.Add, rule.ID)
+				ofFile++
 			}
 		}
+	}
+	if in.File != "" && ofFile == 0 {
+		s.writeTestError(w, sandboxErr(http.StatusBadRequest, "%s has no detection rules of file %q", cat.Config, in.File))
+		return
 	}
 	for _, rule := range in.Add {
 		if !mixable[rule] {
