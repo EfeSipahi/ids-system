@@ -43,6 +43,7 @@ type Server struct {
 	changes *changeLog
 	marks   *marks
 	control *control
+	sandbox sandboxStore
 	disk    diskState
 	analyse *analyser
 	// marksPruned is when the marks' maximum age was last applied.
@@ -92,6 +93,7 @@ func newServer(cfg Config, logOut io.Writer, now func() time.Time) (*Server, err
 		lock:    lock,
 		control: newControl(cfg.IDSConfig, cfg.StateDir, now),
 		analyse: &analyser{recordsDir: cfg.RecordsDir, now: now},
+		sandbox: sandboxStore{dir: filepath.Join(cfg.StateDir, sandboxFolder)},
 	}
 	if s.marks, err = openMarks(filepath.Join(cfg.StateDir, MarksFile)); err != nil {
 		s.Close()
@@ -216,6 +218,17 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("GET /api/test/files/{name}", s.requireAPI(RoleAnalyst, s.apiTestFile))
 	mux.Handle("POST /api/test", s.requireAPI(RoleAnalyst, s.apiTestRun))
 	mux.Handle("GET /api/test/own/{id}", s.requireAPI(RoleAnalyst, s.apiTestOwn))
+	// The rule sandbox (docs/development-plan-rule-sandbox.md).
+	mux.Handle("GET /api/sandbox", s.requireAPI(RoleAnalyst, s.apiSandbox))
+	mux.Handle("POST /api/sandbox", s.requireAPI(RoleAnalyst, s.apiSandboxNew))
+	mux.Handle("POST /api/sandbox/open", s.requireAPI(RoleAnalyst, s.apiSandboxOpen))
+	mux.Handle("GET /api/sandbox/{id}", s.requireAPI(RoleAnalyst, s.apiSandboxMix))
+	mux.Handle("PUT /api/sandbox/{id}", s.requireAPI(RoleAnalyst, s.apiSandboxSave))
+	mux.Handle("DELETE /api/sandbox/{id}", s.requireAPI(RoleAnalyst, s.apiSandboxDelete))
+	mux.Handle("GET /api/sandbox/{id}/catalogue", s.requireAPI(RoleAnalyst, s.apiSandboxCatalogue))
+	mux.Handle("POST /api/sandbox/{id}/rules", s.requireAPI(RoleAnalyst, s.apiSandboxRules))
+	mux.Handle("POST /api/sandbox/{id}/run", s.requireAPI(RoleAnalyst, s.apiSandboxRun))
+	mux.Handle("POST /api/sandbox/{id}/trace", s.requireAPI(RoleAnalyst, s.apiSandboxTrace))
 	mux.Handle("GET /api/analyse", s.requireAPI(RoleAnalyst, s.apiAnalyse))
 	mux.Handle("POST /api/analyse", s.requireAPI(RoleAnalyst, s.apiAnalyseStart))
 	mux.Handle("POST /api/analyse/stop", s.requireAPI(RoleAnalyst, s.apiAnalyseStop))

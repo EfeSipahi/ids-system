@@ -23,6 +23,7 @@ records/*.jsonl  ──read only──▶  ids-dashboard  ──writes──▶ 
 | `cert.pem`, `key.pem` | The certificate the dashboard made for itself, when `dashboard.json` names none | the dashboard |
 | `pending.json` | The pending changes to the IDS, per object (W7 of [development-plan-dashboard-control.md](development-plan-dashboard-control.md)); section 6 | the dashboard |
 | `versions/` | A folder per applied change, with the files it replaced and wrote (W11); section 7 | the dashboard |
+| `sandboxes/` | One file per user with the user's mixes of the rule sandbox, and a lock file beside it ([development-plan-rule-sandbox.md](development-plan-rule-sandbox.md)); section 8 | the dashboard |
 
 1. The folder has permission 0700 and every file 0600: the files name users and client addresses.
 2. The `.jsonl` files are JSON Lines, as the records: one JSON object per line, in UTF-8, ending with `\n`, written whole with one write. They are only appended to; the one exception is `marks.jsonl`, which the dashboard writes again without the marks older than `marks_max_age_days` when that setting is given (section 5). Readers skip, and count, a line they can't read, and ignore fields they don't know.
@@ -118,7 +119,33 @@ One folder per applied change (W11), named by its number and a random part, such
 
 Undo writes the `before-N` files back, as a new version. The IDS's own files are written in place, each with one rename, while a hidden lock file beside the configuration (`.csic-shop.json.lock`) is held, so that two dashboards never write it at once.
 
-## 8. Settings of `dashboard.json` added on 21 November 2026
+## 8. `sandboxes/`
+
+The rule sandbox's mixes, since 28 November 2026: `sandboxes/<user>.json`, private to that user, and `sandboxes/<user>.lock`, held while the file is changed. The user name is the one of `users.json`, so it is a safe file name. The file is written whole, with a rename:
+
+```json
+{"open": "3f9a01c2b7de", "mixes": [
+  {"id": "3f9a01c2b7de", "name": "SQL injection", "config": "csic-shop.json", "pending": false,
+   "rules": [942100, 942190], "threshold": 10, "settings": {"arg_length": "400"}, "skips": {"942100": ["ARGS:q"]},
+   "requests": [{"name": "union", "text": "GET /?id=1 union select 1 HTTP/1.1\nHost: shop\n", "client": "203.0.113.5",
+                 "expect": "alert", "expect_ids": [942100]}],
+   "created": "…", "updated": "…"}
+]}
+```
+
+| Field | Content |
+| --- | --- |
+| `open` | The mix the Rules tab adds to and the navigation names; empty when none is open |
+| `id`, `name` | A random ID, and the name the user gave (one line, at most 80 characters) |
+| `config` | The file name of a configuration of the Test tab; `pending` runs it with the pending changes for every application (the IDS's configuration only) |
+| `rules` | The detection rules of the mix (rules with a paranoia level, CRS's and own); the other rules always run |
+| `drafts` | Rules written only in the sandbox: `id` and `text` (stage 5) |
+| `threshold`, `settings`, `skips` | The inbound threshold (0 keeps the configuration's), CRS settings a profile may change, and exceptions by rule number |
+| `requests` | At most 50, each with `name`, `text` (at most 1 MiB), `client`, `body_crlf`, and what it should give: `expect` (`alert`, `no alert` or nothing), `expect_ids`, `no_expect_ids` |
+
+A user has at most 20 mixes, and the file at most 4 MB. Removing a user leaves the file; adding a user of the same name later finds it.
+
+## 9. Settings of `dashboard.json` added on 21 November 2026
 
 | Setting | Content |
 | --- | --- |
@@ -128,6 +155,6 @@ Undo writes the `before-N` files back, as a new version. The IDS's own files are
 
 The Dashboard settings page writes `session_idle_minutes`, `marks_max_age_days`, `test_configs`, `test_requests_dir` and `cert_names` in place; the other settings are changed by hand (W21).
 
-## 9. Rules for changes
+## 10. Rules for changes
 
 New optional fields may be added. Renaming or removing a field, or changing its meaning, needs a note in this document and a reader that understands both.

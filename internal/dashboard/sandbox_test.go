@@ -1,0 +1,552 @@
+package dashboard
+
+import (
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"reflect"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/EfeSipahi/ids-system/internal/engine"
+	"github.com/EfeSipahi/ids-system/internal/offline"
+)
+
+func (d *testDashboard) sendJSON(method, path string, v any, session *http.Cookie) *httptest.ResponseRecorder {
+	data, _ := json.Marshal(v)
+	r := httptest.NewRequest(method, "https://127.0.0.1"+path, strings.NewReader(string(data)))
+	r.Header.Set("Content-Type", "application/json")
+	if session != nil {
+		r.AddCookie(session)
+	}
+	w := httptest.NewRecorder()
+	d.h.ServeHTTP(w, r)
+	return w
+}
+
+// The requests of the sandbox's tests.
+const (
+	unionText    = "GET /?id=1%27%20union%20select%201,2-- HTTP/1.1\nHost: localhost:8080\nUser-Agent: curl/8.0\n"
+	plainText    = "GET /index.html HTTP/1.1\nHost: localhost:8080\nUser-Agent: curl/8.0\nAccept: text/html\n"
+	noAcceptText = "GET /index.html HTTP/1.1\nHost: localhost:8080\nUser-Agent: curl/8.0\n"
+)
+
+func sandboxDashboard(t *testing.T) (*testDashboard, map[string]*http.Cookie) {
+	t.Helper()
+	d := newDashboard(t, "")
+	d.srv.test = newTestTester(t, crsFirst)
+	sessions := map[string]*http.Cookie{RoleAdmin: d.login(t, "admin", d.password)}
+	for _, role := range []string{RoleAnalyst, RoleViewer} {
+		password, err := AddUser(d.cfg.StateDir, role, role)
+		if err != nil {
+			t.Fatal(err)
+		}
+		sessions[role] = d.login(t, role, password)
+	}
+	return d, sessions
+}
+
+func newMix(t *testing.T, d *testDashboard, session *http.Cookie, in map[string]string) sandboxMix {
+	t.Helper()
+	w := d.postJSON("/api/sandbox", in, session)
+	var m sandboxMix
+	decode(t, w, &m)
+	if w.Code != 200 {
+		t.Fatalf("new mix %v: %d %s", in, w.Code, w.Body)
+	}
+	return m
+}
+
+func saveMix(t *testing.T, d *testDashboard, session *http.Cookie, m sandboxMix) sandboxMix {
+	t.Helper()
+	w := d.sendJSON("PUT", "/api/sandbox/"+m.ID, m, session)
+	var saved sandboxMix
+	decode(t, w, &saved)
+	if w.Code != 200 {
+		t.Fatalf("save: %d %s", w.Code, w.Body)
+	}
+	return saved
+}
+
+func runSandbox(t *testing.T, d *testDashboard, session *http.Cookie, id string) sandboxRunAnswer {
+	t.Helper()
+	w := d.postJSON("/api/sandbox/"+id+"/run", struct{}{}, session)
+	var a sandboxRunAnswer
+	decode(t, w, &a)
+	if w.Code != 200 {
+		t.Fatalf("run: %d %s", w.Code, w.Body)
+	}
+	return a
+}
+
+// X3, X6, X7: a user's mixes start from the IDS's rules, empty or one
+// attack file; rules are added and removed; only detection rules can be
+// in a mix; nobody else sees them; and there are at most 20.
+func TestSandboxMixes(t *testing.T) {
+	d, sessions := sandboxDashboard(t)
+	admin := sessions[RoleAdmin]
+
+	var page sandboxPage
+	page = sandboxPage{}
+	decode(t, d.do("GET", "/api/sandbox", nil, admin), &page)
+	if len(page.Mixes) != 0 || len(page.Configs) != 1 || page.Configs[0].Name != "crs-first-engine.json" || page.MaxMixes != maxMixes {
+		t.Fatalf("an empty sandbox: %+v", page)
+	}
+
+	ids := newMix(t, d, admin, map[string]string{"name": " The IDS's rules "})
+	if ids.Name != "The IDS's rules" || ids.Config != "crs-first-engine.json" || len(ids.Rules) != 160 {
+		t.Errorf("from the IDS's rules: %q %q, %d rules", ids.Name, ids.Config, len(ids.Rules))
+	}
+	sqli := newMix(t, d, admin, map[string]string{"name": "SQL injection", "from": "file:942"})
+	levels := map[int]int{}
+	var cat sandboxCatalogue
+	decode(t, d.do("GET", "/api/sandbox/"+sqli.ID+"/catalogue", nil, admin), &cat)
+	kinds := map[string]int{}
+	for _, r := range cat.Rules {
+		kinds[r.Kind]++
+		if r.Kind == ruleMixable {
+			levels[r.ID] = r.Level
+		}
+	}
+	if cat.Level != 1 || kinds[ruleMixable] != 286 || kinds[ruleAlways] == 0 || kinds[ruleNotLoaded] != 4 {
+		t.Errorf("the catalogue: level %d, %v", cat.Level, kinds)
+	}
+	for _, id := range sqli.Rules {
+		if id/1000 != 942 || levels[id] == 0 {
+			t.Errorf("rule %d in a mix of file 942", id)
+		}
+	}
+	if !slices.Contains(sqli.Rules, 942101) || len(sqli.Rules) < 40 {
+		t.Errorf("file 942 at every level: %d rules", len(sqli.Rules))
+	}
+
+	empty := newMix(t, d, admin, map[string]string{"name": "Mine", "from": "empty"})
+	add := func(body map[string]any) (int, string) {
+		w := d.postJSON("/api/sandbox/"+empty.ID+"/rules", body, admin)
+		return w.Code, w.Body.String()
+	}
+	if code, body := add(map[string]any{"add": []int{942100, 920300, 942100}}); code != 200 || !strings.Contains(body, `"added":2`) {
+		t.Errorf("add: %d %s", code, body)
+	}
+	for _, rule := range []int{949110, 901100, 942011, 999999, 901320} {
+		if code, body := add(map[string]any{"add": []int{rule}}); code != 400 || !strings.Contains(body, "not a detection rule") {
+			t.Errorf("add %d: %d %s", rule, code, body)
+		}
+	}
+	if code, body := add(map[string]any{"file": "913", "remove": []int{920300}}); code != 200 {
+		t.Errorf("add a file: %d %s", code, body)
+	}
+	var m sandboxMix
+	decode(t, d.do("GET", "/api/sandbox/"+empty.ID, nil, admin), &m)
+	if m.Rules[0] != 913100 || slices.Contains(m.Rules, 920300) || !slices.Contains(m.Rules, 942100) {
+		t.Errorf("after adding file 913: %v", m.Rules)
+	}
+
+	copied := newMix(t, d, admin, map[string]string{"from": "copy:" + empty.ID})
+	if copied.Name != "Mine (copy)" || !reflect.DeepEqual(copied.Rules, m.Rules) || copied.ID == empty.ID {
+		t.Errorf("a copy: %+v", copied)
+	}
+	for _, in := range []map[string]string{
+		{"name": ""}, {"name": "x", "from": "file:999"}, {"name": "x", "from": "somewhere"},
+		{"name": "x", "config": "other.json"}, {"name": strings.Repeat("x", 81)}, {"name": "a\nb"},
+	} {
+		if w := d.postJSON("/api/sandbox", in, admin); w.Code != 400 {
+			t.Errorf("new mix %v: %d %s", in, w.Code, w.Body)
+		}
+	}
+
+	// The open mix is the last one made or changed, or the one chosen.
+	page = sandboxPage{}
+	decode(t, d.do("GET", "/api/sandbox", nil, admin), &page)
+	if page.Open != copied.ID || len(page.Mixes) != 4 || page.Mixes[2].Rules != len(m.Rules) {
+		t.Errorf("the list: %+v", page)
+	}
+	if w := d.postJSON("/api/sandbox/open", map[string]string{"id": sqli.ID}, admin); w.Code != 200 || !strings.Contains(w.Body.String(), sqli.ID) {
+		t.Errorf("open: %d %s", w.Code, w.Body)
+	}
+	page = sandboxPage{}
+	decode(t, d.do("GET", "/api/sandbox", nil, admin), &page)
+	if page.Open != sqli.ID {
+		t.Errorf("open is %s, not %s", page.Open, sqli.ID)
+	}
+	if w := d.postJSON("/api/sandbox/open", map[string]string{"id": "nothere"}, admin); w.Code != 404 {
+		t.Errorf("open a mix that isn't there: %d", w.Code)
+	}
+
+	// Only the user who made a mix sees it; viewers have no sandbox.
+	analyst := sessions[RoleAnalyst]
+	page = sandboxPage{}
+	decode(t, d.do("GET", "/api/sandbox", nil, analyst), &page)
+	if len(page.Mixes) != 0 {
+		t.Errorf("the analyst sees the admin's mixes: %+v", page.Mixes)
+	}
+	for _, w := range []*httptest.ResponseRecorder{
+		d.do("GET", "/api/sandbox/"+sqli.ID, nil, analyst),
+		d.postJSON("/api/sandbox/"+sqli.ID+"/run", struct{}{}, analyst),
+		d.sendJSON("DELETE", "/api/sandbox/"+sqli.ID, nil, analyst),
+	} {
+		if w.Code != 404 {
+			t.Errorf("the analyst reaches the admin's mix: %d %s", w.Code, w.Body)
+		}
+	}
+	if w := d.do("GET", "/api/sandbox", nil, sessions[RoleViewer]); w.Code != http.StatusForbidden {
+		t.Errorf("a viewer: %d", w.Code)
+	}
+
+	if w := d.sendJSON("DELETE", "/api/sandbox/"+sqli.ID, nil, admin); w.Code != 200 {
+		t.Errorf("delete: %d %s", w.Code, w.Body)
+	}
+	page = sandboxPage{}
+	decode(t, d.do("GET", "/api/sandbox", nil, admin), &page)
+	if page.Open != "" || len(page.Mixes) != 3 {
+		t.Errorf("after delete: %+v", page)
+	}
+	if info, err := os.Stat(filepath.Join(d.cfg.StateDir, sandboxFolder, "admin.json")); err != nil || info.Mode().Perm() != 0o600 {
+		t.Errorf("the admin's file: %v", err)
+	}
+
+	for i := len(page.Mixes); i < maxMixes; i++ {
+		newMix(t, d, admin, map[string]string{"name": fmt.Sprint("mix ", i), "from": "empty"})
+	}
+	if w := d.postJSON("/api/sandbox", map[string]string{"name": "one more", "from": "empty"}, admin); w.Code != http.StatusConflict {
+		t.Errorf("mix %d: %d %s", maxMixes+1, w.Code, w.Body)
+	}
+}
+
+// X7, X8, X11: what a mix may hold is checked when it is saved.
+func TestSandboxChecks(t *testing.T) {
+	d, sessions := sandboxDashboard(t)
+	admin := sessions[RoleAdmin]
+	m := newMix(t, d, admin, map[string]string{"name": "checks", "from": "empty"})
+	request := func(q sandboxRequest) sandboxMix {
+		c := m
+		c.Requests = []sandboxRequest{q}
+		return c
+	}
+	for name, c := range map[string]sandboxMix{
+		"a setting":           func() sandboxMix { c := m; c.Settings = map[string]string{"paranoia_level": "4"}; return c }(),
+		"a flag":              func() sandboxMix { c := m; c.Settings = map[string]string{"crs_validate_utf8_encoding": "2"}; return c }(),
+		"a number":            func() sandboxMix { c := m; c.Settings = map[string]string{"arg_length": "4k"}; return c }(),
+		"a threshold":         func() sandboxMix { c := m; c.Threshold = -1; return c }(),
+		"an exception rule":   func() sandboxMix { c := m; c.Skips = map[string][]string{"x": {"ARGS:id"}}; return c }(),
+		"an exception target": func() sandboxMix { c := m; c.Skips = map[string][]string{"942100": {"NOPE:id"}}; return c }(),
+		"pending changes":     func() sandboxMix { c := m; c.Pending = true; return c }(),
+		"a request's name":    request(sandboxRequest{Text: plainText}),
+		"a client":            request(sandboxRequest{Name: "x", Text: plainText, Client: "localhost"}),
+		"an expectation":      request(sandboxRequest{Name: "x", Text: plainText, Expect: "maybe"}),
+		"too many requests":   func() sandboxMix { c := m; c.Requests = make([]sandboxRequest, maxMixRequests+1); return c }(),
+		"a draft":             func() sandboxMix { c := m; c.Drafts = []sandboxDraft{{ID: 99999, Text: "x"}}; return c }(),
+	} {
+		if w := d.sendJSON("PUT", "/api/sandbox/"+m.ID, c, admin); w.Code != 400 {
+			t.Errorf("%s: %d %s", name, w.Code, w.Body)
+		}
+	}
+	if w := d.sendJSON("PUT", "/api/sandbox/"+m.ID, request(sandboxRequest{Name: "long", Text: strings.Repeat("a", maxTestText+1)}), admin); w.Code != http.StatusRequestEntityTooLarge {
+		t.Errorf("a long request: %d", w.Code)
+	}
+
+	// The mixes of one user take at most 4 MB.
+	big := m
+	for i := range 3 {
+		big.Requests = append(big.Requests, sandboxRequest{Name: fmt.Sprint("big ", i), Text: strings.Repeat("a", maxTestText)})
+	}
+	saveMix(t, d, admin, big)
+	other := newMix(t, d, admin, map[string]string{"name": "other", "from": "empty"})
+	other.Requests = big.Requests
+	if w := d.sendJSON("PUT", "/api/sandbox/"+other.ID, other, admin); w.Code != http.StatusRequestEntityTooLarge || !strings.Contains(w.Body.String(), "4 MB") {
+		t.Errorf("more than 4 MB: %d %s", w.Code, w.Body)
+	}
+}
+
+// X4, X5, X8–X11: a mix runs its own rules at every level and no others,
+// beside the IDS's rules at the IDS's level; it counts what each rule
+// matched, tries a threshold and an exception, and traces a request.
+func TestSandboxRun(t *testing.T) {
+	d, sessions := sandboxDashboard(t)
+	analyst := sessions[RoleAnalyst]
+	m := newMix(t, d, analyst, map[string]string{"name": "two rules", "from": "empty"})
+	m.Rules = []int{942100, 920300}
+	m.Requests = []sandboxRequest{
+		{Name: "union", Text: unionText, Expect: "alert", ExpectIDs: []int{942100}},
+		{Name: "plain", Text: plainText, Expect: "no alert"},
+		{Name: "no Accept", Text: noAcceptText, ExpectIDs: []int{920300, 942190}, NoExpectIDs: []int{942100}},
+		{Name: "unread", Text: "GET / HTTP/1.1\nnot a header\n"},
+		{Name: "unexpected", Text: plainText},
+	}
+	m = saveMix(t, d, analyst, m)
+
+	a := runSandbox(t, d, analyst, m.ID)
+	if len(a.Rows) != 5 || a.Level != 1 || a.Config != "crs-first-engine.json" {
+		t.Fatalf("run: %+v", a)
+	}
+	union, plain, noAccept := a.Rows[0], a.Rows[1], a.Rows[2]
+	for _, row := range a.Rows[:3] {
+		for _, id := range row.Mix.Rules {
+			if id != 942100 && id != 920300 && id/1000 != 949 && id/1000 != 980 {
+				t.Errorf("%s: rule %d outside the mix matched", row.Name, id)
+			}
+		}
+	}
+	if !union.Mix.Alert || !slices.Contains(union.Mix.Rules, 942100) || !slices.Contains(union.Mix.Rules, 920300) || union.Met == nil || !*union.Met {
+		t.Errorf("union with the mix: %+v, met %v %v", union.Mix, union.Met, union.Missed)
+	}
+	if !union.IDS.Alert || len(union.IDS.Rules) <= 2 || slices.Contains(union.IDS.Rules, 920300) || union.IDS.Threshold != 5 {
+		t.Errorf("union as the IDS runs it: %+v", union.IDS)
+	}
+	if plain.Mix.Alert || len(plain.Mix.Rules) != 0 || plain.Mix.Score != 0 || !*plain.Met {
+		t.Errorf("plain: %+v", plain.Mix)
+	}
+	// 920300 is a level 3 rule: the mix runs it, the IDS at level 1 doesn't.
+	if noAccept.Mix.Score != 2 || noAccept.Mix.Alert || noAccept.IDS.Score != 0 || *noAccept.Met ||
+		!reflect.DeepEqual(noAccept.Missed, []string{"rule 942190 is not in the mix"}) {
+		t.Errorf("no Accept: %+v %+v, %v", noAccept.Mix, noAccept.IDS, noAccept.Missed)
+	}
+	if a.Rows[3].Error == "" || a.Rows[3].Mix != nil || a.Rows[4].Met != nil {
+		t.Errorf("unread and unexpected: %+v %+v", a.Rows[3], a.Rows[4])
+	}
+	want := []sandboxCount{
+		{ID: 920300, Msg: "Request Missing an Accept Header", Level: 3, Group: "920", Matched: 2, Alone: 1},
+		{ID: 942100, Msg: "SQL Injection Attack Detected via libinjection", Level: 1, Group: "942", Matched: 1},
+	}
+	if !reflect.DeepEqual(a.Counts, want) {
+		t.Errorf("counts: %+v", a.Counts)
+	}
+
+	// The trace of a request covers the mix's rules; their scores add up
+	// to the request's.
+	w := d.postJSON("/api/sandbox/"+m.ID+"/trace", map[string]int{"request": 0}, analyst)
+	var tr sandboxTraceAnswer
+	decode(t, w, &tr)
+	if w.Code != 200 {
+		t.Fatalf("trace: %d %s", w.Code, w.Body)
+	}
+	sum := 0
+	for _, p := range tr.BuildUp {
+		sum += p.Score
+	}
+	traced := []int{}
+	for _, r := range tr.Trace {
+		traced = append(traced, r.ID)
+	}
+	slices.Sort(traced)
+	if sum != tr.Row.Mix.Score || sum != union.Mix.Score || len(tr.BuildUp) != 2 || !reflect.DeepEqual(slices.Compact(traced), []int{920300, 942100}) ||
+		tr.Read.Params[0].Name != "id" || len(tr.Findings) == 0 {
+		t.Errorf("trace: build-up %+v, traced %v, %+v", tr.BuildUp, traced, tr.Row)
+	}
+	if w := d.postJSON("/api/sandbox/"+m.ID+"/trace", map[string]int{"request": 5}, analyst); w.Code != 404 {
+		t.Errorf("trace of request 6: %d", w.Code)
+	}
+
+	// A threshold, an exception and a CRS setting, with nothing rebuilt.
+	m.Threshold = 100
+	m.Skips = map[string][]string{"942100": {"ARGS:id"}, "942200": {"ARGS"}}
+	m = saveMix(t, d, analyst, m)
+	a = runSandbox(t, d, analyst, m.ID)
+	union = a.Rows[0]
+	if union.Mix.Threshold != 100 || union.Mix.Alert || slices.Contains(union.Mix.Rules, 942100) || *union.Met ||
+		!reflect.DeepEqual(union.Missed, []string{"no alert", "rule 942100 did not match"}) || union.IDS.Threshold != 5 {
+		t.Errorf("threshold 100 and an exception: %+v %v", union.Mix, union.Missed)
+	}
+	if !slices.Contains(a.Notes, "the exception of rule 942200 does nothing: the rule is not in the mix") {
+		t.Errorf("notes: %q", a.Notes)
+	}
+	m.Skips, m.Threshold = nil, 0
+	m.Settings = map[string]string{"restricted_extensions": ".html/"}
+	m.Rules = append(m.Rules, 920440)
+	m = saveMix(t, d, analyst, m)
+	if a = runSandbox(t, d, analyst, m.ID); !slices.Contains(a.Rows[1].Mix.Rules, 920440) || slices.Contains(a.Rows[1].IDS.Rules, 920440) {
+		t.Errorf("restricted .html: %+v %+v", a.Rows[1].Mix, a.Rows[1].IDS)
+	}
+}
+
+// X2: with the pending changes for every application, a proposed own rule
+// can be in a mix; there it runs for every request, whatever its
+// applications. Nothing is written but the user's mixes.
+func TestSandboxPendingOwnRule(t *testing.T) {
+	d, sessions, path := controlDashboard(t)
+	analyst := sessions[RoleAnalyst]
+	var err error
+	if d.srv.test, err = newTester(path, []string{path, crsFirst}, "", d.clock.now); err != nil {
+		t.Fatal(err)
+	}
+	before := read(t, path)
+	w := d.postJSON("/api/changes", changeRequest{Action: "add", Object: objectGlobal, Change: &pendingChange{Kind: kindOwnRuleAdd, Own: ptr(adminForm("csic-shop"))}}, analyst)
+	var proposed pendingChange
+	decode(t, w, &proposed)
+	if w.Code != 200 {
+		t.Fatalf("proposal: %d %s", w.Code, w.Body)
+	}
+
+	onDisk := newMix(t, d, analyst, map[string]string{"name": "on disk", "from": "empty"})
+	if onDisk.Config != "csic-shop.json" {
+		t.Errorf("a new mix's configuration: %s", onDisk.Config)
+	}
+	if w := d.postJSON("/api/sandbox/"+onDisk.ID+"/rules", map[string]any{"add": []int{1000}}, analyst); w.Code != 400 {
+		t.Errorf("a pending rule in a mix of the configuration on disk: %d %s", w.Code, w.Body)
+	}
+
+	m := onDisk
+	m.Pending = true
+	m.Requests = []sandboxRequest{
+		{Name: "shop", Text: "GET /admin HTTP/1.1\nHost: localhost:8080\nAccept: */*\n", Client: "203.0.113.5", ExpectIDs: []int{1000}},
+		{Name: "elsewhere", Text: "GET /admin HTTP/1.1\nHost: other.example\nAccept: */*\n", Client: "203.0.113.5", ExpectIDs: []int{1000}},
+		{Name: "office", Text: "GET /admin HTTP/1.1\nHost: localhost:8080\nAccept: */*\n", Client: "10.1.2.3", NoExpectIDs: []int{1000}},
+	}
+	m = saveMix(t, d, analyst, m)
+	var cat sandboxCatalogue
+	decode(t, d.do("GET", "/api/sandbox/"+m.ID+"/catalogue", nil, analyst), &cat)
+	i := slices.IndexFunc(cat.Rules, func(r sandboxRule) bool { return r.ID == 1000 })
+	if i < 0 || !cat.Rules[i].Pending || !cat.Rules[i].Own || cat.Rules[i].Group != "own" || cat.Rules[i].Kind != ruleMixable ||
+		!reflect.DeepEqual(cat.Rules[i].Applications, []string{"csic-shop"}) {
+		t.Fatalf("the pending rule in the catalogue: %+v", cat.Rules[max(i, 0)])
+	}
+	if w := d.postJSON("/api/sandbox/"+m.ID+"/rules", map[string]any{"add": []int{1000}}, analyst); w.Code != 200 {
+		t.Fatalf("add the pending rule: %d %s", w.Code, w.Body)
+	}
+	a := runSandbox(t, d, analyst, m.ID)
+	for _, row := range a.Rows {
+		if row.Met == nil || !*row.Met || slices.Contains(row.IDS.Rules, 1000) {
+			t.Errorf("%s: %+v %+v, missed %v", row.Name, row.Mix, row.IDS, row.Missed)
+		}
+	}
+	if a.Rows[0].IDS.Application != "csic-shop" || a.Rows[1].IDS.Application != "" || !a.Rows[0].Mix.Alert {
+		t.Errorf("applications: %+v %+v", a.Rows[0], a.Rows[1])
+	}
+	if read(t, path) != before {
+		t.Error("the configuration changed")
+	}
+
+	// Once the changes are dropped, the mix says so and runs without the
+	// rule.
+	if w := d.postJSON("/api/changes", changeRequest{Action: "drop", Object: objectGlobal, ID: proposed.ID, Reason: "not now"}, sessions[RoleAdmin]); w.Code != 200 {
+		t.Fatalf("drop: %d %s", w.Code, w.Body)
+	}
+	a = runSandbox(t, d, analyst, m.ID)
+	if !slices.Contains(a.Missing, 1000) || len(a.Notes) == 0 || *a.Rows[0].Met {
+		t.Errorf("after the drop: missing %v, notes %q", a.Missing, a.Notes)
+	}
+}
+
+// crsExamples are the CRS tests that raw text can hold, as the sandbox
+// reads them.
+func crsExamples(t *testing.T, rs *ruleSet) (list []offline.Example, texts []sandboxRequest) {
+	t.Helper()
+	files, err := filepath.Glob(crsFolder + "/*.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, file := range files {
+		examples, err := offline.LoadFileWith(file, rs.parsing)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, ex := range examples {
+			text, crlf, ok := offline.Raw(ex.Request.Received)
+			if !ok {
+				continue
+			}
+			list = append(list, ex)
+			texts = append(texts, sandboxRequest{Name: ex.Name, Text: text, BodyCRLF: crlf, Client: ex.Request.Received.RemoteAddr})
+		}
+	}
+	return list, texts
+}
+
+// Check 5.3: a mix of the rules the IDS runs at its level gives, for every
+// CRS test, the IDS's matches and score.
+func TestSandboxMixOfTheIDSsRules(t *testing.T) {
+	if testing.Short() {
+		t.Skip("runs every CRS test twice")
+	}
+	tt := newTestTester(t, crsFirst)
+	rs, err := tt.ruleSet(setKey{0, 0, ""}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mix := sandboxMix{}
+	for _, st := range rs.rules.Statuses() {
+		if st.Active && st.ParanoiaLevel > 0 && st.ParanoiaLevel <= rs.level {
+			mix.Rules = append(mix.Rules, st.ID)
+		}
+	}
+	tuning, _, missing, notes, err := mixTuning(rs.rules, mix, nil)
+	if err != nil || len(missing) != 0 || len(notes) != 0 {
+		t.Fatalf("%v %v %q", err, missing, notes)
+	}
+	_, texts := crsExamples(t, rs)
+	alerts := 0
+	for _, q := range texts {
+		rec, err := offline.ParseRaw(q.Text, q.BodyCRLF)
+		if err != nil {
+			t.Fatalf("%s: %v", q.Name, err)
+		}
+		rec.RemoteAddr = q.Client
+		got, _ := runOneMix(rs, tuning, rec, nil)
+		want := runAsIDS(rs, rec)
+		if got.Score != want.Score || got.Alert != want.Alert || !reflect.DeepEqual(got.Rules, want.Rules) {
+			t.Errorf("%s: the mix gives %+v, the IDS %+v", q.Name, got, want)
+		}
+		if got.Alert {
+			alerts++
+		}
+	}
+	// 2,916 of all 5,072 CRS tests are alerts at level 1; 5 of them are
+	// among the 6 that raw text can't hold.
+	if len(texts) != 5066 || alerts != 2911 {
+		t.Errorf("%d tests, %d alerts", len(texts), alerts)
+	}
+}
+
+// Check 5.4: a mix of one rule matches that rule wherever the rule's CRS
+// tests expect it, at every level; the 922 pairs come together, since the
+// rules they need have no level and always run.
+func TestSandboxMixOfOneRule(t *testing.T) {
+	if testing.Short() {
+		t.Skip("runs every CRS test")
+	}
+	tt := newTestTester(t, crsTests)
+	rs, err := tt.ruleSet(setKey{0, 0, ""}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mixable := map[int]bool{}
+	for _, st := range rs.rules.Statuses() {
+		if st.Active && st.ParanoiaLevel > 0 {
+			mixable[st.ID] = true
+		}
+	}
+	examples, texts := crsExamples(t, rs)
+	tunings := map[int]*engine.Tuning{}
+	checked, unmet := 0, 0
+	for i, ex := range examples {
+		rec, err := offline.ParseRaw(texts[i].Text, texts[i].BodyCRLF)
+		if err != nil {
+			t.Fatal(err)
+		}
+		rec.RemoteAddr = texts[i].Client
+		for _, id := range ex.ExpectIDs {
+			if !mixable[id] {
+				continue
+			}
+			if tunings[id] == nil {
+				if tunings[id], _, _, _, err = mixTuning(rs.rules, sandboxMix{Rules: []int{id}}, nil); err != nil {
+					t.Fatal(err)
+				}
+			}
+			out, _ := runOneMix(rs, tunings[id], rec, nil)
+			checked++
+			if !slices.Contains(out.Rules, id) {
+				unmet++
+				t.Errorf("%s: a mix of rule %d alone does not match it", ex.Name, id)
+			}
+		}
+	}
+	t.Logf("%d expectations checked, %d not met", checked, unmet)
+	if checked != 4036 {
+		t.Errorf("only %d expectations checked", checked)
+	}
+}
