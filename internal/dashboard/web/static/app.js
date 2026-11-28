@@ -1770,7 +1770,7 @@
           listTable(pv.examples, { verdict: true, apps: object === "global" })) : null,
         pv.untested.length ? el("div", {}, el("div", { class: "sub" }, "What the records can't tell"),
           el("ul", { class: "plain" }, pv.untested.map((t) => el("li", { class: "muted" }, t))),
-          analyst ? el("p", { class: "inline-form" }, goLink("/test?" + query({ pending: object }), "Try a request with them in the Test tab"),
+          analyst ? el("p", { class: "inline-form" }, goLink("/test?" + query({ pending: object }), "Try a request with them in the sandbox"),
             goLink("/analyse?" + query({ try: object }), "Try them on request files in Analyse files")) : null) : null);
     };
     const draw = (c, pv) => {
@@ -1974,8 +1974,8 @@
           card("Client IP addresses", toplist(p.top_ips, (i) => i.key, (i) => alerts({ ip: i.key })))) : null,
         card("The rule as written",
           p.text ? el("pre", { class: "block rule-text" }, p.text) : el("p", { class: "muted" }, "Its text can't be shown: " + p.text_error + "."),
-          analyst && p.test_file ? el("p", {}, "CRS has tests for this rule. ", goLink("/test?" + query({ file: p.test_file }), "Try them in the Test tab")) : null,
-          analyst && r.own ? el("p", {}, goLink("/test?" + query({ own: id }), "Try it in the Test tab")) : null)));
+          analyst && p.test_file ? el("p", {}, "CRS has tests for this rule. ", goLink("/test?" + query({ file: p.test_file }), "Try them in the sandbox")) : null,
+          analyst && r.own ? el("p", {}, goLink("/test?" + query({ own: id }), "Try it in the sandbox")) : null)));
     });
     period.onChange(() => {
       history.replaceState(null, "", location.pathname + "?" + query({ range: period.value }));
@@ -2991,10 +2991,7 @@
       return;
     }
     if (!info.enabled) {
-      replace(card("The test tab is off",
-        el("p", {}, "Name the IDS's configuration as ids_config, or list the product configurations it may analyse with under test_configs, in the dashboard's configuration file, and start the dashboard again. For example, in configs/dashboard.json:"),
-        el("pre", { class: "block" }, '"test_configs": ["crs-first-engine.json", "csic-shop.json", "../testdata/crs-tests.json"],\n"test_requests_dir": "../testdata/requests/crs"'),
-        el("p", { class: "muted" }, "Paths start at the folder of the dashboard's configuration file.")));
+      replace(testOffCard());
       return;
     }
     const remember = (k, v) => store("localStorage", "ids.test." + k, v);
@@ -3225,6 +3222,50 @@
     });
     runButton.addEventListener("click", run);
 
+    // The request can go into a mix of the sandbox (X8 of
+    // docs/development-plan-rule-sandbox.md), with what a CRS test or an
+    // own rule expects of it while its text is unchanged.
+    const mixBox = el("div", { class: "mix-add", hidden: true });
+    const toMix = el("button", { type: "button", class: "small" }, "Add to a mix", icon("add"));
+    toMix.addEventListener("click", async () => {
+      let list;
+      try {
+        list = await api("/api/sandbox");
+      } catch (err) {
+        if (err.message !== "login required") refill(mixBox, banner("error", "Your mixes could not be listed.", err.message));
+        mixBox.hidden = false;
+        return;
+      }
+      mixBox.hidden = false;
+      if (!list.mixes.length) {
+        refill(mixBox, el("p", {}, "You have no mixes yet. ", goLink("/sandbox", "Make one on the Mixes tab"), ", then add this request to it."));
+        return;
+      }
+      const sel = el("select", { name: "to-mix" }, list.mixes.map((m) => option(m.id, `${m.name} · ${m.requests} of ${list.max_requests} requests`)));
+      sel.value = list.mixes.some((m) => m.id === list.open) ? list.open : list.mixes[0].id;
+      const same = loaded && loaded.text === text.value;
+      const name = el("input", { name: "mix-request-name", value: same ? cutName(loaded.name) : "", placeholder: "Request name", maxlength: 80, autocomplete: "off" });
+      const add = async () => {
+        let m;
+        try {
+          m = await api("/api/sandbox/" + encodeURIComponent(sel.value));
+          const exp = same && loaded.expect ? loaded.expect : null;
+          m.requests.push({ name: name.value.trim() || `Request ${m.requests.length + 1}`, text: text.value, client: client.value.trim(),
+            body_crlf: crlfSel.value === "1", expect_ids: exp ? exp.ids : [], no_expect_ids: exp ? exp.not : [] });
+          m = await send("/api/sandbox/" + encodeURIComponent(m.id), m, "PUT");
+        } catch (err) {
+          if (err.message !== "login required") refill(mixBox, banner("error", "The request was not added.", err.message));
+          return;
+        }
+        refill(mixBox, el("div", { class: "button-row" }, banner("success", `Added to ${m.name}.`, `It has ${count(m.requests.length, "request")} now.`),
+          goLink("/sandbox?" + query({ mix: m.id }), "Open the mix")));
+      };
+      refill(mixBox, el("div", { class: "test-bar" }, field("Mix", sel, "wide"), field("Name", name, "wide"),
+        el("div", { class: "button-row" }, el("button", { type: "button", class: "small primary", onclick: add }, "Add", icon("add")),
+          el("button", { type: "button", class: "small", onclick: () => { mixBox.hidden = true; } }, "Cancel"))));
+      name.focus();
+    });
+
     function showError(title, message) {
       refill(result, banner("error", title + ".", message));
     }
@@ -3420,7 +3461,8 @@
           field("Client address", client),
           field("Body line ends", crlfSel)),
         configNote,
-        el("div", { class: "test-run" }, runButton, el("span", { class: "muted" }, "or Ctrl+Enter"), size),
+        el("div", { class: "test-run" }, runButton, el("span", { class: "muted" }, "or Ctrl+Enter"), size, toMix),
+        mixBox,
         lengthNote),
       result), false);
 
@@ -3441,13 +3483,729 @@
     }
   }
 
+  // ---- The sandbox's mixes (docs/development-plan-rule-sandbox.md) ----
+
+  // testOffCard says how to turn the sandbox on: it needs configurations
+  // to run requests with.
+  function testOffCard() {
+    return card("The sandbox is off",
+      el("p", {}, "Name the IDS's configuration as ids_config, or list the product configurations it may analyse with under test_configs, in the dashboard's configuration file, and start the dashboard again. For example, in configs/dashboard.json:"),
+      el("pre", { class: "block" }, '"test_configs": ["crs-first-engine.json", "csic-shop.json", "../testdata/crs-tests.json"],\n"test_requests_dir": "../testdata/requests/crs"'),
+      el("p", { class: "muted" }, "Paths start at the folder of the dashboard's configuration file."));
+  }
+
+  const count = (n, one, many) => `${nf.format(n)} ${n === 1 ? one : many || one + "s"}`;
+  // ruleList reads rule numbers typed with commas or spaces.
+  function ruleList(text) {
+    const parts = String(text || "").split(/[\s,]+/).filter(Boolean);
+    const bad = parts.find((p) => !/^\d{1,9}$/.test(p));
+    if (bad) throw new Error(`"${bad}" is not a rule number`);
+    return [...new Set(parts.map(Number))];
+  }
+  // expectText says what a request of a mix should give.
+  function expectText(q) {
+    const parts = [];
+    if (q.expect) parts.push(q.expect);
+    if ((q.expect_ids || []).length) parts.push("matches " + q.expect_ids.join(", "));
+    if ((q.no_expect_ids || []).length) parts.push("not " + q.no_expect_ids.join(", "));
+    return parts.join("; ");
+  }
+  const cutName = (name, n = 80) => [...String(name)].slice(0, n).join("");
+  // The CRS files a mix can start from: those with detection rules.
+  const attackFiles = Object.entries(groups).filter(([n]) => !notAttacks.includes(Number(n)));
+  const isGate = (id) => id % 1000 >= 11 && id % 1000 <= 18;
+
+  async function sandboxPage() {
+    let info, tests;
+    try {
+      [info, tests] = await Promise.all([api("/api/sandbox"), api("/api/test")]);
+    } catch (err) {
+      if (err.message !== "login required") failed(err);
+      return;
+    }
+    if (!tests.enabled) {
+      replace(testOffCard());
+      return;
+    }
+    const notice = el("div", { "aria-live": "polite" });
+    const box = el("div", { class: "stack" });
+    const option = (value, label, attrs) => el("option", Object.assign({ value }, attrs || {}), label);
+    const field = (label, control, extra) => el("label", { class: extra || null }, label, control);
+    const button = (label, onclick, cls, iconName) => el("button", { type: "button", class: cls || "small", onclick }, label, iconName ? icon(iconName) : null);
+    const say = (kind, title, text, ...more) => shown(notice, kind, title, text, ...more);
+    const fail = (title) => (err) => { if (err.message !== "login required") say("error", title + ".", err.message); };
+    const configOf = (name) => info.configs.find((c) => c.name === name);
+
+    // The open mix, the rules of its configuration, the last run and the
+    // request traced; what the page is doing (a form open).
+    let mix = null, cat = null, answer = null, stale = false, traced = null;
+    let making = !info.mixes.length, renaming = false, deleting = false, editing = null;
+
+    async function reloadList() {
+      try {
+        info = Object.assign(info, await api("/api/sandbox"));
+      } catch (err) {
+        fail("Your mixes could not be listed")(err);
+      }
+    }
+
+    async function open(id, remember = true) {
+      let m;
+      try {
+        m = await api("/api/sandbox/" + encodeURIComponent(id));
+      } catch (err) {
+        fail("The mix could not be opened")(err);
+        return;
+      }
+      mix = m;
+      await loadCatalogue();
+      answer = null;
+      traced = null;
+      stale = false;
+      editing = null;
+      renaming = deleting = making = false;
+      if (remember && info.open !== id) {
+        try {
+          await send("/api/sandbox/open", { id });
+          info.open = id;
+        } catch (err) { /* the mix still shows; the Rules tab adds to the one open before */ }
+      }
+      history.replaceState(null, "", "/sandbox?" + query({ mix: id }));
+      draw();
+    }
+
+    async function loadCatalogue() {
+      try {
+        cat = await api("/api/sandbox/" + encodeURIComponent(mix.id) + "/catalogue");
+      } catch (err) {
+        if (err.message === "login required") return;
+        cat = { error: err.message, rules: [], level: 0, notes: [] };
+      }
+    }
+
+    // Changes go to the server one after another, each made to the mix as
+    // the one before left it, so two quick changes don't meet the check
+    // for a mix changed elsewhere.
+    let queue = Promise.resolve();
+    function inTurn(work) {
+      const run = queue.then(work);
+      queue = run.catch(() => false);
+      return run;
+    }
+
+    // save sends the mix as change leaves it; the page shows the answer.
+    // On an error nothing changes on the page but the notice.
+    const save = (change, after) => inTurn(() => saveNow(change, after));
+    async function saveNow(change, after) {
+      const next = structuredClone(mix);
+      change(next);
+      try {
+        mix = await send("/api/sandbox/" + encodeURIComponent(mix.id), next, "PUT");
+      } catch (err) {
+        fail("The mix was not saved")(err);
+        return false;
+      }
+      refill(notice);
+      stale = !!answer;
+      if (after) after();
+      await reloadList();
+      draw();
+      return true;
+    }
+
+    // changeRules adds or removes rules through the server, which knows
+    // which rules may be in a mix.
+    const changeRules = (body, what) => inTurn(() => changeRulesNow(body, what));
+    async function changeRulesNow(body, what) {
+      let a;
+      try {
+        a = await send("/api/sandbox/" + encodeURIComponent(mix.id) + "/rules", body);
+      } catch (err) {
+        fail(what + " failed")(err);
+        return false;
+      }
+      mix = a.mix;
+      stale = !!answer;
+      refill(notice);
+      await reloadList();
+      draw();
+      return a;
+    }
+
+    function draw() {
+      refill(box, mixBar(), making ? newMixCard() : null,
+        mix ? [rulesCard(), requestsCard(), settingsCard(), runCard(), answer ? resultCards() : null, traced ? traceCard() : null] : null);
+      fitChips(box);
+    }
+
+    // ---- The mix: choose, make, copy, rename, delete ----
+
+    function mixBar() {
+      if (!info.mixes.length) return null;
+      const sel = el("select", { name: "mix", "aria-label": "The mix" }, info.mixes.map((m) =>
+        option(m.id, `${m.name} · ${count(m.rules, "rule")} · ${count(m.requests, "request")}`)));
+      if (mix) sel.value = mix.id;
+      sel.addEventListener("change", () => open(sel.value));
+      const c = mix && configOf(mix.config);
+      let line = null;
+      if (mix) {
+        line = el("p", { class: "muted config-note" }, `${mix.config}${mix.pending ? ", with the pending changes for every application" : ""}`,
+          cat && cat.level ? `, at level ${cat.level} for the IDS` : "", ` · changed ${ago(mix.updated)}`,
+          mix.id === info.open ? " · the open mix: the Rules tab adds to it" : null);
+      }
+      let tools;
+      if (renaming) {
+        const name = el("input", { name: "mix-name", value: mix.name, maxlength: 80, autocomplete: "off", "aria-label": "The mix's new name" });
+        const rename = () => save((m) => { m.name = name.value.trim(); }, () => { renaming = false; });
+        name.addEventListener("keydown", (e) => { if (e.key === "Enter") rename(); });
+        tools = [field("New name", name, "wide"), el("div", { class: "button-row" }, button("Save the name", rename, "small primary"), button("Cancel", () => { renaming = false; draw(); }))];
+        setTimeout(() => name.focus(), 0);
+      } else if (deleting) {
+        tools = [el("span", { class: "bar-text" }, `Delete ${mix.name}, with its ${count(mix.requests.length, "request")}? This can't be undone.`),
+          el("div", { class: "button-row" }, button("Delete the mix", deleteMix, "small danger", "trash-can"), button("Cancel", () => { deleting = false; draw(); }))];
+      } else {
+        tools = el("div", { class: "button-row" }, button("New mix", () => { making = true; draw(); }, "small", "add"),
+          mix ? button("Duplicate", copyMix, "small", "copy") : null,
+          mix ? button("Rename", () => { renaming = true; draw(); }, "small", "edit") : null,
+          mix ? button("Delete", () => { deleting = true; draw(); }, "small danger", "trash-can") : null);
+      }
+      return el("section", { class: "card" },
+        el("div", { class: "test-bar" }, field("Mix", sel, "wide"), tools),
+        line, c && c.error ? banner("error", "The configuration can't be loaded.", c.error) : null);
+    }
+
+    function newMixCard() {
+      const ids = info.configs.find((c) => c.ids) || info.configs[0];
+      const name = el("input", { name: "name", autocomplete: "off", maxlength: 80, placeholder: `Mix ${info.mixes.length + 1}` });
+      const configSel = el("select", { name: "config" }, info.configs.map((c) =>
+        option(c.name, `${c.name}${c.error ? " · can't be loaded" : " · level " + c.paranoia_level}${c.ids ? " · the IDS's own" : ""}`)));
+      if (ids) configSel.value = ids.name;
+      const from = el("select", { name: "from" }, option("ids", "The rules it runs at its level"),
+        option("file", "One attack file, every level"), option("empty", "No rules"));
+      const fileSel = el("select", { name: "group" }, attackFiles.map(([n, g]) => option("file:" + n, `${n} ${g}`)));
+      fileSel.value = "file:942";
+      const fileField = field("Attack file", fileSel);
+      fileField.hidden = true;
+      from.addEventListener("change", () => { fileField.hidden = from.value !== "file"; });
+      const full = info.mixes.length >= info.max_mixes;
+      async function make() {
+        let m;
+        try {
+          m = await send("/api/sandbox", { name: name.value.trim() || name.placeholder, config: configSel.value, from: from.value === "file" ? fileSel.value : from.value });
+        } catch (err) {
+          fail("The mix was not made")(err);
+          return;
+        }
+        await reloadList();
+        await open(m.id, false);
+        say("success", `${m.name} is made.`, `It has ${count(m.rules.length, "rule")}. Add requests to it, then run it.`);
+      }
+      return el("section", { class: "card" }, el("h2", {}, info.mixes.length ? "New mix" : "Make your first mix"),
+        info.mixes.length ? null : el("p", { class: "lead" }, "A mix is a set of rules with requests to run them on. Every rule of a mix runs, whatever its level, and every other detection rule is off; each request also runs as the IDS runs it, for the comparison. Start from the rules a configuration runs, one attack file, or nothing, and add rules from the list here or from the Rules tab."),
+        full ? banner("warning", `You have ${info.max_mixes} mixes.`, "That is the most there can be; delete one first.") : null,
+        el("div", { class: "test-bar" }, field("Name", name, "wide"), field("Configuration", configSel, "wide"), field("Start from", from), fileField),
+        el("div", { class: "button-row" }, button("Make the mix", make, "primary", "add"),
+          info.mixes.length ? button("Cancel", () => { making = false; draw(); }, "") : null));
+    }
+
+    async function copyMix() {
+      let m;
+      try {
+        m = await send("/api/sandbox", { from: "copy:" + mix.id, name: "" });
+      } catch (err) {
+        fail("The mix was not copied")(err);
+        return;
+      }
+      await reloadList();
+      await open(m.id, false);
+      say("success", `${m.name} is made.`, "It is a copy, with the rules, requests and settings of the other.");
+    }
+
+    async function deleteMix() {
+      const name = mix.name;
+      try {
+        await send("/api/sandbox/" + encodeURIComponent(mix.id), null, "DELETE");
+      } catch (err) {
+        fail("The mix was not deleted")(err);
+        return;
+      }
+      mix = cat = answer = traced = null;
+      deleting = false;
+      await reloadList();
+      making = !info.mixes.length;
+      if (info.mixes.length) await open(info.mixes[0].id);
+      else {
+        history.replaceState(null, "", "/sandbox");
+        draw();
+      }
+      say("success", `${name} is deleted.`, "");
+    }
+
+    // ---- Rules ----
+
+    function rulesCard() {
+      if (cat.error) return card("Rules", banner("error", "The configuration's rules can't be listed.", cat.error));
+      const byID = new Map(cat.rules.map((r) => [r.id, r]));
+      const inMix = mix.rules.map((id) => byID.get(id) || { id, missing: true, group: String(Math.floor(id / 1000)) });
+      const fileName = (g) => g === "own" ? ownGroup : `${g} ${groups[Number(g)] || "Other"}`;
+      // The mixable rules of each file, and how many of them are in the mix.
+      const files = new Map();
+      for (const r of cat.rules) {
+        if (r.kind !== "mixable" || r.pending) continue;
+        const f = files.get(r.group) || { all: 0, in: [] };
+        f.all++;
+        files.set(r.group, f);
+      }
+      for (const r of inMix) {
+        const f = files.get(r.group) || { all: 0, in: [] };
+        f.in.push(r);
+        files.set(r.group, f);
+      }
+      const shownFiles = [...files.entries()].filter(([, f]) => f.in.length).sort(([a], [b]) => (a === "own") - (b === "own") || a.localeCompare(b));
+
+      const numbers = el("input", { name: "rules", autocomplete: "off", spellcheck: "false", placeholder: "942100, 942190" });
+      const addNumbers = async () => {
+        let list;
+        try {
+          list = ruleList(numbers.value);
+        } catch (err) {
+          say("error", "The rules were not added.", err.message);
+          return;
+        }
+        if (!list.length) return;
+        const a = await changeRules({ add: list }, "Adding the rules");
+        if (a) say("success", a.added ? `${count(a.added, "rule")} added.` : "Nothing added.", a.added < list.length ? "The others were in the mix already." : "");
+      };
+      numbers.addEventListener("keydown", (e) => { if (e.key === "Enter") addNumbers(); });
+      const fileSel = el("select", { name: "file" }, [...files.entries()].filter(([g, f]) => g !== "own" && f.all > f.in.length)
+        .sort(([a], [b]) => a.localeCompare(b)).map(([g, f]) => option(g, `${fileName(g)} (${f.all - f.in.length} more)`)));
+      const addFile = async () => {
+        if (!fileSel.value) return;
+        const a = await changeRules({ file: fileSel.value }, "Adding the file");
+        if (a) say("success", `${count(a.added, "rule")} of ${fileName(fileSel.value)} added.`, "");
+      };
+      const ownToAdd = cat.rules.filter((r) => r.own && r.kind === "mixable" && !mix.rules.includes(r.id));
+      const ownSel = el("select", { name: "own" }, ownToAdd.map((r) => option(String(r.id), `${r.id}: ${r.msg}${r.pending ? " (pending)" : ""}`)));
+      const addOwn = () => changeRules({ add: [Number(ownSel.value)] }, "Adding the own rule");
+
+      const c = configOf(mix.config);
+      const pending = el("input", { type: "checkbox", name: "pending", checked: mix.pending });
+      pending.addEventListener("change", () => save((m) => { m.pending = pending.checked; }, () => {}).then(async (ok) => {
+        if (!ok) return;
+        await loadCatalogue();
+        draw();
+      }));
+
+      const always = cat.rules.filter((r) => r.kind === "always");
+      const of = (g) => always.filter((r) => r.group === g && !isGate(r.id)).length;
+      const gates = always.filter((r) => !["901", "905", "other", "own"].includes(r.group) && isGate(r.id));
+      const helpers = always.filter((r) => !["901", "905", "949", "other", "own"].includes(r.group) && !isGate(r.id));
+      const above = inMix.filter((r) => r.level > cat.level).length;
+
+      const note = (r) => {
+        if (r.missing) return el("span", { class: "badge alert" }, "not in this configuration");
+        const notes = [];
+        if (r.level > cat.level) notes.push(el("span", { class: "badge above" }, `level ${r.level}: the IDS runs up to ${cat.level}`));
+        if (r.pending) notes.push(el("span", { class: "badge incomplete" }, "pending: not applied"));
+        if (r.own && (r.applications || []).length) notes.push(el("span", { class: "sub" }, `The IDS runs it for ${forWhom(r.applications)}; here for every request.`));
+        return notes.length ? el("span", { class: "badges" }, notes) : "";
+      };
+      const fileBlock = ([g, f]) => el("details", { class: "mix-file", "data-key": "mix-file-" + g },
+        el("summary", {}, `${fileName(g)}: ${f.in.length} of ${f.all || f.in.length} rules`),
+        el("div", { class: "table-wrap" }, el("table", { class: "mix-rules" },
+          el("thead", {}, el("tr", {}, el("th", {}, "Rule"), el("th", {}, "Level"), el("th", {}, "Message"), el("th", {}, "Note"), el("th", { class: "actions", "aria-label": "Remove" }))),
+          el("tbody", {}, f.in.map((r) => el("tr", {},
+            el("td", { class: "nowrap" }, r.missing ? String(r.id) : el("a", { href: "/rules/" + r.id }, String(r.id))),
+            el("td", { class: "num" }, r.level ? String(r.level) : "–"),
+            el("td", { class: "wrap" }, r.msg || "–"),
+            el("td", {}, note(r)),
+            el("td", { class: "actions" }, button("Remove", () => changeRules({ remove: [r.id] }, "Removing the rule"), "link", "close"))))))),
+        f.in.length > 1 ? el("div", { class: "button-row" }, button(`Remove the ${f.in.length} rules of this file`, () => changeRules({ remove: f.in.map((r) => r.id) }, "Removing the rules"), "small danger", "trash-can")) : null);
+
+      return el("section", { class: "card" },
+        el("h2", {}, `Rules: ${count(mix.rules.length, "rule")}`),
+        el("p", { class: "summary" },
+          el("span", {}, `${count(inMix.filter((r) => !r.own && !r.missing).length, "CRS rule")}, ${count(inMix.filter((r) => r.own).length, "own rule")}`),
+          above ? el("span", {}, `${count(above, "rule")} above level ${cat.level}, which the IDS doesn't run`) : null,
+          inMix.some((r) => r.missing) ? el("span", { class: "error" }, `${count(inMix.filter((r) => r.missing).length, "rule")} not in ${mix.config}`) : null),
+        shownFiles.length ? el("div", { class: "mix-files" }, shownFiles.map(fileBlock)) : el("p", { class: "muted" }, "No rules yet: add some below, or from the Rules tab."),
+        el("div", { class: "test-bar" },
+          field("Rule numbers", numbers), button("Add", addNumbers, "small", "add"),
+          fileSel.options.length ? [field("A whole file", fileSel, "wide"), button("Add the file", addFile, "small", "add")] : null,
+          ownToAdd.length ? [field("Own rule", ownSel, "wide"), button("Add", addOwn, "small", "add")] : null),
+        c && c.ids ? el("label", { class: "check-row" }, pending, "With the pending changes for every application, so that own rules waiting there can be in the mix") : null,
+        (cat.notes || []).map((n) => el("p", { class: "muted" }, n[0].toUpperCase() + n.slice(1) + ".")),
+        el("p", { class: "muted" }, `Always run, whatever the mix: ${of("901")} setup rules (901), ${of("905")} common exceptions (905), ${gates.length} level gates, ${of("949")} score rules (949)`,
+          helpers.length ? ` and ${helpers.length} helpers without a level (${helpers.map((r) => r.id).join(", ")}), which detection rules read` : "",
+          ". Every rule of the mix runs, whatever its level; every other detection rule is off."));
+    }
+
+    // ---- Requests ----
+
+    function requestsCard() {
+      const full = mix.requests.length >= info.max_requests;
+      const addRequests = async (list, what) => {
+        const room = info.max_requests - mix.requests.length;
+        const taken = list.slice(0, room);
+        if (!taken.length) {
+          say("warning", "Nothing added.", `A mix has at most ${info.max_requests} requests.`);
+          return;
+        }
+        const ok = await save((m) => { m.requests.push(...taken); });
+        if (ok) say("success", `${count(taken.length, "request")} added${what ? " from " + what : ""}.`,
+          taken.length < list.length ? `${list.length - taken.length} more did not fit: a mix has at most ${info.max_requests}.` : "");
+      };
+      const fromExample = (ex, expectIDs, noExpect) => ({ name: cutName(ex.name), text: ex.text, client: ex.client || "", body_crlf: !!ex.body_crlf,
+        expect_ids: expectIDs || [], no_expect_ids: noExpect || [] });
+
+      const exampleSel = el("select", { name: "example" }, option("", "Choose an example…"),
+        tests.examples.map((ex, i) => option(String(i), ex.name, { disabled: !ex.writable })));
+      exampleSel.addEventListener("change", () => {
+        const ex = tests.examples[Number(exampleSel.value)];
+        if (exampleSel.value !== "" && ex) addRequests([fromExample(ex)], "the examples");
+      });
+      // The CRS tests of the mix's rules, as the Test tab lists them.
+      const withTests = tests.files.filter((f) => mix.rules.includes(Number(f.name)));
+      const testSel = el("select", { name: "tests" }, option("", "Choose a rule of the mix…"),
+        withTests.map((f) => option(f.name, `${f.name} (${count(f.tests, "test")})`)));
+      testSel.addEventListener("change", async () => {
+        if (!testSel.value) return;
+        let data;
+        try {
+          data = await api("/api/test/files/" + encodeURIComponent(testSel.value));
+        } catch (err) {
+          fail("The rule's tests could not be loaded")(err);
+          return;
+        }
+        const list = data.examples.filter((ex) => ex.writable).map((ex) => fromExample(ex, ex.expect_ids, ex.no_expect_ids));
+        addRequests(list, `rule ${testSel.value}'s CRS tests`);
+      });
+      const ownRules = (tests.own || []).filter((r) => mix.rules.includes(r.id));
+      const ownSel = el("select", { name: "own-request" }, option("", "Choose an own rule…"), ownRules.map((r) => option(String(r.id), `${r.id}: ${r.msg}`)));
+      ownSel.addEventListener("change", async () => {
+        if (!ownSel.value) return;
+        let o;
+        try {
+          o = await api("/api/test/own/" + encodeURIComponent(ownSel.value));
+        } catch (err) {
+          fail("The own rule could not be loaded")(err);
+          return;
+        }
+        if (!o.example) {
+          say("warning", `No request is written for rule ${o.rule}.`, `${o.why}. Write one it should match.`);
+          return;
+        }
+        addRequests([fromExample(Object.assign({}, o.example, { name: `Own rule ${o.rule}: ${o.msg}` }), [o.rule])], `rule ${o.rule}`);
+      });
+
+      const rows = mix.requests.map((q, i) => el("tr", {},
+        el("td", { class: "wrap" }, q.name),
+        el("td", { class: "wrap" }, expectText(q) || el("span", { class: "muted" }, "nothing")),
+        el("td", { class: "mono wrap" }, short(q.text.split("\n")[0], 90)),
+        el("td", { class: "actions nowrap" },
+          button("Edit", () => { editing = i; draw(); }, "small", "edit"),
+          button("Remove", () => save((m) => { m.requests.splice(i, 1); }, () => { if (editing === i) editing = null; }), "link", "close"))));
+      return el("section", { class: "card" },
+        el("h2", {}, `Requests: ${mix.requests.length} of ${info.max_requests}`),
+        mix.requests.length ? el("div", { class: "table-wrap" }, el("table", { class: "mix-requests" },
+          el("thead", {}, el("tr", {}, el("th", {}, "Name"), el("th", {}, "Should give"), el("th", {}, "Request line"), el("th", { class: "actions", "aria-label": "Edit or remove" }))),
+          el("tbody", {}, rows)))
+          : el("p", { class: "muted" }, "No requests yet. Write one, add examples or the CRS tests of the mix's rules, or add the request of the One request tab."),
+        editing !== null ? requestEditor(editing) : null,
+        full ? banner("info", `The mix has ${info.max_requests} requests.`, "That is the most it can hold; remove one to add another.") : el("div", { class: "test-bar" },
+          button("Write a request", () => { editing = -1; draw(); }, "small", "add"),
+          field("Built-in example", exampleSel, "wide"),
+          withTests.length ? field("CRS tests of", testSel, "wide") : null,
+          ownRules.length ? field("Own rule's request", ownSel, "wide") : null));
+    }
+
+    function requestEditor(i) {
+      const q = i >= 0 ? mix.requests[i] : { name: "", text: "GET / HTTP/1.1\nHost: localhost\n", client: "", body_crlf: false, expect: "", expect_ids: [], no_expect_ids: [] };
+      const name = el("input", { name: "request-name", value: q.name, maxlength: 80, autocomplete: "off", placeholder: `Request ${mix.requests.length + 1}` });
+      const text = el("textarea", { class: "editor", rows: 10, spellcheck: "false", autocomplete: "off", autocapitalize: "off", wrap: "off", "aria-label": "The request as raw HTTP text" });
+      text.value = q.text;
+      const client = el("input", { name: "client", value: q.client || "", placeholder: "none", autocomplete: "off", spellcheck: "false" });
+      const crlf = el("select", { name: "crlf" }, option("0", "\\n, as typed"), option("1", "\\r\\n, as multipart needs"));
+      crlf.value = q.body_crlf ? "1" : "0";
+      const expect = el("select", { name: "expect" }, option("", "Nothing about the score"), option("alert", "An alert"), option("no alert", "No alert"));
+      expect.value = q.expect || "";
+      const must = el("input", { name: "expect-ids", value: (q.expect_ids || []).join(", "), placeholder: "942100", autocomplete: "off", spellcheck: "false" });
+      const mustNot = el("input", { name: "no-expect-ids", value: (q.no_expect_ids || []).join(", "), placeholder: "none", autocomplete: "off", spellcheck: "false" });
+      const store = async () => {
+        let next;
+        try {
+          next = { name: name.value.trim() || name.placeholder, text: text.value, client: client.value.trim(), body_crlf: crlf.value === "1",
+            expect: expect.value, expect_ids: ruleList(must.value), no_expect_ids: ruleList(mustNot.value) };
+        } catch (err) {
+          say("error", "The request was not saved.", err.message);
+          return;
+        }
+        await save((m) => { if (i >= 0) m.requests[i] = next; else m.requests.push(next); }, () => { editing = null; });
+      };
+      setTimeout(() => (i >= 0 ? text : name).focus(), 0);
+      return el("div", { class: "request-editor" },
+        el("h3", {}, i >= 0 ? `Edit ${q.name}` : "A new request"),
+        el("div", { class: "test-bar" }, field("Name", name, "wide")),
+        text,
+        el("div", { class: "test-bar settings" }, field("Client address", client), field("Body line ends", crlf),
+          field("Should give", expect), field("Rules that must match", must), field("Rules that must not match", mustNot)),
+        el("div", { class: "button-row" }, button(i >= 0 ? "Save the request" : "Add the request", store, "small primary", "checkmark"),
+          button("Cancel", () => { editing = null; draw(); })));
+    }
+
+    // ---- Threshold, CRS settings and exceptions (X11) ----
+
+    function settingsCard() {
+      const threshold = el("input", { name: "threshold", inputmode: "numeric", value: mix.threshold ? String(mix.threshold) : "", placeholder: "the configuration's", autocomplete: "off" });
+      const setThreshold = () => {
+        const v = threshold.value.trim();
+        if (v !== "" && !/^\d{1,5}$/.test(v)) {
+          say("error", "The threshold was not saved.", "It is a whole number, or empty for the configuration's.");
+          return;
+        }
+        if (Number(v || 0) === (mix.threshold || 0)) return;
+        save((m) => { m.threshold = Number(v || 0); });
+      };
+      // Enter, or leaving the field, saves it.
+      threshold.addEventListener("change", setThreshold);
+
+      const settings = Object.entries(mix.settings || {}).sort(([a], [b]) => a.localeCompare(b));
+      const settingSel = el("select", { name: "setting" }, info.settings.filter((s) => !(s.name in (mix.settings || {}))).map((s) => option(s.name, s.name)));
+      const value = el("input", { name: "setting-value", autocomplete: "off", spellcheck: "false" });
+      const kindOf = (n) => (info.settings.find((s) => s.name === n) || {}).kind;
+      const hint = () => { value.placeholder = { flag: "0 or 1", number: "a whole number", text: "a value" }[kindOf(settingSel.value)] || ""; };
+      settingSel.addEventListener("change", hint);
+      hint();
+      const addSetting = () => {
+        if (!settingSel.value || value.value.trim() === "") return;
+        save((m) => { m.settings = Object.assign({}, m.settings, { [settingSel.value]: value.value.trim() }); });
+      };
+
+      const skips = Object.entries(mix.skips || {}).flatMap(([id, vars]) => vars.map((v) => ({ id, v }))).sort((a, b) => a.id - b.id);
+      const skipRule = el("input", { name: "skip-rule", inputmode: "numeric", autocomplete: "off", placeholder: "942100" });
+      const skipVar = el("input", { name: "skip-variable", autocomplete: "off", spellcheck: "false", placeholder: "ARGS:q" });
+      const addSkip = () => {
+        const id = skipRule.value.trim(), v = skipVar.value.trim();
+        if (!/^\d{1,9}$/.test(id) || !v) {
+          say("error", "The exception was not added.", "Give a rule number and a variable, such as ARGS:q or REQUEST_COOKIES:session.");
+          return;
+        }
+        save((m) => {
+          m.skips = Object.assign({}, m.skips);
+          m.skips[id] = [...new Set([...(m.skips[id] || []), v])];
+        });
+      };
+      const removeSkip = (s) => save((m) => {
+        m.skips[s.id] = m.skips[s.id].filter((x) => x !== s.v);
+        if (!m.skips[s.id].length) delete m.skips[s.id];
+      });
+      const list = (items, empty) => items.length ? el("ul", { class: "plain" }, items) : el("p", { class: "muted" }, empty);
+      return el("section", { class: "card" },
+        el("h2", {}, "Threshold, settings and exceptions"),
+        el("p", { class: "muted" }, "They apply to the mix only, for every request; the IDS's side of the comparison keeps its own."),
+        el("div", { class: "grid-3 mix-settings" },
+          el("div", {}, el("h3", {}, "Inbound threshold"),
+            el("div", { class: "test-bar" }, field("Threshold", threshold)),
+            el("p", { class: "muted" }, "A request whose score reaches it is an alert. Empty keeps the configuration's.")),
+          el("div", {}, el("h3", {}, "CRS settings"),
+            list(settings.map(([n, v]) => el("li", { class: "mix-item" }, el("code", {}, `${n} = ${v}`),
+              button("Remove", () => save((m) => { delete m.settings[n]; }), "link", "close"))), "None changed."),
+            settingSel.options.length ? el("div", { class: "test-bar" }, field("Setting", settingSel, "wide"), field("Value", value), button("Set", addSetting, "small", "add")) : null),
+          el("div", {}, el("h3", {}, "Exceptions"),
+            list(skips.map((s) => el("li", { class: "mix-item" }, el("span", {}, `Rule ${s.id} skips `, el("code", {}, s.v)),
+              button("Remove", () => removeSkip(s), "link", "close"))), "None."),
+            el("div", { class: "test-bar" }, field("Rule", skipRule), field("Variable", skipVar), button("Add", addSkip, "small", "add")))));
+    }
+
+    // ---- Running the mix ----
+
+    const runButton = el("button", { type: "button", class: "primary" }, "Run the mix", icon("play"));
+    runButton.addEventListener("click", run);
+
+    function runCard() {
+      runButton.disabled = !mix.requests.length || !!cat.error;
+      const c = configOf(mix.config);
+      return el("section", { class: "card" },
+        el("div", { class: "test-run mix-run" }, runButton,
+          el("span", { class: "muted" }, mix.requests.length
+            ? `Each request runs twice: with the mix, and as the IDS runs it (${mix.config} as on disk, at level ${cat.level || (c && c.paranoia_level) || "?"}, each request's application by Host and path).`
+            : "Add a request to run the mix.")),
+        stale ? el("p", { class: "muted" }, "The mix changed after the results below; run it again.") : null);
+    }
+
+    async function run() {
+      runButton.disabled = true;
+      box.classList.add("loading");
+      try {
+        answer = await send("/api/sandbox/" + encodeURIComponent(mix.id) + "/run", {});
+        stale = false;
+        traced = null;
+        refill(notice);
+      } catch (err) {
+        fail("The mix could not be run")(err);
+      } finally {
+        box.classList.remove("loading");
+      }
+      draw();
+      const r = box.querySelector(".mix-results");
+      if (r) r.scrollIntoView({ block: "start", behavior: "smooth" });
+    }
+
+    const scoreCell = (o) => el("td", { class: "num nowrap" }, `${o.score} / ${o.threshold}`);
+    const alertCell = (o) => el("td", { class: "nowrap" }, o.alert ? el("span", { class: "badge alert" }, "alert") : el("span", { class: "badge" }, "no alert"));
+    const ruleChips = (ids) => ids.length ? el("div", { class: "chips" }, ids.map((id) => el("a", { class: "chip", href: "/rules/" + id, title: groupOf(id) }, String(id)))) : el("span", { class: "muted" }, "–");
+
+    function resultCards() {
+      const a = answer;
+      const ok = a.rows.filter((r) => !r.error);
+      const expected = ok.filter((r) => r.met !== undefined && r.met !== null);
+      const met = expected.filter((r) => r.met).length;
+      const inMix = new Set(a.counts.map((c) => c.id));
+      const rows = a.rows.map((r, i) => {
+        if (r.error) {
+          return el("tr", {}, el("td", { class: "wrap" }, r.name), el("td", { colspan: 7, class: "wrap error" }, "Can't be read: " + r.error));
+        }
+        const mixRules = r.mix.rules.filter((id) => !scoring(id));
+        const idsOnly = r.ids.rules.filter((id) => !scoring(id) && !r.mix.rules.includes(id));
+        const q = mix.requests[i];
+        return el("tr", { class: traced && traced.index === i ? "selected" : null },
+          el("td", { class: "wrap" }, r.name, q && expectText(q) ? el("div", { class: "sub" }, "Should give: " + expectText(q)) : null),
+          el("td", { class: "wrap" }, r.met === undefined || r.met === null ? el("span", { class: "muted" }, "–")
+            : r.met ? el("span", { class: "badge active" }, "yes") : [el("span", { class: "badge alert" }, "no"), el("div", { class: "sub" }, r.missed.join("; "))]),
+          scoreCell(r.mix), alertCell(r.mix), scoreCell(r.ids), alertCell(r.ids),
+          el("td", {}, ruleChips(mixRules), idsOnly.length ? el("div", { class: "sub" }, `The IDS also: ${idsOnly.join(", ")}`) : null),
+          el("td", { class: "actions" }, button("Why", () => trace(i), "small", "view")));
+      });
+      const reqs = ok.length;
+      const countRows = a.counts.map((c) => {
+        let note = "";
+        if (!c.matched) note = "matched no request";
+        else if (!c.alone) note = "matched only requests other rules of the mix matched too";
+        return el("tr", {},
+          el("td", { class: "nowrap" }, el("a", { href: "/rules/" + c.id }, String(c.id))),
+          el("td", { class: "nowrap" }, c.group === "own" ? ownGroup : c.group),
+          el("td", { class: "num" }, c.level ? String(c.level) : "–"),
+          el("td", { class: "wrap" }, c.msg || "–"),
+          el("td", { class: "num nowrap" }, `${c.matched} of ${reqs}`),
+          el("td", { class: "num nowrap" }, String(c.alone)),
+          el("td", { class: "wrap" }, note ? el("span", { class: "sub" }, note) : "",
+            c.level > a.level ? el("div", { class: "sub" }, `level ${c.level}: the IDS runs up to ${a.level}`) : null));
+      });
+      return [
+        el("section", { class: "card mix-results" },
+          el("h2", {}, "Results"),
+          el("p", { class: "summary" },
+            expected.length ? el("span", {}, `${met} of ${expected.length} requests gave what they should`) : null,
+            el("span", {}, `the mix: ${ok.filter((r) => r.mix.alert).length} of ${reqs} alerts`),
+            el("span", {}, `the IDS: ${ok.filter((r) => r.ids.alert).length} of ${reqs} alerts`),
+            a.rows.length > reqs ? el("span", { class: "error" }, `${a.rows.length - reqs} can't be read`) : null,
+            el("span", { title: "How long the requests took, both runs" }, `${a.millis.toFixed(1)} ms`)),
+          (a.missing || []).length ? banner("warning", `${count(a.missing.length, "rule")} of the mix ${a.missing.length === 1 ? "is" : "are"} not in ${a.config}.`, a.missing.join(", ")) : null,
+          (a.notes || []).map((n) => el("p", { class: "muted" }, n[0].toUpperCase() + n.slice(1) + ".")),
+          el("div", { class: "table-wrap" }, el("table", { class: "mix-table" },
+            el("thead", {}, el("tr", {}, el("th", {}, "Request"), el("th", {}, "As it should"), el("th", { class: "num" }, "Mix: score"), el("th", {}, "Mix"),
+              el("th", { class: "num" }, "IDS: score"), el("th", {}, "IDS"), el("th", {}, "Rules of the mix matched"), el("th", { class: "actions", "aria-label": "Why" }))),
+            el("tbody", {}, rows)))),
+        el("section", { class: "card" },
+          el("h2", {}, "Each rule of the mix"),
+          el("p", { class: "muted" }, "Alone: how many requests no other rule of the mix matched. A rule that matches only requests others match too adds points, not detection."),
+          a.counts.length ? el("div", { class: "table-wrap" }, el("table", { class: "mix-table" },
+            el("thead", {}, el("tr", {}, el("th", {}, "Rule"), el("th", {}, "File"), el("th", { class: "num" }, "Level"), el("th", {}, "Message"),
+              el("th", { class: "num" }, "Matched"), el("th", { class: "num" }, "Alone"), el("th", {}, "Note"))),
+            el("tbody", {}, countRows))) : el("p", { class: "muted" }, "The mix has no rules.")),
+      ];
+    }
+
+    // ---- Why: one request, rule by rule ----
+
+    async function trace(i) {
+      try {
+        traced = await send("/api/sandbox/" + encodeURIComponent(mix.id) + "/trace", { request: i });
+      } catch (err) {
+        fail("The request could not be traced")(err);
+        return;
+      }
+      draw();
+      const t = box.querySelector(".mix-trace");
+      if (t) t.scrollIntoView({ block: "start", behavior: "smooth" });
+    }
+
+    const outcomes = { matched: "matched", "no match": "no match", skipped: "skipped", off: "off", removed: "taken out" };
+    function traceCard() {
+      const t = traced, o = t.row.mix;
+      const msg = new Map(cat.rules.map((r) => [r.id, r.msg]));
+      const sum = t.build_up.reduce((n, p) => n + p.score, 0);
+      const values = (link) => {
+        const vs = link.values || [];
+        if (!vs.length) return el("span", { class: "muted" }, link.operator ? "no values to test" : "tests nothing");
+        const hits = vs.filter((v) => v.matched);
+        return el("details", {}, el("summary", {}, `${count(vs.length + (link.more || 0), "value")} tested${hits.length ? `, ${hits.length} matched` : ""}`),
+          el("div", { class: "table-wrap" }, el("table", { class: "trace-values" },
+            el("thead", {}, el("tr", {}, el("th", {}, "Variable"), el("th", {}, "Value, after the transformations"), el("th", {}, "Matched"))),
+            el("tbody", {}, vs.map((v) => el("tr", {},
+              el("td", { class: "mono wrap" }, v.variable),
+              el("td", { class: "mono wrap" }, v.value, v.cut ? el("span", { class: "muted" }, " … (cut)") : null),
+              el("td", { class: "nowrap" }, v.matched ? el("span", { class: "badge alert" }, "yes") : el("span", { class: "badge" }, "no"))))))),
+          link.more ? el("p", { class: "muted" }, `${nf.format(link.more)} more values were tested and are not listed.`) : null);
+      };
+      const why = (r) => {
+        if (r.outcome === "skipped") return `Skipped: rule ${r.by}${isGate(r.by) ? ", a level gate," : ""} jumped over it.`;
+        if (r.outcome === "removed") return `Taken out by rule ${r.by}, which removes it for this request.`;
+        if (r.outcome === "off") return "Off.";
+        return el("ol", { class: "trace-links" }, (r.links || []).map((l, k) => el("li", {},
+          el("div", {}, el("code", { class: "wrap" }, l.operator || "SecAction"),
+            (l.transforms || []).length ? el("span", { class: "sub" }, " after " + l.transforms.join(", ")) : null,
+            k > 0 ? el("span", { class: "sub" }, " (chained)") : null,
+            " ", l.matched ? el("span", { class: "badge alert" }, "matched") : el("span", { class: "badge" }, "did not match")),
+          values(l))));
+      };
+      // The rules that matched, or did not run, first; those that ran and
+      // did not match are folded away.
+      const ran = t.trace.filter((r) => r.outcome !== "no match");
+      const missed = t.trace.filter((r) => r.outcome === "no match");
+      const traceTable = (list) => el("div", { class: "table-wrap" }, el("table", { class: "trace-table" },
+        el("thead", {}, el("tr", {}, el("th", {}, "Rule"), el("th", {}, "Outcome"), el("th", {}, "Why"), el("th", { class: "num" }, "Points"))),
+        el("tbody", {}, list.map((r) => el("tr", {},
+          el("td", { class: "nowrap" }, el("a", { href: "/rules/" + r.id }, String(r.id)), el("div", { class: "sub" }, short(msg.get(r.id) || "", 60))),
+          el("td", { class: "nowrap" }, el("span", { class: "badge" + (r.outcome === "matched" ? " alert" : r.outcome === "no match" ? "" : " off") }, outcomes[r.outcome] || r.outcome)),
+          el("td", { class: "wrap" }, why(r)),
+          el("td", { class: "num" }, r.score ? `+${r.score}` : "–"))))));
+      return el("section", { class: "card mix-trace" },
+        el("div", { class: "card-head" }, el("h2", {}, `Why: ${t.row.name}`), button("Close", () => { traced = null; draw(); }, "small", "close")),
+        el("p", { class: "summary" },
+          el("span", {}, `the mix: score ${o.score} / ${o.threshold}, ${o.alert ? "an alert" : "no alert"}`),
+          el("span", {}, `the IDS: ${t.row.ids.score} / ${t.row.ids.threshold}${t.row.ids.application ? ", application " + t.row.ids.application : ""}`),
+          el("span", {}, `${t.millis.toFixed(2)} ms`)),
+        el("div", { class: "grid-2" },
+          el("div", {}, el("h3", {}, "The score, rule by rule"),
+            t.build_up.length ? el("ul", { class: "plain" }, t.build_up.map((p) => el("li", {}, el("strong", {}, `+${p.score}`), ` ${p.id} `, el("span", { class: "muted" }, p.msg || ""))),
+              el("li", {}, `= ${sum} against the threshold ${o.threshold}${sum !== o.score ? ` (the score is ${o.score}: rules outside the mix add the rest)` : ""}`))
+              : el("p", { class: "muted" }, "No rule of the mix added points.")),
+          el("div", {}, el("h3", {}, "What the engine read"), kv([
+            ["Request line", el("code", { class: "wrap" }, `${t.read.method} ${t.read.target}${t.read.version ? " " + t.read.version : ""}`)],
+            ["Path, decoded", el("code", { class: "wrap" }, t.read.path || "–")],
+            ["Parameters", t.read.params.length ? t.read.params.map((p) => p.name).join(", ") : "none"],
+            ["Client", t.read.client || "none given"]]))),
+        el("h3", {}, `Each rule of the mix: ${t.trace.filter((r) => r.outcome === "matched").length} of ${t.trace.length} matched`),
+        ran.length ? traceTable(ran) : el("p", { class: "muted" }, "No rule of the mix matched or was skipped."),
+        missed.length ? el("details", { class: "trace-missed" }, el("summary", {}, `${count(missed.length, "rule")} ran and did not match`), traceTable(missed)) : null);
+    }
+
+    replace(el("div", { class: "stack" }, notice, box), false);
+    const asked = new URLSearchParams(location.search).get("mix");
+    const first = info.mixes.find((m) => m.id === asked) || info.mixes.find((m) => m.id === info.open) || info.mixes[0];
+    if (first) await open(first.id);
+    else draw();
+  }
+
   // ---- Users, your account and the log (docs/development-plan-marks-users.md, G3–G5) ----
 
-  // send posts JSON and returns the answer; an answer that is not OK
-  // throws an error with its message and status.
-  async function send(path, data) {
+  // send posts JSON, or sends it with another method, and returns the
+  // answer; an answer that is not OK throws an error with its message and
+  // status.
+  async function send(path, data, method = "POST") {
     const res = await fetch(path, {
-      method: "POST", credentials: "same-origin", body: JSON.stringify(data),
+      method, credentials: "same-origin", body: JSON.stringify(data),
       headers: { "Content-Type": "application/json", Accept: "application/json" },
     });
     if (res.status === 401) {
@@ -3727,6 +4485,6 @@
   }
   if (view && !view.firstChild) setTimeout(() => { if (!drawn && !view.firstChild) view.append(skeleton()); }, 200);
 
-  const pages = { overview: overviewPage, alerts: alertsPage, alert: alertPage, rules: rulesPage, rule: rulePage, applications: applicationsPage, application: applicationPage, settings: settingsPage, settingshistory: settingsHistoryPage, proposals: proposalsPage, analyse: analysePage, clients: clientsPage, client: clientPage, endpoints: endpointsPage, records: recordsPage, dashsettings: dashSettingsPage, engine: enginePage, test: testPage, users: usersPage, account: accountPage, log: logPage, login: loginPage };
+  const pages = { overview: overviewPage, alerts: alertsPage, alert: alertPage, rules: rulesPage, rule: rulePage, applications: applicationsPage, application: applicationPage, settings: settingsPage, settingshistory: settingsHistoryPage, proposals: proposalsPage, analyse: analysePage, clients: clientsPage, client: clientPage, endpoints: endpointsPage, records: recordsPage, dashsettings: dashSettingsPage, engine: enginePage, test: testPage, sandbox: sandboxPage, users: usersPage, account: accountPage, log: logPage, login: loginPage };
   if (pages[page] && (view || page === "login")) pages[page]();
 })();

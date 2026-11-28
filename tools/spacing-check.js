@@ -10,11 +10,12 @@
         uses the open page that shows the dashboard.
 
    It visits every page at 1366 and 1920 pixels in light, and at 1366 in
-   dark, opens the own-rule form on Rules and runs one request on the Test
-   tab; it changes nothing (no change is added, applied or marked). It
-   returns a report: "No findings", or each finding with its page and the
-   views it was seen in. Every number it expects is a value of the Spacing
-   section; a new kind of page part gets its value there first. */
+   dark, opens the own-rule form on Rules and runs one request on the
+   Test tab, and runs and traces the open mix of the sandbox; it changes
+   nothing (no change is added, applied or marked). It returns a report:
+   "No findings", or each finding with its page and the views it was seen
+   in. Every number it expects is a value of the Spacing section; a new
+   kind of page part gets its value there first. */
 async (mcpPage) => {
   const open = mcpPage.context().browser().contexts().flatMap((c) => c.pages());
   const page = open.find((p) => /^https?:/.test(p.url()) && new URL(p.url()).pathname !== "/login");
@@ -217,7 +218,7 @@ async (mcpPage) => {
   await go("/applications"); const app = await firstLink("#view a[href^='/applications/']");
   const routes = ["/", "/alerts", alert, "/rules", rule || "/rules/942100", "/applications",
     app, app && app + "/rules", app && app + "/profile", app && app + "/settings", app && app + "/history",
-    "/settings", "/settings/history", "/records", "/clients", client, "/endpoints", "/engine", "/test", "/analyse",
+    "/settings", "/settings/history", "/records", "/clients", client, "/endpoints", "/engine", "/test", "/sandbox", "/analyse",
     "/proposals", "/users", "/log", "/account", "/dashboard-settings"].filter(Boolean);
 
   const found = new Map(); // "page: finding" -> the views it was seen in
@@ -243,6 +244,24 @@ async (mcpPage) => {
           await page.waitForFunction(() => { const r = document.getElementById("result"); return r && r.children.length > 0; }, null, { timeout: 15000 }).catch(() => {});
           await page.waitForTimeout(500);
           note("/test, after Analyse", view, await page.evaluate(measure));
+        }
+      }
+      // The sandbox's open mix, run, and its first request traced: a run
+      // changes nothing.
+      if (path === "/sandbox") {
+        const run = page.locator("button.primary", { hasText: "Run the mix" });
+        if (await run.count() && await run.first().isEnabled()) {
+          await run.first().click();
+          await page.waitForSelector(".mix-results", { timeout: 30000 }).catch(() => {});
+          await page.waitForTimeout(500);
+          note("/sandbox, after a run", view, await page.evaluate(measure));
+          const why = page.locator(".mix-results button", { hasText: "Why" });
+          if (await why.count()) {
+            await why.first().click();
+            await page.waitForSelector(".mix-trace", { timeout: 15000 }).catch(() => {});
+            await page.waitForTimeout(500);
+            note("/sandbox, a request traced", view, await page.evaluate(measure));
+          }
         }
       }
     }

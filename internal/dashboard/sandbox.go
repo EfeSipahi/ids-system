@@ -290,9 +290,24 @@ type sandboxPage struct {
 	Open    string           `json:"open"`
 	Mixes   []sandboxSummary `json:"mixes"`
 	Configs []testConfig     `json:"configs"`
+	// Settings are the CRS settings a mix may change, with their kinds.
+	Settings []sandboxSetting `json:"settings"`
 	// Limits, for the page to say.
 	MaxMixes    int `json:"max_mixes"`
 	MaxRequests int `json:"max_requests"`
+}
+
+type sandboxSetting struct {
+	Name string `json:"name"`
+	Kind string `json:"kind"`
+}
+
+func mixSettings() []sandboxSetting {
+	list := []sandboxSetting{}
+	for _, name := range profile.SettingNames() {
+		list = append(list, sandboxSetting{Name: name, Kind: profile.SettingKind(name)})
+	}
+	return list
 }
 
 func summaries(sf sandboxFile) []sandboxSummary {
@@ -315,7 +330,7 @@ func (s *Server) apiSandbox(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, sandboxPage{Open: sf.Open, Mixes: summaries(sf), Configs: s.test.page(s.store.newestConfig()).Configs,
-		MaxMixes: maxMixes, MaxRequests: maxMixRequests})
+		Settings: mixSettings(), MaxMixes: maxMixes, MaxRequests: maxMixRequests})
 }
 
 // apiSandboxNew makes a mix (X3): from the rules the IDS's configuration
@@ -429,7 +444,8 @@ func (s *Server) apiSandboxMix(w http.ResponseWriter, r *http.Request) {
 }
 
 // apiSandboxSave replaces a mix with the one sent; it becomes the open
-// mix.
+// mix. A mix sent with the time it was last changed is refused when it
+// was changed since, in another tab or from the Rules tab.
 func (s *Server) apiSandboxSave(w http.ResponseWriter, r *http.Request) {
 	var mix sandboxMix
 	if err := readJSON(w, r, maxSandboxUpdate, &mix); err != nil {
@@ -446,6 +462,9 @@ func (s *Server) apiSandboxSave(w http.ResponseWriter, r *http.Request) {
 		i := sf.find(id)
 		if i < 0 {
 			return sandboxErr(http.StatusNotFound, "you have no mix %q", id)
+		}
+		if !mix.Updated.IsZero() && !mix.Updated.Equal(sf.Mixes[i].Updated) {
+			return sandboxErr(http.StatusConflict, "the mix was changed elsewhere (in another tab, or from the Rules tab) after you opened it; open it again to see that change, then make yours")
 		}
 		mix.Created, mix.Updated = sf.Mixes[i].Created, s.now().UTC()
 		sf.Mixes[i], sf.Open = mix, id
@@ -476,7 +495,7 @@ func (s *Server) apiSandboxDelete(w http.ResponseWriter, r *http.Request) {
 		s.writeTestError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, sandboxPage{Open: sf.Open, Mixes: summaries(sf), Configs: []testConfig{}, MaxMixes: maxMixes, MaxRequests: maxMixRequests})
+	writeJSON(w, http.StatusOK, sandboxPage{Open: sf.Open, Mixes: summaries(sf), Configs: []testConfig{}, Settings: mixSettings(), MaxMixes: maxMixes, MaxRequests: maxMixRequests})
 }
 
 // apiSandboxRules adds rules to a mix, or removes them, as the Rules tab

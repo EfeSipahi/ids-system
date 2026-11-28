@@ -614,6 +614,45 @@ textarea.editor {
 .verdict h2.is-alert svg.icon { color: var(--cds-support-error); }
 .verdict h2.no-alert svg.icon { color: var(--cds-support-success); }
 table.findings-table td.loc { min-width: 9rem; }
+.mix-add { display: grid; gap: 8px; justify-items: start; margin-top: 16px; }
+.mix-add .test-bar { margin: 0; }
+
+/* The sandbox's mixes (docs/development-plan-rule-sandbox.md): the mix's
+   rules by file, its requests, its settings, the results and the trace */
+.mix-files { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin-bottom: 16px; }
+details.mix-file { border: 1px solid var(--border-subtle); }
+details.mix-file > summary { cursor: pointer; padding: 8px 16px; }
+details.mix-file > summary:hover { background: var(--layer-hover); }
+details.mix-file[open] > summary { border-bottom: 1px solid var(--border-subtle); }
+details.mix-file > .button-row { padding: 8px 16px; }
+.test-bar [name="rules"] { width: 14rem; }
+.test-bar [name="threshold"], .test-bar [name="skip-rule"] { width: 9rem; }
+.test-bar [name="skip-variable"], .test-bar [name="setting-value"] { width: 12rem; }
+.test-bar [name="expect-ids"], .test-bar [name="no-expect-ids"] { width: 11rem; }
+.test-bar [name="from"], .test-bar [name="expect"] { width: 15rem; }
+.request-editor { display: grid; gap: 12px; padding: 16px; margin-bottom: 16px; border: 1px solid var(--border-subtle); }
+.request-editor .test-bar { margin: 0; }
+.request-editor h3, .mix-settings h3, .mix-trace h3 { margin: 0 0 8px; font-size: 1rem; }
+.mix-settings .test-bar { margin: 8px 0 0; }
+.mix-settings p { margin: 8px 0 0; }
+.mix-item { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 8px; }
+.card > .check-row:not(:last-child) { margin-bottom: 16px; }
+.mix-run { margin-top: 0; }
+/* Buttons side by side in a bar of fields keep 8px, as in a button row */
+.test-bar > .button-row button { min-height: 32px; padding: 0 12px; }
+.test-bar > .bar-text { align-self: center; }
+table.mix-table { min-width: 880px; }
+table.mix-table td:first-child { min-width: 11rem; }
+tr.selected td { background: var(--layer-selected); }
+ol.trace-links { margin: 0; padding-left: 20px; display: grid; gap: 8px; }
+.mix-trace .grid-2 { margin-bottom: 16px; }
+.mix-trace td details > summary { cursor: pointer; color: var(--link); font-size: 0.875rem; }
+.mix-trace td details[open] > summary { margin-bottom: 8px; }
+.mix-trace .table-wrap + details.trace-missed { margin-top: 16px; }
+details.trace-missed > summary { cursor: pointer; color: var(--link); font-size: 0.875rem; }
+details.trace-missed[open] > summary { margin-bottom: 8px; }
+table.trace-table td.wrap { min-width: 20rem; }
+table.trace-values td:first-child { min-width: 10rem; }
 
 /* Users, your account and the log (docs/development-plan-marks-users.md) */
 table.users td { vertical-align: middle; }

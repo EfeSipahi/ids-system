@@ -151,7 +151,7 @@ type pageData struct {
 	Static string
 }
 
-var pageNames = []string{"overview", "alerts", "alert", "rules", "rule", "applications", "application", "settings", "settingshistory", "proposals", "analyse", "records", "clients", "client", "endpoints", "dashsettings", "engine", "test", "users", "account", "log", "login", "notfound", "forbidden"}
+var pageNames = []string{"overview", "alerts", "alert", "rules", "rule", "applications", "application", "settings", "settingshistory", "proposals", "analyse", "records", "clients", "client", "endpoints", "dashsettings", "engine", "test", "sandbox", "users", "account", "log", "login", "notfound", "forbidden"}
 
 func (s *Server) loadPages() error {
 	s.pages = map[string]*template.Template{}
@@ -200,7 +200,8 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("GET /settings/history", page("settingshistory", "History of the settings for every application", RoleViewer))
 	mux.Handle("GET /proposals", page("proposals", "Proposed changes", RoleAdmin))
 	mux.Handle("GET /engine", page("engine", "Engine and live input", RoleViewer))
-	mux.Handle("GET /test", page("test", "Test a request", RoleAnalyst))
+	mux.Handle("GET /test", page("test", "Sandbox: one request", RoleAnalyst))
+	mux.Handle("GET /sandbox", page("sandbox", "Sandbox: mixes", RoleAnalyst))
 	mux.Handle("GET /analyse", page("analyse", "Analyse files", RoleAnalyst))
 	mux.Handle("GET /users", page("users", "Users", RoleAdmin))
 	mux.Handle("GET /log", page("log", "Change log", RoleAdmin))

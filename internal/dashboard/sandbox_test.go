@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/EfeSipahi/ids-system/internal/engine"
 	"github.com/EfeSipahi/ids-system/internal/offline"
@@ -247,6 +248,21 @@ func TestSandboxChecks(t *testing.T) {
 	}
 	if w := d.sendJSON("PUT", "/api/sandbox/"+m.ID, request(sandboxRequest{Name: "long", Text: strings.Repeat("a", maxTestText+1)}), admin); w.Code != http.StatusRequestEntityTooLarge {
 		t.Errorf("a long request: %d", w.Code)
+	}
+
+	// A mix changed since it was opened is not saved over.
+	opened := m
+	d.clock.advance(time.Minute)
+	if w := d.postJSON("/api/sandbox/"+m.ID+"/rules", map[string]any{"add": []int{942100}}, admin); w.Code != 200 {
+		t.Fatalf("add: %d %s", w.Code, w.Body)
+	}
+	opened.Name = "renamed"
+	if w := d.sendJSON("PUT", "/api/sandbox/"+m.ID, opened, admin); w.Code != http.StatusConflict || !strings.Contains(w.Body.String(), "changed elsewhere") {
+		t.Errorf("a stale save: %d %s", w.Code, w.Body)
+	}
+	decode(t, d.do("GET", "/api/sandbox/"+m.ID, nil, admin), &m)
+	if m.Name != "checks" || !slices.Equal(m.Rules, []int{942100}) {
+		t.Errorf("after a stale save: %+v", m)
 	}
 
 	// The mixes of one user take at most 4 MB.

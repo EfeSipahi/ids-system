@@ -1,0 +1,10 @@
+{{define "content"}}
+<div class="pagehead">
+  <div class="titles">
+    <div class="title-row"><h1>Sandbox</h1>{{template "about" "A mix is a set of rules you choose, CRS's at any level and own rules, with requests to run them on. Every rule of the mix runs, whatever its level; every other detection rule is off. The rules that are not detection (setup, common exceptions, the level gates and the score) always run. Each request also runs with the IDS's rules, as the IDS runs it, so the two can be compared. Mixes are yours: nobody else sees them, and nothing of the IDS changes."}}</div>
+    <p class="subtitle">Mix rules and see how they work together, beside the IDS's own. Nothing of the IDS changes.</p>
+  </div>
+</div>
+{{template "sandboxtabs" .}}
+<div id="view" class="stack"></div>
+{{end}}

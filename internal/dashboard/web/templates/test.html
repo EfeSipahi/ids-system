@@ -1,9 +1,10 @@
 {{define "content"}}
 <div class="pagehead">
   <div class="titles">
-    <div class="title-row"><h1>Test a request</h1>{{template "about" "Write a request as raw HTTP text and see what the IDS finds in it, with its own rules and profiles. Nothing is recorded or sent anywhere."}}</div>
+    <div class="title-row"><h1>Sandbox</h1>{{template "about" "Try the IDS's rules without changing anything. One request: write a request as raw HTTP text and see what the IDS finds in it, with its own rules and profiles. Mixes: choose rules, any of them at any level, and run requests with them beside the IDS's own. Nothing is recorded or sent anywhere."}}</div>
     <p class="subtitle">See what the IDS finds in a request you write. Nothing is recorded or sent anywhere.</p>
   </div>
 </div>
+{{template "sandboxtabs" .}}
 <div id="view" class="stack"></div>
 {{end}}

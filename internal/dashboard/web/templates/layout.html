@@ -55,7 +55,7 @@
     <span class="side-label" aria-hidden="true">Rules</span>
     {{template "navlink" (nav . "/rules" "rule" "Rules" "rules" "rule")}}
     {{if .Analyst}}<span class="side-label" aria-hidden="true">Tools</span>
-    {{template "navlink" (nav . "/test" "test-tool" "Test a request" "test")}}
+    {{template "navlink" (nav . "/test" "test-tool" "Sandbox" "test" "sandbox")}}
     {{template "navlink" (nav . "/analyse" "document--import" "Analyse files" "analyse")}}{{end}}
     <span class="side-label" aria-hidden="true">System</span>
     {{template "navlink" (nav . "/settings" "settings" "Settings" "settings" "settingshistory")}}
@@ -83,6 +83,11 @@
 </body>
 </html>{{end}}
 
+{{/* The two parts of the sandbox (docs/development-plan-rule-sandbox.md, X1). */}}
+{{define "sandboxtabs"}}<nav class="tabs" aria-label="Parts of the sandbox">
+  <a href="/test" {{if eq .Page "test"}}aria-current="page"{{end}}>One request</a>
+  <a href="/sandbox" {{if eq .Page "sandbox"}}aria-current="page"{{end}}>Mixes</a>
+</nav>{{end}}
 {{define "navlink"}}<cds-side-nav-link href="{{.Href}}"{{if .Current}} active aria-current="page"{{end}}>{{slotIcon .Icon "title-icon"}}{{.Label}}</cds-side-nav-link>{{end}}
 
 {{define "period"}}<cds-content-switcher id="period" size="sm" aria-label="Period" class="period">
