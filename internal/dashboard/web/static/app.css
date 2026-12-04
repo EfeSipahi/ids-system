@@ -751,6 +751,11 @@ ul.changes .what { font-weight: 600; display: flex; flex-wrap: wrap; gap: 8px; a
 /* The line that names a list of the preview keeps a paragraph's 8px above
    its table. */
 .preview .sub + :is(table, .table-wrap) { margin-top: 8px; }
+/* The preview sits in a card and keeps its own indent, so at 1366 its box
+   is 996px: the record list's 1100px would hide its last columns. Its
+   fixed columns take 836px at most (with Application), which 960px leaves
+   the request; on a phone it still scrolls in its frame. */
+.preview table.list { min-width: 960px; }
 .apply-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .apply-bar input[name="reason"] { flex: 1 1 24rem; min-width: 12rem; }
 .apply-bar input[name="password"] { flex: 0 1 14rem; }

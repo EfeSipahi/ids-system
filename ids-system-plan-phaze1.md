@@ -1684,9 +1684,9 @@ The user found the Test tab "so pale" and asked for "a little trying sandbox": r
 
 ### 11.44. The rule sandbox built — 28 November 2026
 
-The seven stages were built and committed one by one, without a pause, as the user asked (X16). They are not pushed. The plan's notes per stage say what each built and how it was checked. Without a trace nothing changed in the engine: `ids-offline`'s output equals that of the build before, file by file, and its speed is within 1%. A mix of the rules the IDS runs at level 1 gives the IDS's own results on all 5,066 CRS tests that raw text can hold. The checks of the whole: `go test ./...`, `go test -race`, every route as each role, a browser round per stage and a closing one (each role, light and dark, 390 pixels wide), and `tools/spacing-check.js` with no finding on 20 pages in 3 views. The user's `records/` folder was not changed.
+The seven stages were built and committed one by one, without a pause, as the user asked (X16). They were pushed later. The plan's notes per stage say what each built and how it was checked. Without a trace nothing changed in the engine: `ids-offline`'s output equals that of the build before, file by file, and its speed is within 1%. A mix of the rules the IDS runs at level 1 gives the IDS's own results on all 5,066 CRS tests that raw text can hold. The checks of the whole: `go test ./...`, `go test -race`, every route as each role, a browser round per stage and a closing one (each role, light and dark, 390 pixels wide), and `tools/spacing-check.js` with no finding on 20 pages in 3 views. The user's `records/` folder was not changed.
 
-Choices the decisions did not settle, made in the work and waiting for the user's approval:
+Choices the decisions did not settle, made in the work; the user approved all 17 as recommended on 4 December 2026, so the code stays as built:
 
 1. The trace cuts a value at 256 bytes and lists at most 64 values per rule (stage 1, note 2).
 2. Limits of a mix: at most 2,000 rules, 50 requests of at most 1 MiB, 200 exceptions; 20 mixes per user; the threshold 1 to 10,000 (stage 2, note 1). A run takes one of the Test tab's two slots (stage 2, note 4).
@@ -1706,7 +1706,7 @@ Choices the decisions did not settle, made in the work and waiting for the user'
 16. Analyse files with a mix ignores the level and the application and writes no records (stage 6, note 5).
 17. In the preview of pending changes, the line above a list's table keeps 8 pixels from it, a fix of an older spot found by the spacing check (stage 6, note 8).
 
-An older finding of the closing round, left for the user: at 1,366 pixels the table of alerts in the preview of pending changes is wider than its box, and its last column is cut (stage 7, note 2).
+An older finding of the closing round (stage 7, note 2): at 1,366 pixels the table of alerts in the preview of pending changes was wider than its box, and its last column was cut. Fixed on 4 December 2026, at the user's request: the preview's box is 996 pixels there, and the record list kept its 1,100 pixels; inside the preview the list now keeps 960 (its fixed columns take 836 at most, with Application). Checked in a test dashboard with a copy of the records and a pending change (rule 930120 off for lab-site, 197 alerts listed): at 1,366 light and dark and at 1,920 the table fits its box with every column whole; at 390 it scrolls in its frame and the page doesn't. `go vet` and `go test` for the dashboard pass; `tools/spacing-check.js` was not run, as the Playwright browser was not connected.
 
 Left for later, with a plan of its own (X14): rules that combine other rules (the roadmap's item 5.4).
 
