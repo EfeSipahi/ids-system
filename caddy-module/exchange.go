@@ -107,7 +107,7 @@ func requestID(r *http.Request) string {
 }
 
 // requestHeaders rebuilds the request's header lines from Go's header map
-// (docs/copy-format.md, section 4.3): Host first, then the others sorted by
+// (docs/live/copy-format.md, section 4.3): Host first, then the others sorted by
 // name, the values of one name in their order. Go keeps Host and
 // Transfer-Encoding out of the map; they come back from their own fields.
 func requestHeaders(r *http.Request) []copyframe.Header {

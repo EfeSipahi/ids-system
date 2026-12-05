@@ -31,7 +31,7 @@ Decided by the user on 26 October 2026, decisions T1–T12 (main plan section 11
    1. C1: the body limit. `internal/httpmodel/parse.go` parses bodies up to `DefaultBodyLimit`, 1 MiB, a first default (A02). A larger body was "not inspected" as a whole. T3 needs analysis up to 12.5 MB and "the first part past the limit". So the limit becomes the setting `request_body_limit`, default 13,107,200, and a body over it is parsed up to the limit and marked "partly inspected". This applies to `ids-offline` too, so both inputs follow one rule.
    2. C2: headers. Go's HTTP server, which Caddy uses, gives headers as a map with canonical names (`cache-control` becomes `Cache-Control`) and loses their order; `Host` and `Transfer-Encoding` are taken out of the map. The copier rebuilds them. This is the "proxy changes" item of M16. The T9 equality check shows whether it changes any result.
    3. C3: requests that Go's server rejects before any handler runs, such as a broken request line or headers that are too large, never reach the copier. They never reach the app either. This is documented, not counted.
-   4. C4: the dashboard counts a record of an unknown type as unreadable (`internal/dashboard/store.go`). The new `gap` record therefore needs a dashboard change, and the readers' rule in `docs/records-format.md` becomes "skip a type you don't know".
+   4. C4: the dashboard counts a record of an unknown type as unreadable (`internal/dashboard/store.go`). The new `gap` record therefore needs a dashboard change, and the readers' rule in `docs/records/records-format.md` becomes "skip a type you don't know".
    5. C5: "one writer per records folder" was a rule but not enforced. A long-running `ids-live` makes a second writer likely, so `record.Open` takes a lock file.
    6. C6: response bodies are copied and carried now (T4), but nothing reads them until the response rules (K8). Unzipping gzip and deflate is therefore built in the K8 step, where it is used. Records of this step show the response's status, type, sizes and encoding.
    7. C7: a copy is sent when the response ends. For a long response, the request part is sent after 10 seconds at the latest, with the response marked "not finished" (a default that can be changed, checked in the lab). A WebSocket or other upgrade is sent at the upgrade.
@@ -69,7 +69,7 @@ Client ==HTTPS==> [ caddy + ids_copy ] --HTTP--> app
                   [ ids-dashboard ]  reads the records (plus gaps and the new fields)
 ```
 
-### Frame format: `docs/copy-format.md`, `internal/copyframe` (new)
+### Frame format: `docs/live/copy-format.md`, `internal/copyframe` (new)
 
 1. A frame is a 4-byte big-endian length, a 1-byte type and the content. Types:
    - `hello`, both ways at connect: format version 1, the program and its version;
@@ -100,7 +100,7 @@ Client ==HTTPS==> [ caddy + ids_copy ] --HTTP--> app
 5. `Recorder.Flush` runs every minute. On SIGTERM, `ids-live` stops reading, drains the queue within a deadline, and closes the recorder.
 6. The startup report moves from `cmd/ids-offline` to `internal/result`, so both commands print the same report. `ids-offline`'s output stays byte-identical.
 
-### Records: `internal/record`, `docs/records-format.md` (schema 1, additions only)
+### Records: `internal/record`, `docs/records/records-format.md` (schema 1, additions only)
 
 1. The `request` record gets optional `connection`, `tls` and `response`. `client` is Caddy's client IP (T5).
 2. A new `gap` record: run, from, to, missed, reason, and source (`copier` or `ids`).
@@ -149,7 +149,7 @@ Client ==HTTPS==> [ caddy + ids_copy ] --HTTP--> app
 Each stage ends with its tests passing and a note in the progress section.
 
 1. Decision documents: this file; the main plan (A01 status, history 11.27, open items); `context.md`; the stale "not committed yet" lines in `context.md` and `docs/project-history.md`.
-2. Frames: `docs/copy-format.md` and `internal/copyframe`, with round-trip tests, limit tests and `FuzzReadFrame` (no panic, no allocation past the limits).
+2. Frames: `docs/live/copy-format.md` and `internal/copyframe`, with round-trip tests, limit tests and `FuzzReadFrame` (no panic, no allocation past the limits).
 3. Body limit: the `request_body_limit` setting and partial bodies, with tests for a cut form, JSON and multipart body. Unchanged counts: 2,916 CRS alerts at level 1, and 96 of 500 normal and 176 of 500 anomalous CSIC requests flagged at level 1.
 4. Live input and records:
    - `internal/live`, `cmd/ids-live`, the `live` config;
@@ -165,7 +165,7 @@ Each stage ends with its tests passing and a note in the progress section.
    Then `xcaddy build`.
 6. Dashboard: gaps, not-analysed totals, unknown names, the copier status, and the detail and Engine fields. Go tests, then one batched browser check of demo records with gaps.
 7. Lab and measurements (T9); see Verification, item 5.
-8. Close: `docs/records-format.md`, `docs/copy-format.md`, `docs/project-history.md`, `context.md`, main plan history 11.28, the full checks. The commit only when the user asks.
+8. Close: `docs/records/records-format.md`, `docs/live/copy-format.md`, `docs/project-history.md`, `context.md`, main plan history 11.28, the full checks. The commit only when the user asks.
 
 ## Rules for the work
 
@@ -210,7 +210,7 @@ Each stage ends with its tests passing and a note in the progress section.
 ### Notes from the work
 
 1. Stage 1: this document, the main plan (sections 1, 6.1, 6.13, 6.15 and 11.27) and `context.md` were written on 26 October 2026.
-2. Stage 2: `docs/copy-format.md` and `internal/copyframe` were written on 26 October 2026. Three changes to the design above, made while writing it:
+2. Stage 2: `docs/live/copy-format.md` and `internal/copyframe` were written on 26 October 2026. Three changes to the design above, made while writing it:
    1. The request line and the headers are not in the JSON part. They travel as a list of raw byte strings (method, target, protocol, then names and values), because JSON can't hold bytes that are not UTF-8, such as a Latin-1 letter in a target (M16). Only plain-text facts, such as addresses, times and sizes, stay in the JSON part.
    2. The response's headers travel the same way. Its content type and encoding are read from those headers, so they are not repeated in the JSON part.
    3. There is no "bytes copied" field and no "over the limit" note: the length of the body in the frame is the bytes copied, and a body shorter than `body_length` was cut by the limit. The notes left are `type not copied`, `not finished` and `upgraded`.
@@ -265,7 +265,7 @@ Each stage ends with its tests passing and a note in the progress section.
       - The handler `http.handlers.ids_copy` (`module.go`): the settings, the Caddyfile block, its place first among the handlers.
       - `exchange.go`: what is taken of the request before any handler runs (request line, rebuilt headers, Caddy's request ID and start time, client, connection, server, TLS), the request body reader and the response writer that copy while the bytes pass, and the copy at the end, at `max_wait` or at an upgrade.
       - `sender.go`: one sender per socket, shared across reloads with `caddy.UsagePool`; the queue, the hello exchange, the missed counts, reconnecting every second.
-   2. Decided by the user on 18 November 2026 (revised option A): `ids-live`'s hello gives its frame limit, `max_frame`, and the copier fits each copy into it. It cuts the response body first, then the end of the request body, keeping the lengths of the whole bodies, so the IDS reports the body as partly inspected. Only a copy whose heads alone don't fit is counted as `refused by the IDS`. Format version 1 was amended, because no copier used it yet (`docs/copy-format.md`, sections 3 and 4.4). The question came from the user: whether a body over 15 MB would go unanalysed. It does not: the copier copies the first 12.5 MB of any body.
+   2. Decided by the user on 18 November 2026 (revised option A): `ids-live`'s hello gives its frame limit, `max_frame`, and the copier fits each copy into it. It cuts the response body first, then the end of the request body, keeping the lengths of the whole bodies, so the IDS reports the body as partly inspected. Only a copy whose heads alone don't fit is counted as `refused by the IDS`. Format version 1 was amended, because no copier used it yet (`docs/live/copy-format.md`, sections 3 and 4.4). The question came from the user: whether a body over 15 MB would go unanalysed. It does not: the copier copies the first 12.5 MB of any body.
    3. Changes to the design above, made while writing it:
       1. A handler that returns an error leaves the response to Caddy, which writes it after the copier's part. The copy then has the error's status and the new note `handler error`. This is common: a 404 of `file_server` is such an error.
       2. The handler registers its place itself, before `tracing`, the first directive of Caddy's standard order. A Caddyfile needs no `order ids_copy first`.
@@ -309,7 +309,7 @@ Each stage ends with its tests passing and a note in the progress section.
       - The Engine page shows the input of the newest run and of each run, and the number of lines of unknown record types.
    2. Decided by the user on 18 November 2026:
       - Option A: the overview also warns when `ids-live` has stopped writing. ids-live writes a counts record every minute, so a live run whose newest counts record is more than 2 minutes old is not analysing. Without it a crashed `ids-live` looks like a quiet site.
-      - The dashboard follows the IBM Carbon Design System; see `docs/development-plan-dashboard-ui.md`, section "The Carbon look". The restyle was done in this stage, so that the new parts were built once, in the new style.
+      - The dashboard follows the IBM Carbon Design System; see `docs/dashboard/development-plan-dashboard-ui.md`, section "The Carbon look". The restyle was done in this stage, so that the new parts were built once, in the new style.
    3. Changes to the design above, made while writing it:
       - A gap belongs to the period in which it ends, as a counts record does.
       - "No copier connected" comes from the newest counts record of the live run, which gives the most copiers connected at once in its minute. It shows only while the run is not stale.
@@ -360,8 +360,8 @@ Each stage ends with its tests passing and a note in the progress section.
    5. Checks: `go vet ./lab/...` and `go test ./lab/...` pass (the raw request bytes of `replay`, the multiset difference of `compare`); `bash -n lab/lab.sh` passes.
 8. Stage 8: the close, 19 November 2026.
    1. Documents:
-      - `docs/copy-format.md`: section 4.3 gained what the lab showed, the protocol names (`HTTP/1.1`, `HTTP/2.0`, `HTTP/3.0`) and Caddy's `reverse_proxy` unzipping responses for clients that do not accept gzip; a new section 6 says how to set up `ids-live` and the copier, with every setting, its default and its bounds.
-      - `docs/records-format.md`: checked field by field against `internal/record`; the live request's `version` and the response's `encoding` are described more exactly.
+      - `docs/live/copy-format.md`: section 4.3 gained what the lab showed, the protocol names (`HTTP/1.1`, `HTTP/2.0`, `HTTP/3.0`) and Caddy's `reverse_proxy` unzipping responses for clients that do not accept gzip; a new section 6 says how to set up `ids-live` and the copier, with every setting, its default and its bounds.
+      - `docs/records/records-format.md`: checked field by field against `internal/record`; the live request's `version` and the response's `encoding` are described more exactly.
       - `docs/project-history.md`: section 4.9, the timeline, the numbers, the problems met, the commits.
       - The main plan: sections 1 and 6.1, and history 11.28. `context.md`.
       - A comment in `caddy-module/module.go` said the queue limits of the first copier of a socket hold. The code, and note 5 above, say the last one's, so that a reload can change them. The comment was corrected; the code was not changed.

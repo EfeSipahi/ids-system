@@ -1,6 +1,6 @@
 package engine
 
-// Own rules (docs/development-plan-own-rules.md): rules people write for
+// Own rules (docs/engine/development-plan-own-rules.md): rules people write for
 // their own sites, kept in a file of their own (OwnRules) that is loaded
 // right before CRS's REQUEST-949 file, which adds up the score.
 //

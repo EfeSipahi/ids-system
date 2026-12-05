@@ -36,7 +36,7 @@ type store struct {
 	gaps    []gapEntry
 	broken  int // lines that could not be read
 	// skipped counts lines of a record type this dashboard does not know,
-	// which readers skip (docs/records-format.md, section 2).
+	// which readers skip (docs/records/records-format.md, section 2).
 	skipped int
 
 	// marks are the verdicts people gave (G1); they live in the state
@@ -449,7 +449,7 @@ var groups = map[int]group{
 }
 
 // ownGroup is the group of own rules, whose ids are 1,000 to 99,999
-// (docs/development-plan-own-rules.md, N3).
+// (docs/engine/development-plan-own-rules.md, N3).
 const ownGroup = "Own rules"
 
 func groupOf(ruleID int) group {

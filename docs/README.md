@@ -1,0 +1,55 @@
+# Documents
+
+The documents of this repository, by section. Start with [context.md](../context.md), in the repository's root next to `CLAUDE.md`: what exists, the order of work and the rules for working here.
+
+## Across every section
+
+| Document | What it is |
+| --- | --- |
+| [ids-system-plan-phaze1.md](ids-system-plan-phaze1.md) | The main plan: the architecture, and the history of every decision (section 11) |
+| [project-history.md](project-history.md) | The project's history, step by step |
+
+## Engine and rules: [engine/](engine/)
+
+| Document | What it is |
+| --- | --- |
+| [development-plan-rule-layer.md](engine/development-plan-rule-layer.md) | The plan for the rule layer: our own SecLang engine running CRS |
+| [development-plan-all-request-rules.md](engine/development-plan-all-request-rules.md) | The plan for all of CRS's request rules at every paranoia level (plans A–F) |
+| [crs-4.30.0-ruleset.md](engine/crs-4.30.0-ruleset.md) | A reference to the OWASP CRS 4.30.0 ruleset: its files and rules |
+| [development-plan-profiles.md](engine/development-plan-profiles.md) | The plan for application profiles (F1–F11) |
+| [profile-format.md](engine/profile-format.md) | The profile format |
+| [development-plan-own-rules.md](engine/development-plan-own-rules.md) | The plan for own rules, written in the dashboard and checked by the engine (N1–N9) |
+
+## Live traffic: [live/](live/)
+
+| Document | What it is |
+| --- | --- |
+| [development-plan-proxy.md](live/development-plan-proxy.md) | The plan for live traffic through Caddy: the copier, `ids-live` and the lab (T1–T12) |
+| [copy-format.md](live/copy-format.md) | The copy frame format between the proxy and `ids-live`, and how to set them up |
+
+## Records: [records/](records/)
+
+| Document | What it is |
+| --- | --- |
+| [records-format.md](records/records-format.md) | The records format: JSON Lines files, runs, gaps and fields |
+
+## Dashboard: [dashboard/](dashboard/)
+
+| Document | What it is |
+| --- | --- |
+| [dashboard-roadmap.md](dashboard/dashboard-roadmap.md) | What the dashboard has and what could come next |
+| [dashboard-state.md](dashboard/dashboard-state.md) | The dashboard's state folder: users, marks, pending changes, versions, mixes |
+| [development-plan-records-dashboard.md](dashboard/development-plan-records-dashboard.md) | The plan for records, alerts and the first dashboard (R1–R7, V1–V7) |
+| [development-plan-dashboard-ui.md](dashboard/development-plan-dashboard-ui.md) | The dashboard's look: the UI rework, Carbon, spacing, contrast and short texts |
+| [development-plan-dashboard-carbon.md](dashboard/development-plan-dashboard-carbon.md) | The plan for IBM Carbon's components (Y1–Y10) |
+| [development-plan-marks-users.md](dashboard/development-plan-marks-users.md) | The plan for marks, users with roles and the change log (G1–G6) |
+| [development-plan-dashboard-control.md](dashboard/development-plan-dashboard-control.md) | The plan for a dashboard that controls the IDS (W1–W26) |
+| [development-plan-test-tab.md](dashboard/development-plan-test-tab.md) | The plan for the request test tab (S1–S5) |
+| [development-plan-rule-sandbox.md](dashboard/development-plan-rule-sandbox.md) | The plan for the rule sandbox (X1–X16) |
+
+## Learning: [learning/](learning/)
+
+| Document | What it is |
+| --- | --- |
+| [go-learning-plan.md](learning/go-learning-plan.md) | A Go learning plan for reading this repository's code |
+| [ids-go-ogrenme-ve-waf-inceleme-plani.md](learning/ids-go-ogrenme-ve-waf-inceleme-plani.md) | The first Go learning and WAF study plan, in Turkish (2 October 2026) |

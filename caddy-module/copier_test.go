@@ -175,7 +175,7 @@ func readAll(w http.ResponseWriter, r *http.Request) error {
 }
 
 // A copy holds the request as received, the facts only the proxy knows,
-// and the response (docs/copy-format.md, section 4).
+// and the response (docs/live/copy-format.md, section 4).
 func TestCopy(t *testing.T) {
 	socket := shortSocket(t)
 	ids := newFakeIDS(t, socket, defaultMaxFrame)
@@ -201,7 +201,7 @@ func TestCopy(t *testing.T) {
 		t.Errorf("request line %q %q %q", cp.Method, cp.Target, cp.Proto)
 	}
 	// Host first, then the other names sorted, the values of one name in
-	// their order (docs/copy-format.md, section 4.3).
+	// their order (docs/live/copy-format.md, section 4.3).
 	want := []copyframe.Header{
 		{Name: "Host", Value: "shop.example.com"},
 		{Name: "Accept", Value: "text/html"},

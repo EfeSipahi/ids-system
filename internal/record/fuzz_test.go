@@ -18,7 +18,7 @@ import (
 var update = flag.Bool("update", false, "write the golden file again")
 
 // TestLineFormat pins the record format, the contract between the IDS and
-// the dashboard (docs/records-format.md). A change here is a change of the
+// the dashboard (docs/records/records-format.md). A change here is a change of the
 // contract and needs a new schema number when a reader would misread it.
 func TestLineFormat(t *testing.T) {
 	_, line := build(t, secretRequest(), true)

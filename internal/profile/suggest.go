@@ -1,7 +1,7 @@
 package profile
 
 // What a profile says of a request seen in traffic, for the dashboard's
-// suggestions (W15 of docs/development-plan-dashboard-control.md).
+// suggestions (W15 of docs/dashboard/development-plan-dashboard-control.md).
 
 // Fits returns the path of the endpoint that takes method and path, as the
 // profile writes it, and whether one does.

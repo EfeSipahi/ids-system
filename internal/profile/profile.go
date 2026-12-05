@@ -10,7 +10,7 @@
 //     its requests only, on the one shared rule set;
 //   - its paranoia level (F11) and whether its findings are alerts (F6).
 //
-// The format is described in docs/profile-format.md. Reading is strict: an
+// The format is described in docs/engine/profile-format.md. Reading is strict: an
 // unknown field, a type that does not exist or an exception that would
 // switch detection off stops the start, with a message that says what to
 // change (F7).

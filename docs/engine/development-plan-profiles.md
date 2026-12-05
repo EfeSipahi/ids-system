@@ -144,7 +144,7 @@ Written: 25 October 2026. Approved by the user on the same day, after decisions 
    - new `-endpoints` (F4g) prints method, path and count for each endpoint, and for each parameter its origin, count, maximum length and whether every value was an integer. Values are never printed.
 3. **`result.Startup`:** a new `applications[]` with name, hosts, paths, mode, level, profile file and exceptions with notes.
 
-### Records (F8, F9, F11): `internal/record`, `docs/records-format.md`
+### Records (F8, F9, F11): `internal/record`, `docs/records/records-format.md`
 
 1. **`request` record**, new optional fields:
    - `application` (`name`, `paranoia_level`, `mode`);
@@ -174,10 +174,10 @@ Written: 25 October 2026. Approved by the user on the same day, after decisions 
 
 ## Stages
 
-Each stage ends with its tests passing and a progress entry in `docs/development-plan-profiles.md`.
+Each stage ends with its tests passing and a progress entry in `docs/engine/development-plan-profiles.md`.
 
 1. **Documents of the decisions:**
-   - new `docs/development-plan-profiles.md` (decisions F1–F11, stages, a progress section);
+   - new `docs/engine/development-plan-profiles.md` (decisions F1–F11, stages, a progress section);
    - main plan: A04 status, I2, history 11.25;
    - `context.md`.
 2. **Engine, option B:**
@@ -189,7 +189,7 @@ Each stage ends with its tests passing and a progress entry in `docs/development
    - `applications`, `require_profile` and the fingerprint;
    - F3 matching, `-application`, `-endpoints`, F11 levels;
    - the startup report and the output.
-5. **Records:** the fields, the per-application masking, counts, both golden tests and `docs/records-format.md`. Also a new `docs/profile-format.md`, the profile contract, written in the style of `records-format.md`.
+5. **Records:** the fields, the per-application masking, counts, both golden tests and `docs/records/records-format.md`. Also a new `docs/engine/profile-format.md`, the profile contract, written in the style of `records-format.md`.
 6. **Dashboard:** filter, detail card, Rules per application, overview, engine page, Go tests, and one batched browser check of the demo.
 7. **CSIC profile (F10, I2):**
    - `tools/csic_to_examples.py --splits` reads `../ids-model/data/processed/http-mini-splits-v1/assignments.jsonl` (read-only). It writes the normal and anomalous examples per split: train 301/303, validation 99/98, test 100/99.
@@ -328,11 +328,11 @@ Each stage ends with its tests passing and a progress entry in `docs/development
     - Request records get `application` (name or `none`, the level used, the mode), `profile` (findings, `omitted` beyond 64, `body_checked`) and `alert_by`. `alert` is true for a rule alert, or for a profile finding in `alert` mode.
     - The start record gets `applications[]` and `require_profile`, and counts get `no_profile`.
     - Each application has its own masker: the profile's secret parameters by their whole ARGS name (`json.items.*.cvc` included), its secret headers, and its secret path parts (`/reset/[masked]`).
-    - `docs/records-format.md` is updated. The new `docs/profile-format.md` is the profile contract.
+    - `docs/records/records-format.md` is updated. The new `docs/engine/profile-format.md` is the profile contract.
 12. **Changes to the plan's details in stage 5.**
     - `decided_by` is `"rule and profile layers"` only when the application's profile is in `alert` mode. The plan said "when a profile was applied". But in `monitor` mode the profile does not take part in the alert decision, so `"rule layer only"` stays true there. Recommendation: keep it so. The user can still change it.
     - `profile.SecretNames` became `SecretArgs` (ARGS names, `json.` in front of JSON fields) and `SecretHeaders`. The masker compares profile names whole, not as parts like the built-in names, so a secret `id` does not mask `idioma`.
-    - **A masking gap found and closed (M11).** The new fuzz test found that a JSON body in `full` (with `full_requests` on) was written as received. A client may write a secret with JSON escapes (`\u003c`), and the clean-up pass only knows the decoded value. This was true before profiles too, for built-in names such as `password`. Now a JSON body with a secret field is written again, compact, with that field `[masked]`. A JSON body without a secret field stays exactly as received. Documented in `docs/records-format.md`, section 6.
+    - **A masking gap found and closed (M11).** The new fuzz test found that a JSON body in `full` (with `full_requests` on) was written as received. A client may write a secret with JSON escapes (`\u003c`), and the clean-up pass only knows the decoded value. This was true before profiles too, for built-in names such as `password`. Now a JSON body with a secret field is written again, compact, with that field `[masked]`. A JSON body without a secret field stays exactly as received. Documented in `docs/records/records-format.md`, section 6.
 13. **Tests of stage 5.**
     - A new golden record, `testdata/request-record-profile.json`, for a profiled request. The old golden record is unchanged, and so is a record without applications (`TestRecordWithoutApplications`).
     - One application's secrets do not reach another's records. Mode `monitor` keeps `decided_by: "rule layer only"`.

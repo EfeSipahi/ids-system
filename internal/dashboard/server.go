@@ -222,7 +222,7 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("GET /api/test/files/{name}", s.requireAPI(RoleAnalyst, s.apiTestFile))
 	mux.Handle("POST /api/test", s.requireAPI(RoleAnalyst, s.apiTestRun))
 	mux.Handle("GET /api/test/own/{id}", s.requireAPI(RoleAnalyst, s.apiTestOwn))
-	// The rule sandbox (docs/development-plan-rule-sandbox.md).
+	// The rule sandbox (docs/dashboard/development-plan-rule-sandbox.md).
 	mux.Handle("GET /api/sandbox", s.requireAPI(RoleAnalyst, s.apiSandbox))
 	mux.Handle("POST /api/sandbox", s.requireAPI(RoleAnalyst, s.apiSandboxNew))
 	mux.Handle("POST /api/sandbox/open", s.requireAPI(RoleAnalyst, s.apiSandboxOpen))
@@ -280,7 +280,7 @@ func (s *Server) Handler() http.Handler {
 // own files, load nothing from elsewhere, and show the pages in no frame.
 // Style attributes are allowed (style-src-attr): three of Carbon's
 // components write one, the select, skeleton text and the expandable tile
-// (Y2 of docs/development-plan-dashboard-carbon.md). A style attribute can
+// (Y2 of docs/dashboard/development-plan-dashboard-carbon.md). A style attribute can
 // change only how something looks: it runs no script, loads nothing and
 // sends nothing. Style elements and stylesheets stay the dashboard's own.
 const contentSecurityPolicy = "default-src 'self'; script-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; img-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
@@ -646,7 +646,7 @@ func (s *Server) apiTestFile(w http.ResponseWriter, r *http.Request) {
 // maxTestText bytes, refused before more is read (C3); the choices are in
 // the query: config, level, application, client, crlf, and pending, the
 // object whose pending changes the test runs with (N8 of
-// docs/development-plan-own-rules.md).
+// docs/engine/development-plan-own-rules.md).
 func (s *Server) apiTestRun(w http.ResponseWriter, r *http.Request) {
 	r.Body = http.MaxBytesReader(w, r.Body, maxTestText)
 	text, err := io.ReadAll(r.Body)

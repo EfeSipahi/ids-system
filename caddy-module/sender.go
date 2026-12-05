@@ -286,7 +286,7 @@ func (s *sender) sendQueued(conn net.Conn, maxFrame int64) error {
 	}
 }
 
-// sendCopy fits a copy into the IDS's frame limit (docs/copy-format.md,
+// sendCopy fits a copy into the IDS's frame limit (docs/live/copy-format.md,
 // section 4.4) and sends it. A copy that can't be sent is counted.
 func (s *sender) sendCopy(conn net.Conn, cp *copyframe.Copy, maxFrame int64) error {
 	fits, err := cp.Fit(maxFrame)

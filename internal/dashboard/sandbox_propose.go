@@ -1,6 +1,6 @@
 package dashboard
 
-// From a mix to the IDS (X12 of docs/development-plan-rule-sandbox.md): the
+// From a mix to the IDS (X12 of docs/dashboard/development-plan-rule-sandbox.md): the
 // differences between a mix and the rules the IDS runs, for every
 // application or for one, become changes through the existing change path
 // (W7–W11, N7): an analyst's are proposals, an admin's pending changes,

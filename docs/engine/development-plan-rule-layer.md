@@ -2,7 +2,7 @@
 
 Created: 11 October 2026
 Status: approved by the user on 11 October 2026, with all decisions made (section 3). Progress is in section 8.
-Related: [main plan](../ids-system-plan-phaze1.md) (M15, M17–M21, A02, A07, A08, A11), [context](../context.md), [CRS reference](crs-4.30.0-ruleset.md)
+Related: [main plan](../ids-system-plan-phaze1.md) (M15, M17–M21, A02, A07, A08, A11), [context](../../context.md), [CRS reference](crs-4.30.0-ruleset.md)
 
 ## 1. Goal
 

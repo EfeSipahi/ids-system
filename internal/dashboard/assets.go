@@ -2,7 +2,7 @@ package dashboard
 
 // The dashboard's files for the browser: its own (app.js, app.css, the
 // fonts) and IBM Carbon's web components, themes and icons (static/carbon,
-// made by tools/carbon-fetch.sh; docs/development-plan-dashboard-carbon.md).
+// made by tools/carbon-fetch.sh; docs/dashboard/development-plan-dashboard-carbon.md).
 // All are built into the binary and served under /static/.
 //
 // Carbon adds 2.5 MB of script, so the browser keeps the files: a page

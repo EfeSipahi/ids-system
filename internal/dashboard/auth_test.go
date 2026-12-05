@@ -125,7 +125,7 @@ func TestSecurityHeaders(t *testing.T) {
 		}
 		// Only the dashboard's own scripts, styles and files; inline style
 		// attributes only, for three of Carbon's components (Y2 of
-		// docs/development-plan-dashboard-carbon.md).
+		// docs/dashboard/development-plan-dashboard-carbon.md).
 		for name, want := range map[string]string{
 			"default-src": "'self'", "script-src": "'self'", "style-src": "'self'", "style-src-attr": "'unsafe-inline'",
 			"img-src": "'self'", "connect-src": "'self'", "form-action": "'self'", "base-uri": "'none'", "frame-ancestors": "'none'",

@@ -1,7 +1,7 @@
 package dashboard
 
 // Applications and rules, each with a page of its own (decisions W1–W6 of
-// docs/development-plan-dashboard-control.md). An application's page shows
+// docs/dashboard/development-plan-dashboard-control.md). An application's page shows
 // what concerns that application only; a rule's page shows where the rule
 // runs, for every application.
 
@@ -202,7 +202,7 @@ type rulePage struct {
 	Text      string `json:"text,omitempty"`
 	TextError string `json:"text_error,omitempty"`
 	// Severity is an own rule's severity, read from its text: it sets the
-	// rule's score (N6 of docs/development-plan-own-rules.md).
+	// rule's score (N6 of docs/engine/development-plan-own-rules.md).
 	Severity string `json:"severity,omitempty"`
 	// Statuses are its status for each application, then for the
 	// requests of no application.
@@ -224,7 +224,7 @@ var errNoRule = errors.New("no such rule")
 
 // forApp reports whether rule is for the application app ("none" for
 // requests of no application): every rule is, but an own rule that names
-// other applications only (N5 of docs/development-plan-own-rules.md).
+// other applications only (N5 of docs/engine/development-plan-own-rules.md).
 func forApp(rule record.Rule, app string) bool {
 	return !rule.Own || rule.Applications == nil || slices.Contains(rule.Applications, app)
 }

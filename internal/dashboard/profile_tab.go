@@ -1,7 +1,7 @@
 package dashboard
 
 // An application's Profile tab (W15, W16 of
-// docs/development-plan-dashboard-control.md): its profile as written, a
+// docs/dashboard/development-plan-dashboard-control.md): its profile as written, a
 // check as one types, and suggestions from its records.
 
 import (

@@ -1,7 +1,7 @@
 package dashboard
 
 // Administration › Dashboard settings (W20 of
-// docs/development-plan-dashboard-control.md): the settings of the
+// docs/dashboard/development-plan-dashboard-control.md): the settings of the
 // dashboard that change in normal use. Its address, its certificate files
 // and its folders stay in its configuration file, written by hand: a
 // mistake there locks everyone out of the page that could fix it (W21).

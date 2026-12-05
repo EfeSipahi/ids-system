@@ -1,6 +1,6 @@
 #!/bin/sh
 # carbon-fetch.sh VERSION puts IBM Carbon's web components into the
-# dashboard (Y3 of docs/development-plan-dashboard-carbon.md):
+# dashboard (Y3 of docs/dashboard/development-plan-dashboard-carbon.md):
 #
 #   tools/carbon-fetch.sh 2.68.0
 #

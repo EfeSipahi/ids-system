@@ -193,7 +193,7 @@ func (r *Recorder) prepare(cfg Config, eng Engine, statuses []engine.RuleStatus,
 }
 
 // Restart starts a new run in the same files, for new rules and settings
-// (W13 of docs/development-plan-dashboard-control.md): it writes the
+// (W13 of docs/dashboard/development-plan-dashboard-control.md): it writes the
 // counts of the old run and the start record of the new one, and the
 // records after it carry the new run's ID. The records folder stays the
 // one Open locked; cfg must name it.

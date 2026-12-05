@@ -1,7 +1,7 @@
 package dashboard
 
 // Marks: a person's verdict on an alert (G1, G2, G6 of
-// docs/development-plan-marks-users.md). They live in the dashboard's
+// docs/dashboard/development-plan-marks-users.md). They live in the dashboard's
 // state folder, never in the record files, which stay as the IDS wrote
 // them (C1).
 

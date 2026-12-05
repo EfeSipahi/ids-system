@@ -232,7 +232,7 @@ func TestAnalyseUploadsAndRecords(t *testing.T) {
 		t.Errorf("profile tab files: %+v", p.Files)
 	}
 
-	// N8 of docs/development-plan-own-rules.md: a pending own rule, tried
+	// N8 of docs/engine/development-plan-own-rules.md: a pending own rule, tried
 	// on these requests, finds what it is written for.
 	own := ownForm{Msg: "The shop's pages", Severity: "CRITICAL", Applications: []string{"csic-shop"},
 		Conditions: []ownCondition{{Place: "REQUEST_FILENAME", Test: "beginsWith", Value: "/tienda1/"}}}

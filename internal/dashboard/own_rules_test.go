@@ -29,7 +29,7 @@ func ownFinding(rule int, severity string) record.Finding {
 	return record.Finding{RuleID: rule, Severity: severity, Location: "REQUEST_FILENAME", Message: "own", Action: "pass"}
 }
 
-// Stage 2 of docs/development-plan-own-rules.md: the Rules page and the
+// Stage 2 of docs/engine/development-plan-own-rules.md: the Rules page and the
 // page per rule show own rules, their group, which requests they are for,
 // their severity and their text.
 func TestOwnRulesOnTheRulePages(t *testing.T) {

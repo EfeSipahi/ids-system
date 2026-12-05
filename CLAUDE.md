@@ -3,8 +3,8 @@
 Read these first, in this order:
 
 1. [context.md](context.md): what exists, what doesn't, the order of work, and the rules for working here (section 4).
-2. [docs/development-plan-proxy.md](docs/development-plan-proxy.md): the current step, live traffic through Caddy. Its progress table says which stage is next.
-3. [ids-system-plan-phaze1.md](ids-system-plan-phaze1.md): the main plan, for the architecture and the history of decisions (section 11).
+2. [docs/live/development-plan-proxy.md](docs/live/development-plan-proxy.md): the current step, live traffic through Caddy. Its progress table says which stage is next.
+3. [docs/ids-system-plan-phaze1.md](docs/ids-system-plan-phaze1.md): the main plan, for the architecture and the history of decisions (section 11).
 
 Check the status against the code and `git log` before relying on it.
 

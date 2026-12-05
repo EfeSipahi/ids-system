@@ -1,6 +1,6 @@
 // Package copyframe reads and writes the frames in which a proxy's copier
 // sends copies of requests and responses to the IDS (A01, decisions T2–T8).
-// docs/copy-format.md describes the format for other programs.
+// docs/live/copy-format.md describes the format for other programs.
 //
 // A frame is a 4-byte big-endian length, a 1-byte type and the content; the
 // length counts the type byte and the content. The Caddy copier and
@@ -98,7 +98,7 @@ type Copy struct {
 	Target string
 	Proto  string
 	// Headers are the request headers. Their order and the case of their
-	// names are what the proxy kept; docs/copy-format.md says what that is
+	// names are what the proxy kept; docs/live/copy-format.md says what that is
 	// for Caddy.
 	Headers []Header
 	// Body is the first part of the request body, up to the copier's

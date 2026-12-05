@@ -72,7 +72,7 @@ func from(host, target, addr string, headers ...httpmodel.Header) *httpmodel.Req
 }
 
 // Each own rule runs for the applications it names (N5 of
-// docs/development-plan-own-rules.md): 1000 for shop only, 1001 for every
+// docs/engine/development-plan-own-rules.md): 1000 for shop only, 1001 for every
 // request, 1002 for requests of no application only. With CRS's own
 // scoring, a critical rule alone makes an alert.
 func TestOwnRulesByApplication(t *testing.T) {

@@ -10,7 +10,7 @@ import (
 	"github.com/EfeSipahi/ids-system/internal/httpmodel"
 )
 
-// The tests of own rules (docs/development-plan-own-rules.md) use two small
+// The tests of own rules (docs/engine/development-plan-own-rules.md) use two small
 // files in CRS's places: a setup file with CRS's scores, and a scoring
 // file named like CRS's REQUEST-949, which adds up level 1's points.
 const ownSetupConf = `SecDefaultAction "phase:1,log,pass"

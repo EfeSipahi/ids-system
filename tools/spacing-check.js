@@ -1,5 +1,5 @@
 /* spacing-check.js measures the dashboard's spacing against the Spacing
-   section of docs/development-plan-dashboard-ui.md, in a browser round:
+   section of docs/dashboard/development-plan-dashboard-ui.md, in a browser round:
 
      1. In Playwright MCP, log in to the dashboard in a new browser
         context, made with ignoreHTTPSErrors for the dashboard's own

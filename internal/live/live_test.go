@@ -511,7 +511,7 @@ func TestBrokenFrameClosesTheConnection(t *testing.T) {
 }
 
 // A frame over max_frame_mb is refused before it is read, and its
-// connection closed (docs/copy-format.md, section 2).
+// connection closed (docs/live/copy-format.md, section 2).
 func TestFrameTooLarge(t *testing.T) {
 	h := start(t, options{cfg: Config{MaxFrameMB: 1}})
 	c := dial(t, h.socket)
@@ -532,7 +532,7 @@ func TestFrameTooLarge(t *testing.T) {
 }
 
 // A copier of another format version gets a hello with an error, and is
-// refused (docs/copy-format.md, section 1).
+// refused (docs/live/copy-format.md, section 1).
 func TestOtherFormatVersionIsRefused(t *testing.T) {
 	h := start(t, options{})
 	c := dial(t, h.socket)

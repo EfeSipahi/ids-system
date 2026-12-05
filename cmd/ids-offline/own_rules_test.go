@@ -10,7 +10,7 @@ import (
 )
 
 // ownRulesConfig is appConfig's configuration with the own rules of
-// testdata (docs/development-plan-own-rules.md).
+// testdata (docs/engine/development-plan-own-rules.md).
 func ownRulesConfig(t *testing.T) string {
 	t.Helper()
 	path := appConfig(t, `[

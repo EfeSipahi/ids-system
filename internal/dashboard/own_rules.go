@@ -1,6 +1,6 @@
 package dashboard
 
-// Own rules in the dashboard (stage 3 of docs/development-plan-own-rules.md):
+// Own rules in the dashboard (stage 3 of docs/engine/development-plan-own-rules.md):
 // the New rule form writes a rule's SecLang (N1) with the next free id
 // (N3); changes add, edit and remove the rules of the configuration's
 // own-rules file as pending changes for every application, which analysts
@@ -107,7 +107,7 @@ const (
 )
 
 // ownHeader starts an own-rules file the dashboard makes.
-const ownHeader = `# Own rules of this IDS (docs/development-plan-own-rules.md), written with
+const ownHeader = `# Own rules of this IDS (docs/engine/development-plan-own-rules.md), written with
 # the dashboard. Each rule only detects: when all its conditions match, it
 # adds its severity's points to the request's score. The IDS checks the
 # rules when it loads them; edit them in the dashboard, which keeps every

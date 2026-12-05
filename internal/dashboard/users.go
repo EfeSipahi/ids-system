@@ -25,7 +25,7 @@ const UsersFile = "users.json"
 // usersLockFile is the lock file that every change of UsersFile takes, so
 // that the running dashboard and the command-line commands, which both
 // write the file, can't lose each other's change (C3 of
-// docs/development-plan-marks-users.md).
+// docs/dashboard/development-plan-marks-users.md).
 const usersLockFile = "users.lock"
 
 // errInUse is the error of a lock that another program holds.

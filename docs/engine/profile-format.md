@@ -2,7 +2,7 @@
 
 Written: 25 October 2026.
 
-This is the contract for hand-written application profiles (A04). The decisions behind it are F1–F11 (main plan, section 11.25). The code is in `internal/profile`; the plan is `docs/development-plan-profiles.md`.
+This is the contract for hand-written application profiles (A04). The decisions behind it are F1–F11 (main plan, section 11.25). The code is in `internal/profile`; the plan is `docs/engine/development-plan-profiles.md`.
 
 A profile is a JSON file that describes one application:
 
@@ -10,7 +10,7 @@ A profile is a JSON file that describes one application:
 2. **Which CRS checks are wrong for it:** rule exceptions (F5). They are applied to the requests of that application only, on the one shared rule set.
 3. **Its paranoia level** (F11) and **its mode** (F6): whether its findings are alerts.
 
-The profile result is kept apart from the CRS score (M10). The records carry both (`docs/records-format.md`).
+The profile result is kept apart from the CRS score (M10). The records carry both (`docs/records/records-format.md`).
 
 ## 1. Applications in the product configuration
 

@@ -270,7 +270,7 @@ func TestApplicationErrors(t *testing.T) {
 // F10: the CSIC shop's configuration and profile load, with the level and
 // the three exceptions the user accepted on 25 October 2026. The CSIC
 // records belong to ids-model, so the measurements themselves are in
-// docs/development-plan-profiles.md, notes 17 and 18.
+// docs/engine/development-plan-profiles.md, notes 17 and 18.
 func TestCSICShopConfiguration(t *testing.T) {
 	code, out, errOut := runTool(t, "-config", "../../configs/csic-shop.json")
 	if code != 0 {

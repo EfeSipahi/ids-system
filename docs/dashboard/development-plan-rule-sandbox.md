@@ -16,7 +16,7 @@ Written: 24 November 2026. Status: decisions X1–X16 taken by the user on 28 No
    - the level gates (such as 942011–942018), which skip a file's rules above the level by `skipAfter`;
    - the score (949), which adds up `tx.inbound_anomaly_score_plN` and compares it with the threshold.
    So a mix is sound when these always run. Rule 905's common exceptions are of the same kind.
-6. Requests that could come from the records: a record keeps the request line, three headers (User-Agent, Referer, Content-Type) and secrets masked as `[masked]`; all headers and the body only for alerts and only when `full_requests` is on (`docs/records-format.md`, R4). An alert loaded into the sandbox is therefore a request like the one sent, not the same one, and the plan must say so on the page.
+6. Requests that could come from the records: a record keeps the request line, three headers (User-Agent, Referer, Content-Type) and secrets masked as `[masked]`; all headers and the body only for alerts and only when `full_requests` is on (`docs/records/records-format.md`, R4). An alert loaded into the sandbox is therefore a request like the one sent, not the same one, and the plan must say so on the page.
 7. Others offer this kind of tool:
    - Coraza lists a Playground, "a sandbox rule testing web interface" ([README](https://cdn.jsdelivr.net/gh/corazawaf/coraza@main/README.md));
    - the CRS sandbox answers a request with the rules that matched, at a paranoia level and on a backend chosen by header ([CRS docs](https://coreruleset.org/docs/6-development/6-4-using-the-crs-sandbox/));
@@ -208,7 +208,7 @@ A request opens to its score's build-up (942100 +5, 942190 +5, 942360 +5: 15 aga
 1. `internal/engine`: an optional `Trace` passed to `EvaluateWith` (or a new `EvaluateTraced`), filled only when not nil, with a size limit (values cut at 256 bytes, at most 64 values per rule, at most 1 MB per request).
 2. `internal/dashboard/sandbox.go` (new): the mixes per user (read, write, limits, a file lock as for `users.json`); a mix turned into a tuning (`Off` = every detection rule outside the mix, level 4, the settings and skips of X11); a run of the mix's requests in the tester's two slots, each also run with the IDS's rules for the comparison; the routes `GET/PUT/DELETE /api/sandbox/...`, analysts and admins.
 3. Draft rules: a configuration built in memory with the own-rules file plus the drafts, through the configuration's reader, as the Test tab builds one with pending changes (N8); kept among the tester's prepared rule sets.
-4. `docs/dashboard-state.md` gains the sandbox file.
+4. `docs/dashboard/dashboard-state.md` gains the sandbox file.
 
 ### Limits and safety
 
@@ -336,7 +336,7 @@ Stage 6, proposals and Analyse files, 28 November 2026:
 
 Stage 7, the close, 28 November 2026:
 
-1. The documents: `context.md` (what exists, the code, the plans, the step done), the main plan's section 11.44 (the choices waiting for the user's approval), `docs/project-history.md` section 4.18, `docs/dashboard-roadmap.md` (the sandbox among what exists; X14 as item 5.4), and `docs/dashboard-state.md` (section 8: proposals go to `pending.json`). Two older lines were corrected on the way: the Test tab plan's S5 row and the main plan's section 11.42 said "not committed", though S5 was committed as d45ad19 on 24 November.
+1. The documents: `context.md` (what exists, the code, the plans, the step done), the main plan's section 11.44 (the choices waiting for the user's approval), `docs/project-history.md` section 4.18, `docs/dashboard/dashboard-roadmap.md` (the sandbox among what exists; X14 as item 5.4), and `docs/dashboard/dashboard-state.md` (section 8: proposals go to `pending.json`). Two older lines were corrected on the way: the Test tab plan's S5 row and the main plan's section 11.42 said "not committed", though S5 was committed as d45ad19 on 24 November.
 2. The closing browser round was done in the sandbox dashboard, with its scratch IDS configuration.
    - As an admin, every page of the navigation: no error in the console but a 404 on the csic-shop application's Summary. That is older behaviour: the application has no records or runs in this sandbox's records, and the API says so.
    - As an analyst: the sandbox's pages, the Rules tab's 286 boxes, and the page that says an admin page needs the role.

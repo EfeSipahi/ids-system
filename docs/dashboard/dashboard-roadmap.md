@@ -2,7 +2,7 @@
 
 Written: 21 November 2026, at the user's request, from the conversations of 19–21 November 2026. This is a list to choose from, not a plan: each part gets its own decisions and plan before work starts, as every step of this project has.
 
-Since 21 November 2026, [development-plan-dashboard-control.md](development-plan-dashboard-control.md) builds most of this list: the foundations (2), exceptions (3.1–3.4), applications and their settings (4), the Rules page's page per rule (6.1), the views (7) and 8.1. Own rules (5) were built on 23 November 2026 following [development-plan-own-rules.md](development-plan-own-rules.md), decisions N1–N8. Still open: a single stricter rule for one application (3.5), search by words (6.2) beyond the Rules page's search, the smaller fixes 8.2–8.5, and controlling the system (9), which W22 keeps for a later plan.
+Since 21 November 2026, [development-plan-dashboard-control.md](development-plan-dashboard-control.md) builds most of this list: the foundations (2), exceptions (3.1–3.4), applications and their settings (4), the Rules page's page per rule (6.1), the views (7) and 8.1. Own rules (5) were built on 23 November 2026 following [development-plan-own-rules.md](../engine/development-plan-own-rules.md), decisions N1–N8. Still open: a single stricter rule for one application (3.5), search by words (6.2) beyond the Rules page's search, the smaller fixes 8.2–8.5, and controlling the system (9), which W22 keeps for a later plan.
 
 ## 1. Where the dashboard stands
 
@@ -10,14 +10,14 @@ Since 21 November 2026, [development-plan-dashboard-control.md](development-plan
 | --- | --- | --- |
 | Records, alerts, a read-only dashboard behind a login over HTTPS | 23 October | [development-plan-records-dashboard.md](development-plan-records-dashboard.md) |
 | UI rework, then the IBM Carbon look | 24 October, 18 November | [development-plan-dashboard-ui.md](development-plan-dashboard-ui.md) |
-| Applications and profiles shown (application filter, exceptions per application) | 25 October | [development-plan-profiles.md](development-plan-profiles.md) |
-| The live input: gaps, copier status, proxy and response fields | 18 November | [development-plan-proxy.md](development-plan-proxy.md) |
+| Applications and profiles shown (application filter, exceptions per application) | 25 October | [development-plan-profiles.md](../engine/development-plan-profiles.md) |
+| The live input: gaps, copier status, proxy and response fields | 18 November | [development-plan-proxy.md](../live/development-plan-proxy.md) |
 | Test tab: a request written by hand, analysed by the IDS's own engine | 19 November | [development-plan-test-tab.md](development-plan-test-tab.md) |
 | Marks on alerts, roles (viewer, analyst, admin), Users, Account and Log pages, change log | 20 November | [development-plan-marks-users.md](development-plan-marks-users.md) |
 | Replay of request files on their own clock (`ids-offline -replay`) | 20 November | main plan, section 11.33 |
 | The pages in a navigation panel on the left, in named groups | 21 November | [development-plan-dashboard-ui.md](development-plan-dashboard-ui.md), "The side navigation" |
 | Changes to the IDS: pending changes with a preview, versions and undo; analysts propose, admins apply; `ids-live` takes a change without stopping | 21 November | [development-plan-dashboard-control.md](development-plan-dashboard-control.md) |
-| Own rules, written in the dashboard and checked by the engine | 23 November | [development-plan-own-rules.md](development-plan-own-rules.md) |
+| Own rules, written in the dashboard and checked by the engine | 23 November | [development-plan-own-rules.md](../engine/development-plan-own-rules.md) |
 | A rule sandbox: mixes of rules tried on requests, with a trace of why each rule matched or not; a mix proposed as changes; Analyse files with a mix | 28 November | [development-plan-rule-sandbox.md](development-plan-rule-sandbox.md) |
 
 Until 21 November the dashboard could not change anything of the IDS; since then it changes the IDS's configuration and profiles through the change path above.
@@ -53,7 +53,7 @@ Until 21 November the dashboard could not change anything of the IDS; since then
 
 ## 5. Own rules (group 7, first part)
 
-Built on 23 November 2026 ([development-plan-own-rules.md](development-plan-own-rules.md)): 5.1 with a form and a text view (N1), numbers given by the dashboard (N3), for every request or chosen applications (N5); 5.2 with the engine's check (N4), the Test tab and Analyse files' Try with pending changes (N8), and the preview; 5.3 with the own rules not meant for an application switched off for it, on the one shared rule set.
+Built on 23 November 2026 ([development-plan-own-rules.md](../engine/development-plan-own-rules.md)): 5.1 with a form and a text view (N1), numbers given by the dashboard (N3), for every request or chosen applications (N5); 5.2 with the engine's check (N4), the Test tab and Analyse files' Try with pending changes (N8), and the preview; 5.3 with the own rules not meant for an application switched off for it, on the one shared rule set.
 
 | # | Item | What it gives | Decisions it needs |
 | --- | --- | --- | --- |

@@ -1,6 +1,6 @@
 package dashboard
 
-// System › Records (W19 of docs/development-plan-dashboard-control.md): the
+// System › Records (W19 of docs/dashboard/development-plan-dashboard-control.md): the
 // record files and runs, the filtered records exported, a run or the
 // records older than a date deleted, and how long records and marks are
 // kept.

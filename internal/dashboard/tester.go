@@ -1,6 +1,6 @@
 package dashboard
 
-// The test tab (docs/development-plan-test-tab.md, decisions S1–S4): a
+// The test tab (docs/dashboard/development-plan-test-tab.md, decisions S1–S4): a
 // user writes a request as raw HTTP text, and the dashboard analyses it
 // with the IDS's own engine and profiles, as ids-offline would. Nothing of
 // the request is kept: no record, no setting, no log line with its
@@ -54,7 +54,7 @@ type tester struct {
 	// when the dashboard knows it, then those of test_configs (S2).
 	configs []string
 	// ids is the index of the IDS's configuration, whose pending changes
-	// a test may run with (N8 of docs/development-plan-own-rules.md), or
+	// a test may run with (N8 of docs/engine/development-plan-own-rules.md), or
 	// -1.
 	ids      int
 	dir      string // the folder of example request files (S4), or ""

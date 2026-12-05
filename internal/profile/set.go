@@ -66,7 +66,7 @@ type Set struct {
 	apps    []*App
 	require bool
 	// none is the tuning of requests of no application, or nil when every
-	// rule runs for them (N5 of docs/development-plan-own-rules.md).
+	// rule runs for them (N5 of docs/engine/development-plan-own-rules.md).
 	none *engine.Tuning
 }
 
@@ -76,7 +76,7 @@ type Set struct {
 // finding (F7). A Set with no applications checks nothing.
 //
 // An own rule for some applications only (N5 of
-// docs/development-plan-own-rules.md) is off for the others, and for
+// docs/engine/development-plan-own-rules.md) is off for the others, and for
 // requests of no application unless it names "none".
 func NewSet(rs *engine.RuleSet, configs []AppConfig, requireProfile bool) (*Set, error) {
 	s := &Set{require: requireProfile}

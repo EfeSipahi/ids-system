@@ -12,7 +12,7 @@
 //   - "gap": requests of a live input that were not analysed, such as the
 //     ones a full queue dropped (T7, T8).
 //
-// docs/records-format.md describes the format for other programs.
+// docs/records/records-format.md describes the format for other programs.
 //
 // What is written follows R4 (main plan section 11.22): who sent a request
 // and where it went are kept, secrets are masked, and the full request is
@@ -122,7 +122,7 @@ type Rule struct {
 	Msg    string `json:"msg,omitempty"`
 	Active bool   `json:"active"`
 	Reason string `json:"reason,omitempty"`
-	// Own is true for an own rule (docs/development-plan-own-rules.md),
+	// Own is true for an own rule (docs/engine/development-plan-own-rules.md),
 	// and Applications are the applications it is for, "none" standing
 	// for requests of no application; left out, it is for every request.
 	Own          bool     `json:"own,omitempty"`
@@ -338,7 +338,7 @@ const (
 )
 
 // The reasons of a gap whose source is the IDS. A copier's reasons are
-// those of its missed frames (docs/copy-format.md).
+// those of its missed frames (docs/live/copy-format.md).
 const (
 	// ReasonQueueFull: the IDS's queue was full, so the copy was dropped.
 	ReasonQueueFull = "queue full"
@@ -366,7 +366,7 @@ type Config struct {
 	// MaxAgeDays deletes the full files closed more than this many days
 	// ago, when the writer starts a file and once a day; 0 keeps them
 	// until keep_files counts them out (W19 of
-	// docs/development-plan-dashboard-control.md).
+	// docs/dashboard/development-plan-dashboard-control.md).
 	MaxAgeDays int `json:"max_age_days,omitempty"`
 }
 

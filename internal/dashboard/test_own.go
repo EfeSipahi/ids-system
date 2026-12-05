@@ -1,6 +1,6 @@
 package dashboard
 
-// The Test tab's own rules (N9 of docs/development-plan-own-rules.md):
+// The Test tab's own rules (N9 of docs/engine/development-plan-own-rules.md):
 // choosing an own rule writes a request from its conditions, checks with
 // the IDS's own rules that the rule matches it, and expects the rule, as a
 // CRS test expects its rules. A rule written as text, or one with a regular

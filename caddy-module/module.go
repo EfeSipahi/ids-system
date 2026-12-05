@@ -1,8 +1,8 @@
 // Package idscopy is the Caddy module ids_copy: it copies each request and
 // its response to the IDS, ids-live, over a Unix socket, without ever
 // making the request wait (A01, decisions T1–T12 of
-// docs/development-plan-proxy.md). The frames are those of
-// docs/copy-format.md.
+// docs/live/development-plan-proxy.md). The frames are those of
+// docs/live/copy-format.md.
 //
 //	ids_copy {
 //		application shop

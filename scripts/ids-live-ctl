@@ -1,5 +1,5 @@
 #!/bin/bash
-# Start, stop or check ids-live (W17 of docs/development-plan-dashboard-control.md).
+# Start, stop or check ids-live (W17 of docs/dashboard/development-plan-dashboard-control.md).
 #
 #   ids-live-ctl start     start it (the default)
 #   ids-live-ctl stop      stop it: it analyses what is queued for up to 10

@@ -1,6 +1,6 @@
 package dashboard
 
-// Draft rules of a mix (X2, stage 5 of docs/development-plan-rule-sandbox.md):
+// Draft rules of a mix (X2, stage 5 of docs/dashboard/development-plan-rule-sandbox.md):
 // own rules written only in the sandbox, with the own-rule form or as text,
 // checked as own rules are (N4) and never applied. A mix runs its drafts
 // after its configuration's own rules, in an own-rules file kept in memory.

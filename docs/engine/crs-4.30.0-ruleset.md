@@ -1,10 +1,10 @@
 # OWASP CRS 4.30.0 — Ruleset Reference
 
 Created: 5 October 2026
-Source directory: [`coreruleset-4.30.0/`](../coreruleset-4.30.0)
+Source directory: [`coreruleset-4.30.0/`](../../coreruleset-4.30.0)
 Related decisions: M15, M17, M18, M19, M20, M21 in the [main plan](../ids-system-plan-phaze1.md)
 
-**Reading rule:** This document describes what is in the CRS files. It does not describe what our engine supports; for that see [context.md](../context.md). Sections 6.2 and 7 were written before the engine existed: since 11 October 2026 all 51 PL1 rules of files 930, 941, and 942 run.
+**Reading rule:** This document describes what is in the CRS files. It does not describe what our engine supports; for that see [context.md](../../context.md). Sections 6.2 and 7 were written before the engine existed: since 11 October 2026 all 51 PL1 rules of files 930, 941, and 942 run.
 
 ## 1. What this directory is
 
@@ -119,7 +119,7 @@ M19 and M20 first limited the scope to the PL1 rules of files 930, 941, and 942.
 | Request rules | 901, 905, 911, 913, 920, 921, 922, 930–934, 941–944, 949, 999 | All run, at levels 1 to 4. 456 of 460 rules active; 4 setup rules of 901 excluded with reasons |
 | Response rules | 950–956, 959, 980 | Not loaded; they need a copy of each response |
 
-The work followed `docs/development-plan-all-request-rules.md`.
+The work followed `docs/engine/development-plan-all-request-rules.md`.
 
 ### 6.2. Earlier stages
 

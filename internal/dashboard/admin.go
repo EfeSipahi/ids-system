@@ -1,7 +1,7 @@
 package dashboard
 
 // Users, one's own password, and the change log (G4, G5 of
-// docs/development-plan-marks-users.md). Everything here writes only the
+// docs/dashboard/development-plan-marks-users.md). Everything here writes only the
 // dashboard's state folder (C1).
 
 import (

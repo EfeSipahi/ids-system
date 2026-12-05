@@ -1,7 +1,7 @@
 package dashboard
 
 // The preview of pending changes (W8 of
-// docs/development-plan-dashboard-control.md). Records keep what each rule
+// docs/dashboard/development-plan-dashboard-control.md). Records keep what each rule
 // matched and what it added to the score, not whole requests (R4). So a
 // change that takes detection away, a rule off or skipping a place, a
 // lower level, a rule file left out, can be worked out exactly from the

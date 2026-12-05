@@ -1,8 +1,8 @@
 // Package live is the input adapter for copies of live traffic (A01, M01):
 // a proxy's copier sends each request and its response over a Unix socket
 // in the frames of package copyframe, and the IDS analyses them as
-// ids-offline analyses requests from files. docs/copy-format.md describes
-// the frames; docs/development-plan-proxy.md the decisions T1–T12.
+// ids-offline analyses requests from files. docs/live/copy-format.md describes
+// the frames; docs/live/development-plan-proxy.md the decisions T1–T12.
 //
 // The site never waits for the IDS (M09): copies wait in a queue with a
 // size limit, and when it is full they are dropped and counted (T7). A
@@ -29,7 +29,7 @@ type Config struct {
 	QueueCopies int `json:"queue_copies"`
 	QueueMB     int `json:"queue_mb"`
 	// MaxFrameMB is the largest frame a copier may send. A larger one is
-	// refused and its connection closed (docs/copy-format.md).
+	// refused and its connection closed (docs/live/copy-format.md).
 	MaxFrameMB int `json:"max_frame_mb"`
 }
 

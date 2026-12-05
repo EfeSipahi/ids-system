@@ -2,7 +2,7 @@
 
 Last updated: 24 November 2026  
 Product directory: this repository (`/home/esip/Documents/ids-system` on the first development machine)  
-Main architecture reference: [ids-system-plan-phaze1.md](ids-system-plan-phaze1.md)
+Main architecture reference: [docs/ids-system-plan-phaze1.md](docs/ids-system-plan-phaze1.md)
 
 ## 1. What is the project?
 
@@ -14,9 +14,9 @@ Planned product: a Go core, our own SecLang rule engine running CRS 4.30.0 at a 
 
 **The rule layer runs every CRS 4.30.0 request rule file, at all four paranoia levels:** 905 (common exceptions), 911 (method enforcement), 913 (scanner detection), 920 (protocol enforcement), 921 (protocol attacks), 922 (multipart attacks), 930 (path traversal and file access), 931 (remote file inclusion), 932 (remote command execution), 933 (PHP), 934 (generic attacks), 941 (XSS), 942 (SQL injection), 943 (session fixation), and 944 (Java attacks), 286 detection rules in all, from the unmodified CRS files, with the setup, gate, and scoring rules they depend on. The rule part is finished; response rules wait for the proxy decision. See section 3.
 
-**Records, alerts, and a dashboard (23 October 2026):** `ids-offline` writes a JSON Lines record for every request with a finding or an incomplete analysis, with secrets masked (R4), and marks alerts (score at or above the CRS threshold, "rule layer only"). `ids-dashboard` shows them behind a login over HTTPS. Format and masking: [docs/records-format.md](docs/records-format.md).
+**Records, alerts, and a dashboard (23 October 2026):** `ids-offline` writes a JSON Lines record for every request with a finding or an incomplete analysis, with secrets masked (R4), and marks alerts (score at or above the CRS threshold, "rule layer only"). `ids-dashboard` shows them behind a login over HTTPS. Format and masking: [docs/records/records-format.md](docs/records/records-format.md).
 
-**Dashboard UI (24 October 2026):** after a browser check of every page, 37 UI problems were fixed following [docs/development-plan-dashboard-ui.md](docs/development-plan-dashboard-ui.md), with decisions U1–U8 (main plan section 11.24). Among them:
+**Dashboard UI (24 October 2026):** after a browser check of every page, 37 UI problems were fixed following [docs/dashboard/development-plan-dashboard-ui.md](docs/dashboard/development-plan-dashboard-ui.md), with decisions U1–U8 (main plan section 11.24). Among them:
 - the period is kept between pages, and updates can be paused;
 - a failed update no longer wipes the page;
 - after logging in, the user returns to the page they were on;
@@ -26,20 +26,20 @@ Planned product: a Go core, our own SecLang rule engine running CRS 4.30.0 at a 
 - the rules page is grouped by file, shows rule descriptions (new optional `msg` in the `start` record) and three statuses;
 - a theme switch.
 
-**Application profiles (25 October 2026):** built following [docs/development-plan-profiles.md](docs/development-plan-profiles.md), decisions F1–F11 (main plan sections 11.25 and 11.26); the contract is [docs/profile-format.md](docs/profile-format.md).
+**Application profiles (25 October 2026):** built following [docs/engine/development-plan-profiles.md](docs/engine/development-plan-profiles.md), decisions F1–F11 (main plan sections 11.25 and 11.26); the contract is [docs/engine/profile-format.md](docs/engine/profile-format.md).
 - A JSON profile per application, listed under `applications` in the product configuration and chosen by Host and path prefix, never by a client header.
 - An allow list of endpoints, parameters, cookies and headers; findings are recorded (`monitor`) or alerts (`alert`), apart from the rule score.
 - Rule exceptions per application (a CRS setting, a rule skipping variables, a rule off) and a paranoia level per application, applied per request on one shared rule set (option B).
 - Records carry `application`, `profile` and `alert_by`; the dashboard filters by application and shows each application's exceptions and level.
 - The CSIC shop's profile (`profiles/csic-shop.json`, `configs/csic-shop.json`), written from the training records only, level 2, three exceptions accepted by the user. Test records: false alarms 30 → 3 of 100; Coraza gives the same rule results.
 
-**Live traffic through Caddy (18 November 2026, closed 19 November):** built following [docs/development-plan-proxy.md](docs/development-plan-proxy.md), decisions T1–T12 (main plan sections 11.27 and 11.28); the contracts are [docs/copy-format.md](docs/copy-format.md) and [docs/records-format.md](docs/records-format.md).
+**Live traffic through Caddy (18 November 2026, closed 19 November):** built following [docs/live/development-plan-proxy.md](docs/live/development-plan-proxy.md), decisions T1–T12 (main plan sections 11.27 and 11.28); the contracts are [docs/live/copy-format.md](docs/live/copy-format.md) and [docs/records/records-format.md](docs/records/records-format.md).
 - The Caddy module `ids_copy` copies each request and its response while they pass, and sends the copies over a Unix socket to `ids-live`, which analyses them with the same engine, profiles and records as `ids-offline`.
 - The site never waits for the IDS: queues with limits on both sides; a copy that does not fit, or can't be sent, is dropped and counted in a `gap` record.
 - Records carry the proxy's request ID, the connection, TLS and the response; the dashboard shows gaps, unknown application names, the copier status and a warning when `ids-live` stops writing. The dashboard follows IBM Carbon since the same day.
 - The lab (`lab/`): the 396 CSIC requests give the same records live as offline; the copier adds about 0.02–0.2 ms at the median; every dropped copy is counted.
 
-**Test a request (19 November 2026):** a "Test" tab in the dashboard, built following [docs/development-plan-test-tab.md](docs/development-plan-test-tab.md), decisions S1–S4 (main plan sections 11.29 and 11.30).
+**Test a request (19 November 2026):** a "Test" tab in the dashboard, built following [docs/dashboard/development-plan-test-tab.md](docs/dashboard/development-plan-test-tab.md), decisions S1–S4 (main plan sections 11.29 and 11.30).
 - Write a request as raw HTTP text, or load a built-in example or one of CRS's own tests by rule; choose the configuration (`test_configs` in `dashboard.json`), the paranoia level, the application and a client address; see every rule finding with its matched value, the score, the profile's findings and what the engine read.
 - The dashboard runs the IDS's own engine and profiles through `internal/analysis`, the one analysis that `ids-offline` and `ids-live` also run, and keeps nothing: no record, no setting, no log line with the request.
 - Its answers equal `ids-offline -json -show-values` for all 5,066 CRS tests that raw text can hold and the 1,000 CSIC requests.
@@ -47,33 +47,33 @@ Planned product: a Go core, our own SecLang rule engine running CRS 4.30.0 at a 
 
 **Navigation panel (21 November 2026):** the pages are in a panel on the left, in groups (Monitor, Rules, System, Administration), folded behind a Menu button below 1312 px; details in the dashboard UI plan, "The side navigation".
 
-**A dashboard that controls the IDS (21 November 2026):** built following [docs/development-plan-dashboard-control.md](docs/development-plan-dashboard-control.md), decisions W1–W26 (main plan sections 11.34 and 11.35), in seven committed stages.
+**A dashboard that controls the IDS (21 November 2026):** built following [docs/dashboard/development-plan-dashboard-control.md](docs/dashboard/development-plan-dashboard-control.md), decisions W1–W26 (main plan sections 11.34 and 11.35), in seven committed stages.
 - Pages per application (Summary, Rules, Profile, Settings, History) and per rule; Settings for every application; Clients, Endpoints, Records, Analyse files, Proposed changes and Dashboard settings.
 - Changes to the IDS wait as pending changes with a preview from the records, are applied as one version that can be undone, and are written into the IDS's own configuration and profiles (`ids_config` in `dashboard.json`); analysts propose, admins apply.
 - `ids-live` reads its configuration every 3 seconds and takes a change without stopping (`-watch`); `scripts/ids-live-ctl` starts and stops it.
 - Each stage's note in the plan lists the choices made that the decisions did not settle; they were approved by the user on 5 December 2026 as recommended.
 
-**The dashboard on IBM Carbon's own components (21 November 2026):** built following [docs/development-plan-dashboard-carbon.md](docs/development-plan-dashboard-carbon.md), decisions Y1–Y10 (main plan sections 11.36 and 11.37), in five committed stages.
+**The dashboard on IBM Carbon's own components (21 November 2026):** built following [docs/dashboard/development-plan-dashboard-carbon.md](docs/dashboard/development-plan-dashboard-carbon.md), decisions Y1–Y10 (main plan sections 11.36 and 11.37), in five committed stages.
 - IBM's Carbon web components 2.68.0, its themes and icons are in `internal/dashboard/web/static/carbon/`, made by `tools/carbon-fetch.sh VERSION` (with `tools/carbonprep`); do not edit them by hand. `carbon.js` loads the components; `app.js` builds the pages with them.
 - Static files are served under `/static/<version>/` and kept by the browser; the policy allows inline style attributes only (`style-src-attr 'unsafe-inline'`).
 - Fields, selects and buttons are HTML controls drawn as Carbon's (app.css); tables are HTML tables in Carbon's look.
 
-**Spacing in the dashboard (23 November 2026):** decisions L1–L3 (main plan section 11.40). The values (16 px between cards and after a card's block parts, 12 px between a form's parts, 8 px between buttons, 24 px under a page title, a field's button 12 px beside it and as tall) are in the Spacing section of [docs/development-plan-dashboard-ui.md](docs/development-plan-dashboard-ui.md); `tools/spacing-check.js` measures them. Committed on 24 November 2026 (81daa56).
+**Spacing in the dashboard (23 November 2026):** decisions L1–L3 (main plan section 11.40). The values (16 px between cards and after a card's block parts, 12 px between a form's parts, 8 px between buttons, 24 px under a page title, a field's button 12 px beside it and as tall) are in the Spacing section of [docs/dashboard/development-plan-dashboard-ui.md](docs/dashboard/development-plan-dashboard-ui.md); `tools/spacing-check.js` measures them. Committed on 24 November 2026 (81daa56).
 
-**Own rules (23 November 2026):** built following [docs/development-plan-own-rules.md](docs/development-plan-own-rules.md), decisions N1–N8 (main plan sections 11.38 and 11.39), in five committed stages.
+**Own rules (23 November 2026):** built following [docs/engine/development-plan-own-rules.md](docs/engine/development-plan-own-rules.md), decisions N1–N8 (main plan sections 11.38 and 11.39), in five committed stages.
 - A file of rules written for this IDS's own sites, named by `own_rules` in the product configuration and loaded right before CRS's 949 file. The engine checks that each one only detects: `SecRule` only, a number from 1,000 to 99,999, a `msg` and a severity, and exactly its severity's points added to the score (5, 4, 3 or 2); no `ctl`, `skipAfter` or `@pmFromFile`.
 - A rule is for every request, or for chosen applications and requests of no application (the tags `application/NAME` and `application/none`); for the others it is switched off on the one shared rule set. The start record marks own rules and their applications.
 - In the dashboard: an "Own rules" card on the Rules page and Edit and Remove on an own rule's page; a New rule form (conditions that must all match, a message, a severity, for whom) writes the SecLang and shows it, and admins may edit the text. Rules are added, changed and removed as pending changes for every application, with the preview, versions and undo; analysts propose, admins apply. The first rule makes `own-rules/<configuration>.conf` beside `profiles/`.
 - The Test tab lists the IDS's own configuration first and runs a request with the pending changes of one object; Analyse files' Try runs them on analysed files.
 - An "Own rule" picker on the Test tab (N9, 24 November 2026, main plan section 11.41; commit a8a50bf): choosing a rule writes a request from its conditions (`internal/dashboard/test_own.go`), checks that the rule matches it, and expects the rule; for a rule it can't write a request for, it says why and the user writes one. An own rule's page links to it.
 
-**A rule sandbox (28 November 2026):** built following [docs/development-plan-rule-sandbox.md](docs/development-plan-rule-sandbox.md), decisions X1–X16 (main plan sections 11.43 and 11.44), in seven committed stages, since pushed.
+**A rule sandbox (28 November 2026):** built following [docs/dashboard/development-plan-rule-sandbox.md](docs/dashboard/development-plan-rule-sandbox.md), decisions X1–X16 (main plan sections 11.43 and 11.44), in seven committed stages, since pushed.
 - The Test tab became the Sandbox, with its one-request test kept. A mix is a set of rules (CRS's, own rules on disk or pending, and up to 20 draft rules written only in the sandbox), with up to 50 requests and what each should give, kept per user in the dashboard's state folder (`sandboxes/`). Every rule of a mix runs whatever its level, and every other detection rule is off; setup, gates and the score always run.
 - A run shows each request with the mix and as the IDS runs it, the rules' counts, and why: the score rule by rule and a trace of each rule of the mix, from a new engine trace (`EvaluateTraced`), off unless asked, so `ids-offline` and `ids-live` are unchanged.
 - Rules are added from the Rules tab (boxes, whole files, a rule's page); requests from the examples, CRS's tests, an own rule's written request, an alert's request, or by hand. A mix also tries a threshold, CRS settings and exceptions.
 - A mix of the IDS's configuration is proposed as changes (rules off or back on, exceptions, settings, drafts as own rules), for every application or one, through the change path: analysts propose, admins apply after the preview. Analyse files runs request files with a mix's rules.
 
-**Marks, users with roles and a change log (20 November 2026):** built following [docs/development-plan-marks-users.md](docs/development-plan-marks-users.md), decisions G1–G6 (main plan sections 11.31 and 11.32); the state files are described in [docs/dashboard-state.md](docs/dashboard-state.md).
+**Marks, users with roles and a change log (20 November 2026):** built following [docs/dashboard/development-plan-marks-users.md](docs/dashboard/development-plan-marks-users.md), decisions G1–G6 (main plan sections 11.31 and 11.32); the state files are described in [docs/dashboard/dashboard-state.md](docs/dashboard/dashboard-state.md).
 - A verdict per alert (not reviewed, real attack, expected, false positive, undetermined) with a note, set on one record, the chosen ones or all that match the list's filter (at most 10,000); a Review column and filter; "not reviewed" on the overview; false positives per rule on the Rules page, also of records that rotated away.
 - Three roles as a ladder: viewer, analyst (also marks and tests), admin (also Users and Log). Users, roles and passwords on the Users page, each change after the admin's password; everyone can change their own password (at least 15 characters).
 - An append-only change log, shown with the logins on the Log page to admins. Until 21 November the dashboard wrote only its state folder; since then it also writes the IDS's settings (W12) and, on an admin's request, deletes records (W19).
@@ -88,7 +88,7 @@ go run ./cmd/ids-offline -endpoints -requests FILE                            # 
 go run ./cmd/ids-offline -requests FILE -replay                               # records at the requests' own "time", in time order (a replay)
 go run ./cmd/ids-dashboard -add-user admin                                    # prints the password once; -role viewer|analyst|admin (default admin)
 go run ./cmd/ids-dashboard                                                    # https://127.0.0.1:8443
-go run ./cmd/ids-live -config FILE                                            # needs a live section, or -socket; see docs/copy-format.md, section 6; takes changed settings by itself
+go run ./cmd/ids-live -config FILE                                            # needs a live section, or -socket; see docs/live/copy-format.md, section 6; takes changed settings by itself
 IDS_LIVE_CONFIG=FILE scripts/ids-live-ctl start                               # ids-live in the background: start, stop, restart, status
 lab/lab.sh build && lab/lab.sh equality                                       # the lab: Caddy with ids_copy, ids-live, the CSIC requests; outputs in /tmp/ids-lab
 ```
@@ -107,12 +107,12 @@ Go module `github.com/EfeSipahi/ids-system`. One dependency: `github.com/corazaw
 | `internal/analysis` | `Run`: the one analysis of a request (the rules with the application's exceptions and level, then the profile) that `ids-offline`, `ids-live` and the test tab run; own rules for some applications only are off for the others |
 | `internal/engine/transform` | 17 transformations. 12 are ports of the ModSecurity v2 functions, `length` counts bytes; `normalizePath`, `normalizePathWin`, `htmlEntityDecode`, and `base64Decode` follow Coraza (main plan sections 11.15 and 11.18); `normalizePathWin` leaves out Coraza's cut at a colon, which could hide a file name |
 | `internal/engine/operator` | `@rx`, `@pm`, `@pmFromFile`, `@detectSQLi`, `@detectXSS`, `@contains`, `@streq`, `@within`, `@beginsWith`, `@endsWith`, `@validateByteRange`, `@validateUrlEncoding`, `@validateUtf8Encoding`, `@ipMatch`, `@eq`, `@lt`, `@ge`, `@gt`, `@unconditionalMatch` |
-| `internal/engine` | `Load` prepares a read-only rule set and refuses to start on anything unsupported (M15). `Evaluate` runs phases 1 and 2 for one request with its own state (M21). `NewTuning` and `EvaluateWith` apply one application's exceptions and level per request (`tuning.go`). `EvaluateTraced` also says why each rule matched or did not, for the sandbox (`trace.go`, off unless asked). Own rules (`own_rules`, `own.go`, since 23 November 2026): a file of rules people write, checked to detect only and loaded right before CRS's 949 file ([docs/development-plan-own-rules.md](docs/development-plan-own-rules.md)) |
+| `internal/engine` | `Load` prepares a read-only rule set and refuses to start on anything unsupported (M15). `Evaluate` runs phases 1 and 2 for one request with its own state (M21). `NewTuning` and `EvaluateWith` apply one application's exceptions and level per request (`tuning.go`). `EvaluateTraced` also says why each rule matched or did not, for the sandbox (`trace.go`, off unless asked). Own rules (`own_rules`, `own.go`, since 23 November 2026): a file of rules people write, checked to detect only and loaded right before CRS's 949 file ([docs/engine/development-plan-own-rules.md](docs/engine/development-plan-own-rules.md)) |
 | `internal/profile` | Application profiles: strict reading, the choice of application, the allow-list checks, secrets, the exception policy, and the `-endpoints` survey |
 | `internal/result` | Output records: analysis status, findings, score, and `Analysed` (with the application and profile result). Request content is left out of the terminal output by default (M11). The startup report's text, shared by `ids-offline` and `ids-live` |
 | `internal/config` | The product configuration: engine settings plus the optional `request_body_limit` (default 13,107,200 bytes, as Coraza), `records`, `applications`, `require_profile` and `live` sections, the `own_rules` file, and the configuration fingerprint (R7), which covers the profiles and the own rules |
 | `internal/record` | Record files (R1–R7): building and masking request records, `start`, `counts` and `gap` records, the live fields (proxy, connection, TLS, response), rotation, file permissions, cookie hashes, the folder's lock |
-| `internal/copyframe` | The copy frames between a proxy's copier and `ids-live` (`docs/copy-format.md`) |
+| `internal/copyframe` | The copy frames between a proxy's copier and `ids-live` (`docs/live/copy-format.md`) |
 | `internal/live` | The live input (A01): the Unix socket, hello frames, a queue with limits, workers, gap counts, the stop; turns a copy into the common request and analyses it as `ids-offline` does |
 | `internal/dashboard` | The dashboard: reader of the record files (also gaps and the live fields), JSON API, pages (embedded HTML, CSS, JS) built with IBM Carbon's web components, themes and icons (`web/static/carbon/`, Apache-2.0, made by `tools/carbon-fetch.sh`) and IBM Plex fonts (`web/static/fonts/`, OFL-1.1), users with roles, login, sessions, its own certificate, the test tab (`tester.go`, built-in examples in `web/examples.json`), the rule sandbox (`sandbox.go`: mixes; `sandbox_run.go`: runs and traces; `sandbox_draft.go`: draft rules; `sandbox_propose.go`: a mix as changes), own rules (`own_rules.go`: the form, the rule text, the changes), marks (`marks.go`), the Users, Account and Log pages and the change log (`admin.go`), and the lock of its state folder |
 | `internal/version` | The program version `0.1.0-dev` and the Git revision of the build |
@@ -128,29 +128,29 @@ Other files:
 | `configs/crs-first-engine.json` | The product configuration. Loads nineteen CRS files; 456 of 460 rules active, 4 excluded with a written reason each (all in file 901). Optional `paranoia_level`, 1 to 4, default 1. Its `records` section writes records to `records/` |
 | `configs/csic-shop.json`, `profiles/csic-shop.json` | The product configuration with the CSIC shop as an application, and its profile |
 | `configs/dashboard.json` | The dashboard configuration: listen address `127.0.0.1:8443`, records folder, state folder `dashboard-state/` (users, certificate, login log), optional certificate files, idle limit, and the test tab's configurations and CRS test folder |
-| `docs/records-format.md` | The record format: the contract between the IDS and its readers, masking rules, known limits |
-| `docs/copy-format.md` | The copy frames between a proxy's copier and `ids-live`, and how to set up both (section 6) |
-| `docs/development-plan-proxy.md` | The plan for live traffic through Caddy (finished 19 November 2026): research, decisions T1–T12, notes 1–8 with every lab measurement |
-| `docs/development-plan-marks-users.md` | The plan for marking alerts, users with roles and a change log (finished 20 November 2026): decisions G1–G6, consequences C1–C8, notes 1–5 with the checks |
-| `docs/dashboard-state.md` | The dashboard's state files: users, lock files, the log of logins, the change log, the marks |
-| `docs/dashboard-roadmap.md` | What the dashboard still needs, in parts with their decisions and a suggested order (21 November 2026) |
-| `docs/development-plan-test-tab.md` | The plan for the dashboard's test tab (finished 19 November 2026): decisions S1–S4, notes 1–5 with the checks and the time of 1 MiB requests |
+| `docs/records/records-format.md` | The record format: the contract between the IDS and its readers, masking rules, known limits |
+| `docs/live/copy-format.md` | The copy frames between a proxy's copier and `ids-live`, and how to set up both (section 6) |
+| `docs/live/development-plan-proxy.md` | The plan for live traffic through Caddy (finished 19 November 2026): research, decisions T1–T12, notes 1–8 with every lab measurement |
+| `docs/dashboard/development-plan-marks-users.md` | The plan for marking alerts, users with roles and a change log (finished 20 November 2026): decisions G1–G6, consequences C1–C8, notes 1–5 with the checks |
+| `docs/dashboard/dashboard-state.md` | The dashboard's state files: users, lock files, the log of logins, the change log, the marks |
+| `docs/dashboard/dashboard-roadmap.md` | What the dashboard still needs, in parts with their decisions and a suggested order (21 November 2026) |
+| `docs/dashboard/development-plan-test-tab.md` | The plan for the dashboard's test tab (finished 19 November 2026): decisions S1–S4, notes 1–5 with the checks and the time of 1 MiB requests |
 | `lab/` | The lab: `testapp`, `replay`, `compare`, `Caddyfile` and `lab.sh` (development plan, note 7) |
-| `docs/development-plan-records-dashboard.md` | The plan for records, alerts, and the dashboard (finished 23 October 2026), with notes per stage |
-| `docs/development-plan-own-rules.md` | The plan for own rules (finished 23 November 2026): decisions N1–N8, the own-rules file, notes per stage with the checks |
-| `docs/development-plan-rule-sandbox.md` | The plan for the rule sandbox (finished 28 November 2026): decisions X1–X16, the design, notes per stage with the checks |
-| `docs/development-plan-dashboard-ui.md` | The dashboard UI plan (finished 24 October 2026): problems P1–P37, decisions U1–U8, notes and checks |
-| `docs/development-plan-profiles.md` | The profile plan (finished 25 October 2026): decisions F1–F11, stages, notes 1–18 with every measurement and the CSIC results |
-| `docs/profile-format.md` | The profile format: applications, endpoints, values, exceptions, findings, known limits |
+| `docs/dashboard/development-plan-records-dashboard.md` | The plan for records, alerts, and the dashboard (finished 23 October 2026), with notes per stage |
+| `docs/engine/development-plan-own-rules.md` | The plan for own rules (finished 23 November 2026): decisions N1–N8, the own-rules file, notes per stage with the checks |
+| `docs/dashboard/development-plan-rule-sandbox.md` | The plan for the rule sandbox (finished 28 November 2026): decisions X1–X16, the design, notes per stage with the checks |
+| `docs/dashboard/development-plan-dashboard-ui.md` | The dashboard UI plan (finished 24 October 2026): problems P1–P37, decisions U1–U8, notes and checks |
+| `docs/engine/development-plan-profiles.md` | The profile plan (finished 25 October 2026): decisions F1–F11, stages, notes 1–18 with every measurement and the CSIC results |
+| `docs/engine/profile-format.md` | The profile format: applications, endpoints, values, exceptions, findings, known limits |
 | `testdata/requests/` | Example requests: starter file, all 5,072 converted CRS request tests (`crs/`), examples for file 905, 1,300 generated variants (`generated/`); see its README |
 | `testdata/crs-tests.json`, `testdata/crs-test-setup.conf` | The configuration the CRS tests are written for: the product configuration plus CRS's test setup rule 900005, at level 4 |
 | `testdata/reference/` | What Coraza found for those requests; see its README |
 | `tools/` | Python scripts that generate the test data; `coraza-reference/`, a separate Go module that runs Coraza (Coraza is not a dependency of the IDS); `carbon-fetch.sh` and `carbonprep/`, which put IBM Carbon's files into the dashboard |
-| `docs/development-plan-all-request-rules.md` | The plan for all request rules (finished 16 October 2026): plans A to F, with results after each |
-| `docs/development-plan-rule-layer.md` | The earlier plan (finished 11 October), with results per stage in its section 8 |
+| `docs/engine/development-plan-all-request-rules.md` | The plan for all request rules (finished 16 October 2026): plans A to F, with results after each |
+| `docs/engine/development-plan-rule-layer.md` | The earlier plan (finished 11 October), with results per stage in its section 8 |
 | `docs/project-history.md` | What was done and how, 27 September to 19 November 2026, written for the project report |
-| `docs/crs-4.30.0-ruleset.md` | Reference for the CRS files and our scope |
-| `docs/go-learning-plan.md` | The user's Go learning plan |
+| `docs/engine/crs-4.30.0-ruleset.md` | Reference for the CRS files and our scope |
+| `docs/learning/go-learning-plan.md` | The user's Go learning plan |
 
 ### 2.2. What was checked (16 October 2026, records and dashboard on 23 October, dashboard UI on 24 October, profiles on 25 October, live traffic on 18–19 November)
 
@@ -253,7 +253,7 @@ Other files:
 
 ### 3.1. Finished: all CRS request rules, all paranoia levels
 
-On 12 October 2026 the user decided to finish the rule part before any other layer (decisions K1–K11, main plan section 11.16). The work follows [docs/development-plan-all-request-rules.md](docs/development-plan-all-request-rules.md). **The user wants one plan at a time: do it, report, stop.**
+On 12 October 2026 the user decided to finish the rule part before any other layer (decisions K1–K11, main plan section 11.16). The work follows [docs/engine/development-plan-all-request-rules.md](docs/engine/development-plan-all-request-rules.md). **The user wants one plan at a time: do it, report, stop.**
 
 | Plan | Content | Tests to pass | Status |
 | --- | --- | --- | --- |
@@ -274,7 +274,7 @@ Response rules (CRS files 950–980) are not part of this; they wait for the pro
 | --- | --- | --- |
 | 1 | Speed on long values | 19 ms for 9.4 kB after plan F. Most of the rest is in patterns without a fixed word, mostly the command-evasion rules of file 932 |
 | 2 | Realistic normal traffic (A07) | The only normal traffic so far is the 500 CSIC records from 2010, which CRS flags heavily for reasons of that one application (Latin-1 text, an old header). False-alarm numbers need recent, real traffic of a target application |
-| 3 | User review | The user has not read the code. Reading order: [docs/go-learning-plan.md](docs/go-learning-plan.md), then `internal/engine/transaction.go` |
+| 3 | User review | The user has not read the code. Reading order: [docs/learning/go-learning-plan.md](docs/learning/go-learning-plan.md), then `internal/engine/transaction.go` |
 
 ### 3.3. After the rule part (order decided by the user, 12 October 2026)
 
@@ -284,38 +284,38 @@ Response rules (CRS files 950–980) are not part of this; they wait for the pro
    - V1–V7: a separate read-only program `ids-dashboard` that reads the record files; six pages; Go standard library; pages poll a read-only JSON API; login with PBKDF2 password hashes; HTTPS built in and always on; alert marking later.
    - The user's direction for prevention (K4): let requests through, then block the IP or other identifiers after an abnormal request.
 
-   **Done on 23 October 2026** following [docs/development-plan-records-dashboard.md](docs/development-plan-records-dashboard.md); results in main plan section 11.23. The UI was reworked on 24 October ([docs/development-plan-dashboard-ui.md](docs/development-plan-dashboard-ui.md), main plan section 11.24).
+   **Done on 23 October 2026** following [docs/dashboard/development-plan-records-dashboard.md](docs/dashboard/development-plan-records-dashboard.md); results in main plan section 11.23. The UI was reworked on 24 October ([docs/dashboard/development-plan-dashboard-ui.md](docs/dashboard/development-plan-dashboard-ui.md), main plan section 11.24).
    - **Decided 24 October:** the rules page's file sections all start closed (the user changed U2). A second browser check the same day fixed cut chips, the filter row, rules filters in the address, chart labels and the category sum (UI plan, note 5).
-2. Hand-written application profiles (A04). **Decided and built on 25 October 2026** (F1–F11, main plan sections 11.25 and 11.26) following [docs/development-plan-profiles.md](docs/development-plan-profiles.md).
+2. Hand-written application profiles (A04). **Decided and built on 25 October 2026** (F1–F11, main plan sections 11.25 and 11.26) following [docs/engine/development-plan-profiles.md](docs/engine/development-plan-profiles.md).
    - JSON profiles, one per application, chosen by host and path prefix (later the proxy route), never by a client header.
    - An allow list of endpoints, parameters, cookies and headers; findings are recorded (`monitor`) or alerts (`alert`).
    - Rule exceptions per application (a CRS setting, a rule skipping targets, a rule off), applied per request on one shared rule set (option B, measured against one copy per application). Rules of files 901 and 949 can't be excepted.
    - A paranoia level per application.
    - The CSIC profile is the first one (I2), written from the training records only.
    - All eight stages were done on 25 October 2026, including the CSIC profile (`profiles/csic-shop.json`, `configs/csic-shop.json`; results in the plan's notes 17–18).
-3. **Done:** live traffic through Caddy (A01, A08). **Decided on 26 October 2026** (T1–T12, main plan section 11.27), built following [docs/development-plan-proxy.md](docs/development-plan-proxy.md); all eight stages are done (main plan section 11.28).
+3. **Done:** live traffic through Caddy (A01, A08). **Decided on 26 October 2026** (T1–T12, main plan section 11.27), built following [docs/live/development-plan-proxy.md](docs/live/development-plan-proxy.md); all eight stages are done (main plan section 11.28).
    - Done and pushed: stage 1 (the plan), stage 2 (the copy frame format, `internal/copyframe`), stage 3 (the request body limit of 13,107,200 bytes and partly inspected bodies).
    - Done, committed and pushed 18 November 2026 (`6c376ce`): stage 4, the live input and its records (`internal/live`, `cmd/ids-live`, the `live` section, the record fields, `gap`, the lock); the plan's note 4 has the details and checks. The user decided that live records keep the proxy's request ID and receive time (`proxy`).
    - Done, committed and pushed 18 November 2026 (`353d63e`): stage 5, the Caddy copier (`caddy-module/`), and the format amendment the user decided (revised option A: `ids-live`'s hello gives `max_frame`, and the copier fits each copy into it). The plan's note 5 has the details and checks.
    - Done, committed and pushed 18 November 2026: stage 6, the dashboard (gaps, not-analysed totals, unknown names, the copier status and the user's option A, a warning when `ids-live` stops writing; the live fields on the detail and Engine pages), and the dashboard's new look, IBM Carbon, chosen by the user the same day (UI plan, section "The Carbon look"). The plan's note 6 has the checks.
    - Done, committed and pushed 18 November 2026: stage 7, the lab (`lab/`) and its measurements; every check of verification item 5 passed, the numbers are in the plan's note 7. In short: the 396 CSIC requests give the same records live as offline; the copier adds about 0.02–0.2 ms at the median and the site never waits for `ids-live`; every dropped copy is counted.
-   - Done 19 November 2026: stage 8, the close: the format documents (`docs/copy-format.md` gained section 6, how to set up `ids-live` and the copier), the project history (section 4.9), the main plan's history 11.28, and the full checks (the plan's note 8). Committed and pushed as `2e46365`.
+   - Done 19 November 2026: stage 8, the close: the format documents (`docs/live/copy-format.md` gained section 6, how to set up `ids-live` and the copier), the project history (section 4.9), the main plan's history 11.28, and the full checks (the plan's note 8). Committed and pushed as `2e46365`.
    - Caddy with our own Go copier module (`caddy-module/`, its own `go.mod`, the only new dependency); later an Nginx `mirror` input, then an Nginx module.
-   - Copies over a two-way Unix socket in our own frame format (`docs/copy-format.md`) to a new program, `ids-live`, which runs the same engine and profiles as `ids-offline` and writes the records.
+   - Copies over a two-way Unix socket in our own frame format (`docs/live/copy-format.md`) to a new program, `ids-live`, which runs the same engine and profiles as `ids-offline` and writes the records.
    - Request bodies up to 12.5 MB and text responses up to 512 KB (Coraza's limits), partial past that; the client IP only from Caddy; the application named in the Caddy configuration; bounded queues, drops counted; fail-open with gap records; Caddy terminates TLS.
    - Decided by the user on 19 November 2026: `ids-offline` keeps its name.
 
-   **Done 19 November 2026 (the user's choice):** a request test tab in the dashboard, decisions S1–S4 (main plan sections 11.29 and 11.30), following [docs/development-plan-test-tab.md](docs/development-plan-test-tab.md); all five stages are done, committed and pushed as `2e46365`.
+   **Done 19 November 2026 (the user's choice):** a request test tab in the dashboard, decisions S1–S4 (main plan sections 11.29 and 11.30), following [docs/dashboard/development-plan-test-tab.md](docs/dashboard/development-plan-test-tab.md); all five stages are done, committed and pushed as `2e46365`.
 
-   **Done 20 November 2026:** extending the dashboard beyond reading, first part: marking alerts, users with roles and a change log (G1–G6, main plan sections 11.31 and 11.32), following [docs/development-plan-marks-users.md](docs/development-plan-marks-users.md); all five stages done, committed and pushed as `2e46365`.
+   **Done 20 November 2026:** extending the dashboard beyond reading, first part: marking alerts, users with roles and a change log (G1–G6, main plan sections 11.31 and 11.32), following [docs/dashboard/development-plan-marks-users.md](docs/dashboard/development-plan-marks-users.md); all five stages done, committed and pushed as `2e46365`.
 
-   **Done 23 November 2026:** own rules (the roadmap's part 5), decisions N1–N8 (main plan sections 11.38 and 11.39), following [docs/development-plan-own-rules.md](docs/development-plan-own-rules.md); five stages, each committed, pushed with `05c19f3`.
+   **Done 23 November 2026:** own rules (the roadmap's part 5), decisions N1–N8 (main plan sections 11.38 and 11.39), following [docs/engine/development-plan-own-rules.md](docs/engine/development-plan-own-rules.md); five stages, each committed, pushed with `05c19f3`.
 
-   **Done 28 November 2026:** a rule sandbox, decisions X1–X16 (main plan sections 11.43 and 11.44), following [docs/development-plan-rule-sandbox.md](docs/development-plan-rule-sandbox.md); seven stages, each committed and pushed. The 17 choices the decisions did not settle were approved by the user on 4 December 2026 (main plan section 11.44).
+   **Done 28 November 2026:** a rule sandbox, decisions X1–X16 (main plan sections 11.43 and 11.44), following [docs/dashboard/development-plan-rule-sandbox.md](docs/dashboard/development-plan-rule-sandbox.md); seven stages, each committed and pushed. The 17 choices the decisions did not settle were approved by the user on 4 December 2026 (main plan section 11.44).
 
    **Done 5 December 2026:** the dashboard's look (UI plan, section "Contrast, short texts and card hover", decisions H1–H3): a line on the side navigation's edge and a clearer current page, long explanations shortened to one line with the rest behind an ⓘ, a line around a card under the mouse; also the tab rows' stray scrollbar and the cut alerts table in the preview of pending changes.
 
-   **Next:** the dashboard's further parts, listed with their dependencies and a suggested order in [docs/dashboard-roadmap.md](docs/dashboard-roadmap.md) (21 November 2026): an application selector that every page follows (the user's idea), a safe change path with a preview and undo, a reload of `ids-live`, exceptions from false positives, application settings and a profile editor, a page per rule, more views, and system control last. Each part needs its own decisions first; then the response rules (K8) and alerts by webhook and syslog. Then response rules, and alerts sent by webhook and syslog (decided 23 October 2026). Each needs its own decisions first.
+   **Next:** the dashboard's further parts, listed with their dependencies and a suggested order in [docs/dashboard/dashboard-roadmap.md](docs/dashboard/dashboard-roadmap.md) (21 November 2026): an application selector that every page follows (the user's idea), a safe change path with a preview and undo, a reload of `ids-live`, exceptions from false positives, application settings and a profile editor, a page per rule, more views, and system control last. Each part needs its own decisions first; then the response rules (K8) and alerts by webhook and syslog. Then response rules, and alerts sent by webhook and syslog (decided 23 October 2026). Each needs its own decisions first.
 4. Transfer of the ML model, which the user improves in the separate project, and the decision mechanism (A10, A05, A07, A06).
 5. Prevention, learned profiles, other protocols.
 

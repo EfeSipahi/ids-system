@@ -57,7 +57,7 @@
     return node;
   }
 
-  // Rows that open a page (Y4 of docs/development-plan-dashboard-carbon.md):
+  // Rows that open a page (Y4 of docs/dashboard/development-plan-dashboard-carbon.md):
   // the whole row is the link, lights up under the pointer and ends with
   // a ›. Its first link, in the text colour (class row-link), is the one
   // the keyboard reaches; a click anywhere else in the row follows it.
@@ -622,7 +622,7 @@
       el("span", { slot: "title" }, title), text ? el("span", { slot: "subtitle" }, text) : null);
   }
 
-  // The sources and reasons of a gap (docs/records-format.md, section 5.1).
+  // The sources and reasons of a gap (docs/records/records-format.md, section 5.1).
   const gapSources = { copier: "the proxy's copier", ids: "ids-live" };
   const gapReasons = {
     "queue full": "queue full",
@@ -1242,7 +1242,7 @@
           el("thead", {}, el("tr", {}, ["Method", "Path", "Records", "Endpoint in the profile", "Parameters it doesn't take", "Alerts", adminRole ? "" : null].filter((h) => h !== null).map((h, i) => el("th", { class: i === 2 ? "num" : "" }, h)))),
           el("tbody", {}, rows))) : el("p", { class: "empty" }, "Nothing: every path and parameter in the records is in the profile.")),
       card(`The profile of ${name}`,
-        brief(["Its file is ", el("code", {}, p.file), "."], `Endpoints, parameters, cookies and headers are written here, as docs/profile-format.md describes; the mode, the level and the exceptions have forms on the Settings and Rules tabs. ` +
+        brief(["Its file is ", el("code", {}, p.file), "."], `Endpoints, parameters, cookies and headers are written here, as docs/engine/profile-format.md describes; the mode, the level and the exceptions have forms on the Settings and Rules tabs. ` +
           (adminRole ? "The whole profile is added to the pending changes, with the same preview and undo as any change." : "An admin changes it.")),
         editor, status,
         adminRole ? el("div", { class: "form-actions" },
@@ -2289,7 +2289,7 @@
     const line = `${req.method} ${req.path}${req.query ? "?" + req.query : ""} ${req.version || ""}`.trim();
     document.title = `${r.alert ? "Alert" : "Record"} ${fmtTime(r.time)} · IDS dashboard`;
     // The request, as near as the record keeps it, can go into a mix of the
-    // sandbox (X8 of docs/development-plan-rule-sandbox.md).
+    // sandbox (X8 of docs/dashboard/development-plan-rule-sandbox.md).
     const written = recordRequest(r);
     const toMix = analyst ? mixRequestAdder(() => ({
       name: cutName(`${r.alert ? "Alert" : "Record"} ${fmtTime(r.time)}: ${req.method} ${req.path}`), text: written.text, client: written.client,
@@ -2501,7 +2501,7 @@
     }
   }
 
-  // ---- Own rules (stage 3 of docs/development-plan-own-rules.md) ----
+  // ---- Own rules (stage 3 of docs/engine/development-plan-own-rules.md) ----
 
   // ownEditor is the New rule form (N1): conditions that must all match, a
   // message, a severity, and the requests the rule is for. It shows the
@@ -2511,7 +2511,7 @@
   // its text can show. close takes the editor away.
   //
   // With mode, it writes a draft rule of a mix of the sandbox (X2 of
-  // docs/development-plan-rule-sandbox.md): mode.url answers as the
+  // docs/dashboard/development-plan-rule-sandbox.md): mode.url answers as the
   // own-rules draft does, mode.save(answer) keeps the rule in the mix, and
   // close gets the answer. A draft is never applied, so an analyst may
   // write it as text too.
@@ -2711,7 +2711,7 @@
 
   // ---- Rules ----
 
-  // ---- Adding rules to the sandbox (X6 of docs/development-plan-rule-sandbox.md) ----
+  // ---- Adding rules to the sandbox (X6 of docs/dashboard/development-plan-rule-sandbox.md) ----
 
   // showNavMix names the open mix in the navigation after a change.
   function showNavMix(m) {
@@ -3187,7 +3187,7 @@
     zone.textContent = ` · times are in ${name ? `${name} (${utc})` : utc}`;
   }
 
-  // ---- Test a request (docs/development-plan-test-tab.md, S1–S4) ----
+  // ---- Test a request (docs/dashboard/development-plan-test-tab.md, S1–S4) ----
 
   // The user writes a request as raw HTTP text; the dashboard analyses it
   // with the IDS's own rules and profiles and keeps nothing of it (C1).
@@ -3233,7 +3233,7 @@
     const caseSel = el("select", { name: "case", disabled: true }, option("", "Choose a test…"));
     let cases = [];
     // All the tests of a CRS rule, or of every rule, run on Analyse files
-    // (S5 of docs/development-plan-test-tab.md), with this tab's
+    // (S5 of docs/dashboard/development-plan-test-tab.md), with this tab's
     // configuration, level and application; the tab runs one request.
     const runAll = el("p", {});
     function runAllLink() {
@@ -3245,7 +3245,7 @@
         : `Run all ${nf.format(tests)} tests of the ${nf.format(info.files.length)} rules in Analyse files`),
         pendingSel.value ? el("span", { class: "muted" }, " It runs them as on disk; its Try then adds the pending changes.") : null);
     }
-    // Own rules (N9 of docs/development-plan-own-rules.md): choosing one
+    // Own rules (N9 of docs/engine/development-plan-own-rules.md): choosing one
     // writes a request from its conditions, which the rule matches, and
     // expects the rule, as a CRS test expects its rules.
     const own = info.own || [];
@@ -3257,7 +3257,7 @@
     const configSel = el("select", { name: "config" }, configs.map((c) =>
       option(String(c.index), (c.error ? `${c.name} · can't be loaded` : `${c.name} · level ${c.paranoia_level}${c.newest ? " · the IDS's rules" : ""}`) + (c.ids ? " · the IDS's own" : ""))));
     // The pending changes a test with the IDS's configuration may run with
-    // (N8 of docs/development-plan-own-rules.md), one object at a time, as
+    // (N8 of docs/engine/development-plan-own-rules.md), one object at a time, as
     // they are applied.
     const pendingSel = el("select", { name: "pending" }, option("", "As on disk"),
       info.pending.map((o) => option(o.object, `With the pending changes ${o.object === "global" ? "for every application" : "of " + o.reach} (${o.count})`)));
@@ -3433,7 +3433,7 @@
     runButton.addEventListener("click", run);
 
     // The request can go into a mix of the sandbox (X8 of
-    // docs/development-plan-rule-sandbox.md), with what a CRS test or an
+    // docs/dashboard/development-plan-rule-sandbox.md), with what a CRS test or an
     // own rule expects of it while its text is unchanged.
     const toMix = mixRequestAdder(() => {
       const same = loaded && loaded.text === text.value;
@@ -3659,7 +3659,7 @@
     }
   }
 
-  // ---- The sandbox's mixes (docs/development-plan-rule-sandbox.md) ----
+  // ---- The sandbox's mixes (docs/dashboard/development-plan-rule-sandbox.md) ----
 
   // testOffCard says how to turn the sandbox on: it needs configurations
   // to run requests with.
@@ -4639,7 +4639,7 @@
     else draw();
   }
 
-  // ---- Users, your account and the log (docs/development-plan-marks-users.md, G3–G5) ----
+  // ---- Users, your account and the log (docs/dashboard/development-plan-marks-users.md, G3–G5) ----
 
   // send posts JSON, or sends it with another method, and returns the
   // answer; an answer that is not OK throws an error with its message and
@@ -4862,7 +4862,7 @@
     await load();
   }
 
-  // ---- The UI shell (Y8 of docs/development-plan-dashboard-carbon.md) ----
+  // ---- The UI shell (Y8 of docs/dashboard/development-plan-dashboard-carbon.md) ----
 
   // The side navigation is open on wide screens, 1312 pixels and more as
   // in app.css; narrower, the menu button opens it over the page, and
@@ -4916,7 +4916,7 @@
 
   // Until a page's first data comes, its view shows Carbon's skeleton:
   // grey lines where the cards will be (stage 5 of
-  // docs/development-plan-dashboard-carbon.md). replace() puts the page
+  // docs/dashboard/development-plan-dashboard-carbon.md). replace() puts the page
   // in its place; a fast answer never shows it.
   function skeleton() {
     const lines = (n) => Array.from({ length: n }, (_, i) => el("cds-skeleton-text", { width: i === n - 1 ? "60%" : "100%" }));

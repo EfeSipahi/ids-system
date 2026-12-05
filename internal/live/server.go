@@ -26,7 +26,7 @@ const Program = "ids-live"
 const helloTimeout = 10 * time.Second
 
 // flushInterval is how often the counts and the gaps are written, also
-// when no request comes (docs/records-format.md, section 5).
+// when no request comes (docs/records/records-format.md, section 5).
 const flushInterval = time.Minute
 
 // Server reads copies from copiers over a Unix socket and hands them to
@@ -206,7 +206,7 @@ func (s *Server) serve(conn *net.UnixConn) {
 			s.log.Printf("copier disconnected (%s): a second hello frame", hello)
 			return
 		}
-		// Frames of other types are skipped (docs/copy-format.md).
+		// Frames of other types are skipped (docs/live/copy-format.md).
 	}
 }
 

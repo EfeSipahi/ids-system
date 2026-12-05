@@ -1,6 +1,6 @@
 package dashboard
 
-// Tools › Analyse files (W14 of docs/development-plan-dashboard-control.md):
+// Tools › Analyse files (W14 of docs/dashboard/development-plan-dashboard-control.md):
 // what ids-offline does, from the dashboard. Request files are uploaded
 // or chosen from the example folder, analysed in the background, one
 // analysis at a time, with the same summary and expectations as
@@ -87,7 +87,7 @@ type job struct {
 
 	Config string `json:"config"`
 	// Mix names the sandbox's mix whose rules the analysis runs (X13 of
-	// docs/development-plan-rule-sandbox.md), with its number of rules
+	// docs/dashboard/development-plan-rule-sandbox.md), with its number of rules
 	// and what the mix's run says of it.
 	Mix      string   `json:"mix,omitempty"`
 	MixID    string   `json:"mix_id,omitempty"`

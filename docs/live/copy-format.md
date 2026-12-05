@@ -134,7 +134,7 @@ A copier's limits (12.5 MB of request body, 512 KB of response body by default) 
 | `count` | How many, 1 or more |
 | `reason` | `queue full` (the copier's queue was full, T7), `not connected` (the IDS could not be reached, T8), `refused by the IDS` (the copy does not fit into the IDS's `max_frame` even without its bodies, section 4.4). 1–64 bytes of printable text |
 
-`ids-live` turns each `missed` frame into a `gap` record, which the dashboard shows (`docs/records-format.md`).
+`ids-live` turns each `missed` frame into a `gap` record, which the dashboard shows (`docs/records/records-format.md`).
 
 ## 6. Setting it up
 

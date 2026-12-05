@@ -1,6 +1,6 @@
 // Package batch is what ids-offline and the dashboard's Analyse files page
 // both say of a set of analysed request files (W14 of
-// docs/development-plan-dashboard-control.md): whether each request met
+// docs/dashboard/development-plan-dashboard-control.md): whether each request met
 // what its file expects, and a summary per file. The two give the same
 // numbers because they use the same code.
 package batch

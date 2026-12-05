@@ -2,7 +2,7 @@
 
 Written: 16 October 2026, for the project report; updated 25 October, 19, 20, 23 and 24 November 2026  
 Covers: 27 September 2026 (ML pilot) to 24 November 2026 (live traffic through Caddy; the dashboard's test tab, marks, users and change log; a dashboard that controls the IDS; own rules)  
-Sources: the main plan [ids-system-plan-phaze1.md](../ids-system-plan-phaze1.md) (history in section 11), the development plans in this folder, [context.md](../context.md), the git history, and the README of the separate ML project `ids-model`. Every number below comes from one of these or from a run of the code on 16, 23, 24, 25 or 26 October, or 18 or 19 November 2026.
+Sources: the main plan [ids-system-plan-phaze1.md](ids-system-plan-phaze1.md) (history in section 11), the development plans in this folder, [context.md](../context.md), the git history, and the README of the separate ML project `ids-model`. Every number below comes from one of these or from a run of the code on 16, 23, 24, 25 or 26 October, or 18 or 19 November 2026.
 
 ## 1. The project in short
 
@@ -108,7 +108,7 @@ Result: the two path-traversal rules 930100 and 930110 ran from the real CRS fil
 
 ### 4.3. Rule layer for the Phase 1 scope (11 October)
 
-A plan of eight stages ([development-plan-rule-layer.md](development-plan-rule-layer.md)). The team made six decisions first:
+A plan of eight stages ([development-plan-rule-layer.md](engine/development-plan-rule-layer.md)). The team made six decisions first:
 
 | # | Decision |
 | --- | --- |
@@ -136,7 +136,7 @@ The team decided to follow Coraza in both. Two details were left to the assistan
 
 ### 4.5. All CRS request rules, all paranoia levels (12–16 October)
 
-On 12 October the team decided to finish the whole rule part before any other layer (decisions K1–K11). K6 extends the scope to all request attack groups, K7 to all four paranoia levels with level 1 as default; response rules wait for the proxy (K8). All 28 CRS rule files were loaded into the engine to see what each lacked, and the work was split into six plans ([development-plan-all-request-rules.md](development-plan-all-request-rules.md)):
+On 12 October the team decided to finish the whole rule part before any other layer (decisions K1–K11). K6 extends the scope to all request attack groups, K7 to all four paranoia levels with level 1 as default; response rules wait for the proxy (K8). All 28 CRS rule files were loaded into the engine to see what each lacked, and the work was split into six plans ([development-plan-all-request-rules.md](engine/development-plan-all-request-rules.md)):
 
 | Plan | Content | Tests passing after it | Main points |
 | --- | --- | --- | --- |
@@ -182,7 +182,7 @@ Until then `ids-offline` printed its findings and forgot them. On 23 October the
    - A growing wait after five wrong passwords.
    - Protection against requests from other sites.
 
-The work followed a five-stage plan ([development-plan-records-dashboard.md](development-plan-records-dashboard.md)), done in one day. The record format is described in [records-format.md](records-format.md).
+The work followed a five-stage plan ([development-plan-records-dashboard.md](dashboard/development-plan-records-dashboard.md)), done in one day. The record format is described in [records-format.md](records/records-format.md).
 
 **How it was checked:**
 
@@ -204,7 +204,7 @@ The team then used the dashboard the way an analyst would. The assistant drove a
    - The attack categories used internal names such as `lfi`.
    - The rules page was 22,000 pixels long, and level-2 rules were shown as "active" at level 1, where they never run.
 
-The team decided eight points (U1–U8, main plan section 11.24) and the work followed a seven-stage plan ([development-plan-dashboard-ui.md](development-plan-dashboard-ui.md)).
+The team decided eight points (U1–U8, main plan section 11.24) and the work followed a seven-stage plan ([development-plan-dashboard-ui.md](dashboard/development-plan-dashboard-ui.md)).
 
 1. **Rule descriptions (U1).** These needed a small change outside the dashboard: every rule in the record file's `start` line now carries its description, taken unchanged from the CRS file. The record format stays at version 1, because it allows new optional fields.
 2. **Login return (U8).** After logging in, the user returns to the page they were on. The return address is checked to be a local path, so a link can't use the login to send someone to another site (an "open redirect").
@@ -239,7 +239,7 @@ Until then every request got the same rules at the same level. The CSIC results 
    - profile findings kept apart from the rule score, and alerts only in `alert` mode (F6);
    - a paranoia level per application (F11).
 2. **A measured choice (5e).** The team first preferred one copy of the rules per application, so that one profile's mistake could never touch another application. A prototype measured both ways: same results; one copy costs 13.4 MB and 217 ms to build; the shared copy with exceptions applied per request costs about 13 KB per application and no measurable time. The user chose the shared copy, and the plan gave it the same safety through tests.
-3. **The work** followed an eight-stage plan ([development-plan-profiles.md](development-plan-profiles.md)): the engine part, the profile package, the configuration and command line, records, the dashboard, the CSIC profile, and the close. The profile contract is [profile-format.md](profile-format.md).
+3. **The work** followed an eight-stage plan ([development-plan-profiles.md](engine/development-plan-profiles.md)): the engine part, the profile package, the configuration and command line, records, the dashboard, the CSIC profile, and the close. The profile contract is [profile-format.md](engine/profile-format.md).
 
 **How it was checked:**
 
@@ -287,7 +287,7 @@ Until then the IDS read requests only from files. This step lets it analyse the 
    - the client's address only from Caddy, never from a header the client sends (T5); the application named in Caddy's configuration (T6);
    - queues with a size limit: a copy that does not fit is dropped and counted, never lost silently (T7, T8);
    - a lab that shows live results equal offline ones (T9).
-3. The work followed an eight-stage plan ([development-plan-proxy.md](development-plan-proxy.md)). On 26 October: the plan, the frame format ([copy-format.md](copy-format.md)) and the request body limit. On 18 November: the live input and its records, the Caddy copier, the dashboard and the lab. The close followed on 19 November.
+3. The work followed an eight-stage plan ([development-plan-proxy.md](live/development-plan-proxy.md)). On 26 October: the plan, the frame format ([copy-format.md](live/copy-format.md)) and the request body limit. On 18 November: the live input and its records, the Caddy copier, the dashboard and the lab. The close followed on 19 November.
 4. Decided by the team during the work:
    - live records keep Caddy's ID of the request and the time Caddy received it, so a record can be found in Caddy's logs;
    - the team asked whether a body over 15 MB would go unanalysed. It does not: the copier copies its first 12.5 MB. The question showed another gap, though: a copy longer than `ids-live`'s frame limit, possible when the copier's limits are raised, would have been refused whole. Now `ids-live` tells the copier its limit when they connect, and the copier shortens a copy to fit;
@@ -577,20 +577,20 @@ Each step needs its own decisions before work starts. Other open points: realist
 
 | Document | Content |
 | --- | --- |
-| [ids-system-plan-phaze1.md](../ids-system-plan-phaze1.md) | Architecture, all decisions with reasons, dated history (section 11) |
-| [development-plan-rule-layer.md](development-plan-rule-layer.md) | The 8-stage plan of 11 October, with results per stage |
-| [development-plan-all-request-rules.md](development-plan-all-request-rules.md) | Plans A–F, with results per plan |
-| [development-plan-records-dashboard.md](development-plan-records-dashboard.md) | The plan for records, alerts, and the dashboard, with notes per stage |
-| [development-plan-dashboard-ui.md](development-plan-dashboard-ui.md) | The dashboard UI plan: problems, decisions U1–U8, notes and checks |
-| [development-plan-profiles.md](development-plan-profiles.md) | The profile plan: decisions F1–F11, stages, notes with every measurement, the CSIC results |
-| [development-plan-proxy.md](development-plan-proxy.md) | The plan for live traffic through Caddy: research, decisions T1–T12, stages, notes with every lab measurement |
-| [copy-format.md](copy-format.md) | The frames between a proxy's copier and `ids-live`, and how to set both up |
-| [development-plan-test-tab.md](development-plan-test-tab.md) | The plan for the dashboard's test tab: decisions S1–S4, notes with the checks and timings |
-| [development-plan-marks-users.md](development-plan-marks-users.md) | The plan for marks, users with roles and the change log: decisions G1–G6, notes with the checks |
-| [dashboard-state.md](dashboard-state.md) | The dashboard's own files: users, the log of logins, the change log, the marks |
-| [profile-format.md](profile-format.md) | The profile format, exceptions, findings, and known limits |
-| [records-format.md](records-format.md) | The record format, masking rules, and known limits |
-| [crs-4.30.0-ruleset.md](crs-4.30.0-ruleset.md) | The CRS files and what the engine supports |
+| [ids-system-plan-phaze1.md](ids-system-plan-phaze1.md) | Architecture, all decisions with reasons, dated history (section 11) |
+| [development-plan-rule-layer.md](engine/development-plan-rule-layer.md) | The 8-stage plan of 11 October, with results per stage |
+| [development-plan-all-request-rules.md](engine/development-plan-all-request-rules.md) | Plans A–F, with results per plan |
+| [development-plan-records-dashboard.md](dashboard/development-plan-records-dashboard.md) | The plan for records, alerts, and the dashboard, with notes per stage |
+| [development-plan-dashboard-ui.md](dashboard/development-plan-dashboard-ui.md) | The dashboard UI plan: problems, decisions U1–U8, notes and checks |
+| [development-plan-profiles.md](engine/development-plan-profiles.md) | The profile plan: decisions F1–F11, stages, notes with every measurement, the CSIC results |
+| [development-plan-proxy.md](live/development-plan-proxy.md) | The plan for live traffic through Caddy: research, decisions T1–T12, stages, notes with every lab measurement |
+| [copy-format.md](live/copy-format.md) | The frames between a proxy's copier and `ids-live`, and how to set both up |
+| [development-plan-test-tab.md](dashboard/development-plan-test-tab.md) | The plan for the dashboard's test tab: decisions S1–S4, notes with the checks and timings |
+| [development-plan-marks-users.md](dashboard/development-plan-marks-users.md) | The plan for marks, users with roles and the change log: decisions G1–G6, notes with the checks |
+| [dashboard-state.md](dashboard/dashboard-state.md) | The dashboard's own files: users, the log of logins, the change log, the marks |
+| [profile-format.md](engine/profile-format.md) | The profile format, exceptions, findings, and known limits |
+| [records-format.md](records/records-format.md) | The record format, masking rules, and known limits |
+| [crs-4.30.0-ruleset.md](engine/crs-4.30.0-ruleset.md) | The CRS files and what the engine supports |
 | [context.md](../context.md) | Short current state |
 | [testdata/requests/README.md](../testdata/requests/README.md), [testdata/reference/README.md](../testdata/reference/README.md) | How the test requests and the Coraza reference were made |
 

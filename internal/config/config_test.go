@@ -281,7 +281,7 @@ func TestLiveSection(t *testing.T) {
 	}
 }
 
-// Own rules (docs/development-plan-own-rules.md): own_rules starts at the
+// Own rules (docs/engine/development-plan-own-rules.md): own_rules starts at the
 // configuration's directory, the file is part of the fingerprint, and the
 // rules loader reads it with Parse's readFile, so a caller can check own
 // rules before writing them.

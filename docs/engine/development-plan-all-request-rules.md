@@ -92,7 +92,7 @@ Each plan is one unit of work with its own acceptance number. They run in this o
 2. Normal-traffic check with the 1,000 pilot records at each of the four levels (shows how many normal requests each level flags).
 3. Benchmarks again. With about five times as many rules, the two speed improvements already noted (run a transformation chain once per value; skip a pattern whose required word is absent) are done here if the numbers call for it.
 4. Fuzzing, race detector, M11 and M21 checks again.
-5. Documents: amend M19 and M20 in `ids-system-plan-phaze1.md`, update `context.md` and `docs/crs-4.30.0-ruleset.md`.
+5. Documents: amend M19 and M20 in `ids-system-plan-phaze1.md`, update `context.md` and `docs/engine/crs-4.30.0-ruleset.md`.
 
 **Acceptance:** all 5,073 tests pass; no unexplained difference from Coraza. (5,072 after plan D, which left out one more test that only checks the web server's answer.)
 
@@ -383,7 +383,7 @@ All 5,072 CRS tests and the Coraza comparison were run again after these changes
 
 **4. Fuzzing, race detector, M11, M21.** Fuzzing of the prefilter (60 s), the rule layer (60 s), the body parsers and the transformations (30 s each) found nothing. `go test -race` of all packages passed (with `-timeout 90m`; the engine package took 544 s and the operator package, because of the prefilter check, 527 s). M11 (no request content in the default output) and M21 (requests do not share state, also in 8 goroutines) are covered by tests that pass.
 
-**5. Documents.** M19 and M20 are amended in the main plan (sections 5.19 and 5.20; history in sections 11.16 to 11.20), and `context.md` and `docs/crs-4.30.0-ruleset.md` are updated.
+**5. Documents.** M19 and M20 are amended in the main plan (sections 5.19 and 5.20; history in sections 11.16 to 11.20), and `context.md` and `docs/engine/crs-4.30.0-ruleset.md` are updated.
 
 ## Result of the whole plan
 

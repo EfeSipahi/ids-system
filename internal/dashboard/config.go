@@ -4,7 +4,7 @@
 // setting of the IDS (V2). Its test tab analyses a request a user writes,
 // with the IDS's own engine, and keeps nothing of it: no record, no
 // setting, no log line with its content (S1–S4, C1 of
-// docs/development-plan-test-tab.md).
+// docs/dashboard/development-plan-test-tab.md).
 package dashboard
 
 import (
@@ -43,7 +43,7 @@ type Config struct {
 	// converted CRS tests, that the tab's picker offers (S4). Optional.
 	TestRequestsDir string `json:"test_requests_dir"`
 	// IDSConfig is the product configuration that ids-live runs (W12 of
-	// docs/development-plan-dashboard-control.md). The rule pages read
+	// docs/dashboard/development-plan-dashboard-control.md). The rule pages read
 	// the rules' text through it. Optional.
 	IDSConfig string `json:"ids_config"`
 	// MarksMaxAgeDays drops, once a day, the marks of alerts older than

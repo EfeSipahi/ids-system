@@ -10,7 +10,7 @@ import (
 	"testing"
 )
 
-// The socket has permission 0660 (docs/copy-format.md): only the IDS's
+// The socket has permission 0660 (docs/live/copy-format.md): only the IDS's
 // user and group may send copies.
 func TestSocketPermission(t *testing.T) {
 	path := filepath.Join(shortDir(t), "copy.sock")

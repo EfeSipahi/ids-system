@@ -1,7 +1,7 @@
 package dashboard
 
 // What the settings pages show (W3, W4 of
-// docs/development-plan-dashboard-control.md): the settings as the
+// docs/dashboard/development-plan-dashboard-control.md): the settings as the
 // configuration and the profiles write them, with the defaults of what
 // they leave out, so that a form can show and change each one.
 

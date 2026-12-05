@@ -23,7 +23,7 @@ type Line struct {
 
 // Rewrite writes the record files of dir again without the lines drop
 // chooses, for the dashboard's Records page (W19 of
-// docs/development-plan-dashboard-control.md): a run deleted, or every
+// docs/dashboard/development-plan-dashboard-control.md): a run deleted, or every
 // record older than a date. It holds the directory's lock, so it fails
 // with ErrInUse while a writer, such as ids-live, has it. A line that
 // can't be read is kept. A full file left with no request record is

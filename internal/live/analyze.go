@@ -31,7 +31,7 @@ type Analyzer struct {
 }
 
 // Use makes the copies analysed from now on use new rules, applications
-// and options (W13 of docs/development-plan-dashboard-control.md). A copy
+// and options (W13 of docs/dashboard/development-plan-dashboard-control.md). A copy
 // being analysed finishes with the ones it started with.
 func (a *Analyzer) Use(rules *engine.RuleSet, apps *profile.Set, parsing httpmodel.Options) {
 	a.mu.Lock()

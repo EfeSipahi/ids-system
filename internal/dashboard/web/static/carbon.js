@@ -1,5 +1,5 @@
 // The IBM Carbon web components the dashboard uses (Y1, Y3 of
-// docs/development-plan-dashboard-carbon.md): IBM's own files in carbon/,
+// docs/dashboard/development-plan-dashboard-carbon.md): IBM's own files in carbon/,
 // made by tools/carbon-fetch.sh. Each defines its <cds-…> elements; app.js,
 // which runs after this module, builds the pages with them.
 import "./carbon/ui-shell.min.js";

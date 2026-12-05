@@ -11,7 +11,7 @@ import (
 )
 
 // Raw HTTP text is how a person writes a request in the dashboard's test
-// tab (decision S3, docs/development-plan-test-tab.md): the request line,
+// tab (decision S3, docs/dashboard/development-plan-test-tab.md): the request line,
 // the headers, an empty line, and the body.
 //
 //	POST /login HTTP/1.1

@@ -26,7 +26,7 @@ type Config struct {
 	ParanoiaLevel int `json:"paranoia_level"`
 
 	// OwnRules is the file of the configuration's own rules, or "" for
-	// none (N2 of docs/development-plan-own-rules.md). It is loaded right
+	// none (N2 of docs/engine/development-plan-own-rules.md). It is loaded right
 	// before CRS's REQUEST-949 file, which adds up the score, and every
 	// rule in it must pass the check of own.go.
 	OwnRules string `json:"own_rules,omitempty"`
@@ -34,7 +34,7 @@ type Config struct {
 	// ReadFile reads the own-rules file, and the configuration's
 	// fingerprint reads its files through it. Nil reads them from disk; a
 	// caller that checks a file before writing it gives its own (W12 of
-	// docs/development-plan-dashboard-control.md).
+	// docs/dashboard/development-plan-dashboard-control.md).
 	ReadFile func(path string) ([]byte, error) `json:"-"`
 }
 

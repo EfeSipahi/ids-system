@@ -245,7 +245,7 @@ func NewProfile(res profile.Result) *Profile {
 // Analysed is what the output says about one analysed request: its record
 // and, when the configuration has applications, its application, its
 // profile result and what made it an alert. ids-offline prints it and the
-// dashboard's test tab shows it (docs/development-plan-test-tab.md).
+// dashboard's test tab shows it (docs/dashboard/development-plan-test-tab.md).
 type Analysed struct {
 	Record
 

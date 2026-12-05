@@ -80,7 +80,7 @@ Written: 24 October 2026. Approved by the user on the same day, with decisions U
 ## Decisions (approved 24 October 2026 as recommended)
 
 - **U1. Rule descriptions (P34).** Add an optional `msg` to every rule in the `start` record: the rule's `msg` text with macros left as written. The record schema stays 1, because the contract allows new optional fields.
-  - This touches `internal/engine` (RuleStatus), `internal/record` and `docs/records-format.md`.
+  - This touches `internal/engine` (RuleStatus), `internal/record` and `docs/records/records-format.md`.
   - **Recommend yes.** The rules page, the overview and the findings can then say what a rule does.
 - **U2. Rules page (P32).** **Recommend:** group by rule file into sections you can open and close. Each section heading shows the file, the group, the number of rules and the number fired. Sections with fired rules are open; a search opens the matching sections. The other option is plain paging.
 - **U3. Alert rows (P21).** **Recommend:** one line per row; the User-Agent goes to a tooltip and the detail page. The other option is to keep two lines.
@@ -176,10 +176,10 @@ Each stage ends with its tests passing and a short entry in the progress section
 1. **If U1 is approved:**
    - `RuleStatus.Msg` in `internal/engine/ruleset.go`, taken from the compiled rule's msg text (`compile.go`, case "msg");
    - `Rule.Msg` (`msg,omitempty`) in `internal/record/record.go` and `recorder.go`;
-   - the `rules` row in `docs/records-format.md`;
+   - the `rules` row in `docs/records/records-format.md`;
    - a test that 942100's description is the text in the CRS file.
 2. **Documents:**
-   - a new `docs/development-plan-dashboard-ui.md` with a progress section;
+   - a new `docs/dashboard/development-plan-dashboard-ui.md` with a progress section;
    - main plan history 11.24;
    - `context.md` and `docs/project-history.md`.
 
@@ -195,7 +195,7 @@ Each stage ends with its tests passing and a short entry in the progress section
 - **Only with U1:**
   - `internal/engine/ruleset.go` and `compile.go`;
   - `internal/record/record.go` and `recorder.go`;
-  - `docs/records-format.md`.
+  - `docs/records/records-format.md`.
 - **Reuse:**
   - `el()`, `chips()`, `card()`, `kv()`, `query()`, `same()`/`replace()` in `app.js`;
   - `groupOf()`/`fileGroup()` in `store.go`;

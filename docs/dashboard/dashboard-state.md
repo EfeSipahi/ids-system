@@ -2,7 +2,7 @@
 
 Written: 20 November 2026, with marks, roles and the change log (decisions G1–G6, [development-plan-marks-users.md](development-plan-marks-users.md)).
 
-The dashboard reads the IDS's record files ([records-format.md](records-format.md)) and never changes them. What it keeps itself is in its state folder, `state_dir` of `dashboard.json`: its users, its certificate, the log of logins, the change log and the marks. This document is the contract for those files, for backups and for tools that read them.
+The dashboard reads the IDS's record files ([records-format.md](../records/records-format.md)) and never changes them. What it keeps itself is in its state folder, `state_dir` of `dashboard.json`: its users, its certificate, the log of logins, the change log and the marks. This document is the contract for those files, for backups and for tools that read them.
 
 ```
 records/*.jsonl  ──read only──▶  ids-dashboard  ──writes──▶  dashboard-state/
@@ -85,7 +85,7 @@ One line per marked record per action (G2, G6). A record's newest line is its ma
 
 | Field | Content |
 | --- | --- |
-| `record` | The record's `id` ([records-format.md](records-format.md), section 4) |
+| `record` | The record's `id` ([records-format.md](../records/records-format.md), section 4) |
 | `verdict` | `not_reviewed`, `real_attack`, `expected`, `false_positive` or `undetermined` (G1). `not_reviewed` takes a mistaken verdict back |
 | `note` | Optional, at most 1,000 characters |
 | `user`, `time` | Who marked it, and when |

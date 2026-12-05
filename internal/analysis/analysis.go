@@ -1,7 +1,7 @@
 // Package analysis is the one analysis of a request that every input runs:
 // ids-offline for request files, ids-live for copies from a proxy, and the
 // dashboard's test tab for a request a person writes
-// (docs/development-plan-test-tab.md, stage 3). Keeping it in one place
+// (docs/dashboard/development-plan-test-tab.md, stage 3). Keeping it in one place
 // means the three can't give different results for the same request.
 package analysis
 

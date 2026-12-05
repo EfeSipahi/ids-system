@@ -419,7 +419,7 @@ Each stage's note says what was built, how it was checked, and the choices made 
       - a full file left without any request record after a deletion is removed;
       - export is open to every role, as every role sees the same records on the pages.
 7. Stage 7, the close.
-   1. Documents: `context.md`, the main plan (sections 11.34 and 11.35), `docs/project-history.md` (4.12), `docs/dashboard-state.md` (the new state files and settings), `docs/records-format.md` (`max_age_days`, a new run inside a file), `docs/copy-format.md` (`-watch`, `ids-live-ctl`), and a note at the top of `docs/dashboard-roadmap.md` on what this plan built and what is left.
+   1. Documents: `context.md`, the main plan (sections 11.34 and 11.35), `docs/project-history.md` (4.12), `docs/dashboard/dashboard-state.md` (the new state files and settings), `docs/records/records-format.md` (`max_age_days`, a new run inside a file), `docs/live/copy-format.md` (`-watch`, `ids-live-ctl`), and a note at the top of `docs/dashboard/dashboard-roadmap.md` on what this plan built and what is left.
    2. Checks of the whole, as section 4 asks:
       - `gofmt -l .` empty, `go vet ./...` and `go test ./...` pass;
       - `go test -race` passes for `record`, `live`, `ids-live`, `ids-offline`, `jsonedit`, `batch`, `config`, `profile` and `dashboard`;

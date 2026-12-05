@@ -2,7 +2,7 @@
 // keeps its keys in the order they were written, and the file is written
 // back as json.MarshalIndent writes it, with two spaces. The dashboard uses
 // it to change one setting of a configuration or a profile and leave the
-// rest of the file as it was (W12 of docs/development-plan-dashboard-control.md).
+// rest of the file as it was (W12 of docs/dashboard/development-plan-dashboard-control.md).
 package jsonedit
 
 import (

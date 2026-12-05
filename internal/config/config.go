@@ -70,7 +70,7 @@ func Load(path string) (*Product, error) {
 // as Load does; readFile reads each profile it names, and later the
 // own-rules file when the rules are loaded. It lets a caller
 // check a configuration and its profiles before writing them (W12 of
-// docs/development-plan-dashboard-control.md). The fingerprint of such a
+// docs/dashboard/development-plan-dashboard-control.md). The fingerprint of such a
 // configuration is that of raw and of the files on disk.
 func Parse(path string, raw []byte, readFile func(string) ([]byte, error)) (*Product, error) {
 	dec := json.NewDecoder(bytes.NewReader(raw))

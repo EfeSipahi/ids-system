@@ -177,7 +177,7 @@ The client address comes only from the connection: today the offline input's `re
 7. **Speed:** the cost of writing records next to `Evaluate` is measured and reported.
 8. **The usual checks:** `go vet`, `go test`, `go test -race`, and fuzzing of the record builder and the reader, the reader with broken lines included.
 9. **Documents:**
-   - a new `docs/records-format.md`: the record contract, also for webhook, syslog and MCP later;
+   - a new `docs/records/records-format.md`: the record contract, also for webhook, syslog and MCP later;
    - the main plan: A09, the M11 note, and history 11.23;
    - `context.md` and `docs/project-history.md`.
 
@@ -242,6 +242,6 @@ Notes on stage 5:
    - The engine package's tests read the product configuration with the strict engine loader, which refuses the `records` section added in stage 2. Stage 2 had run only the command's tests.
    - Secret values under four characters (a card code) were not removed from findings that hold the whole query or body.
 3. New documents:
-   - `docs/records-format.md`;
+   - `docs/records/records-format.md`;
    - main plan A09 and section 11.23;
    - `context.md`, `docs/project-history.md`, and the README of `testdata/requests/`.

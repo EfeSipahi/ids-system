@@ -35,7 +35,7 @@ Document role: Primary reference for current architecture decisions, implementat
 | Not yet implemented | The Nginx input, the response rules, the Go feature extractor and ONNX model, the decision mechanism, webhook and syslog alerts, learned profiles |
 | Approved decision count | M01–M21: 21 decisions; implementation status is tracked separately |
 | Open topics | A01–A11: 11 main topics, each potentially containing multiple subdecisions. Three ideas from the user, I1–I3: [section 6.15](#fikirler) |
-| Next step | The user's choice among: turning a false positive into an exception with a preview and a history, settings pages, more views, or the response rules (K8) and alerts by webhook and syslog; each with its decisions first. Marking alerts, users with roles and a change log (G1–G6) were built on 20 November 2026 (sections 11.31 and 11.32), following [docs/development-plan-marks-users.md](docs/development-plan-marks-users.md). The request test tab (S1–S4) was built the same day (sections 11.29 and 11.30). Then the response rules (K8) and alerts by webhook and syslog, which need their own decisions. `ids-offline` keeps its name (decided 19 November 2026). Live traffic through Caddy (A01, A08) was decided on 26 October 2026 (section 11.27), built on 18 November and closed on 19 November 2026 (section 11.28), following [docs/development-plan-proxy.md](docs/development-plan-proxy.md) |
+| Next step | The user's choice among: turning a false positive into an exception with a preview and a history, settings pages, more views, or the response rules (K8) and alerts by webhook and syslog; each with its decisions first. Marking alerts, users with roles and a change log (G1–G6) were built on 20 November 2026 (sections 11.31 and 11.32), following [docs/dashboard/development-plan-marks-users.md](dashboard/development-plan-marks-users.md). The request test tab (S1–S4) was built the same day (sections 11.29 and 11.30). Then the response rules (K8) and alerts by webhook and syslog, which need their own decisions. `ids-offline` keeps its name (decided 19 November 2026). Live traffic through Caddy (A01, A08) was decided on 26 October 2026 (section 11.27), built on 18 November and closed on 19 November 2026 (section 11.28), following [docs/live/development-plan-proxy.md](live/development-plan-proxy.md) |
 
 **For the next agent:** First verify the current status in this document against the relevant files. Then continue from the first unfinished step in section 7.4. The user wants numbered discussions, one decision at a time; do not finalize other proposals or begin application implementation without approval.
 
@@ -57,16 +57,16 @@ This section is based on reading existing files. While editing this document, we
 
 | Work | Status verified from files | Evidence |
 | --- | --- | --- |
-| Data | 1,000 HTTP records selected from CSIC 2010; 604 training, 197 validation, 199 test records | [Split record](../ids-model/data/processed/http-mini-splits-v1/split_report.json) |
-| Split policy | Content grouping; the old endpoint grouping is not used in the main experiment | [Data split report](../ids-model/reports/http-veri-ayrimi.md) |
-| Features | 16 basic + 5 pattern features extracted in Python, 21 in total; source metadata is not model input | [Extractor](../ids-model/scripts/extract_features.py), [feature report](../ids-model/reports/oznitelik-cikarici.md) |
-| Preprocessing | Constant-feature selection fitted only on training data; 18 of 21 features retained; invalid numeric values rejected; no scaling | [Training record](../ids-model/models/rf-baseline-v1/run.json) |
-| Model | A pipeline containing preprocessing and the trained Random Forest exists | [Model file](../ids-model/models/rf-baseline-v1/pipeline.joblib), [training code](../ids-model/scripts/train_random_forest.py) |
-| Validation | F1 72.53%; false positive rate 18.18% on 197 records | [Training record](../ids-model/models/rf-baseline-v1/run.json) |
-| Test | Fixed model evaluated on 199 records; F1 66.32%; false positive rate 28.00%; no retraining | [Test record](../ids-model/reports/rf-baseline-v1-test/test_report.json) |
-| Go product | No Go module/product engine in the inspected directories; architecture decisions are not implementation evidence | [Project summary](../ids-model/README.md), project file inventory |
-| CRS | Version 4.30.0 sources are available locally; downloading and inspecting them does not establish engine support | [CRS source directory](coreruleset-4.30.0) |
-| Rule demos | The 930110 and PL1/PL2 execution-order explanations are educational, not full engine tests | [930110 demo](reports/crs-930110-kural-demosu.md), [PL demo](reports/crs-pl1-pl2-calisma-sirasi.md) |
+| Data | 1,000 HTTP records selected from CSIC 2010; 604 training, 197 validation, 199 test records | [Split record](../../ids-model/data/processed/http-mini-splits-v1/split_report.json) |
+| Split policy | Content grouping; the old endpoint grouping is not used in the main experiment | [Data split report](../../ids-model/reports/http-veri-ayrimi.md) |
+| Features | 16 basic + 5 pattern features extracted in Python, 21 in total; source metadata is not model input | [Extractor](../../ids-model/scripts/extract_features.py), [feature report](../../ids-model/reports/oznitelik-cikarici.md) |
+| Preprocessing | Constant-feature selection fitted only on training data; 18 of 21 features retained; invalid numeric values rejected; no scaling | [Training record](../../ids-model/models/rf-baseline-v1/run.json) |
+| Model | A pipeline containing preprocessing and the trained Random Forest exists | [Model file](../../ids-model/models/rf-baseline-v1/pipeline.joblib), [training code](../../ids-model/scripts/train_random_forest.py) |
+| Validation | F1 72.53%; false positive rate 18.18% on 197 records | [Training record](../../ids-model/models/rf-baseline-v1/run.json) |
+| Test | Fixed model evaluated on 199 records; F1 66.32%; false positive rate 28.00%; no retraining | [Test record](../../ids-model/reports/rf-baseline-v1-test/test_report.json) |
+| Go product | No Go module/product engine in the inspected directories; architecture decisions are not implementation evidence | [Project summary](../../ids-model/README.md), project file inventory |
+| CRS | Version 4.30.0 sources are available locally; downloading and inspecting them does not establish engine support | [CRS source directory](../coreruleset-4.30.0) |
+| Rule demos | The 930110 and PL1/PL2 execution-order explanations are educational, not full engine tests | [930110 demo](../reports/crs-930110-kural-demosu.md), [PL demo](../reports/crs-pl1-pl2-calisma-sirasi.md) |
 
 ### 2.1. Pilot experiment: technical summary and limitations
 
@@ -717,7 +717,7 @@ This decision does not select worker counts, parallel execution of all layers, o
 <a id="a01"></a>
 ### 6.1. A01 — Proxy, TLS, and copy transfer
 
-**Status:** Partly decided on 26 October 2026, decisions T1–T12 (section 11.27), built following [docs/development-plan-proxy.md](docs/development-plan-proxy.md) and measured in a lab on 18 November 2026 (section 11.28). In short: Caddy with our own Go copier module; copies over a two-way Unix socket in our own frame format; request bodies copied while they stream, up to 12.5 MB; responses copied for text types up to 512 KB; the client IP only from Caddy; the application named in the Caddy configuration; bounded queues whose drops are counted; fail-open with gap records; Caddy terminates TLS, and keys never reach the IDS. Still open: the details of the second input, Nginx `mirror`; the Nginx module and its language (C or Rust); a TCP option with TLS and authentication; records from several machines.
+**Status:** Partly decided on 26 October 2026, decisions T1–T12 (section 11.27), built following [docs/live/development-plan-proxy.md](live/development-plan-proxy.md) and measured in a lab on 18 November 2026 (section 11.28). In short: Caddy with our own Go copier module; copies over a two-way Unix socket in our own frame format; request bodies copied while they stream, up to 12.5 MB; responses copied for text types up to 512 KB; the client IP only from Caddy; the application named in the Caddy configuration; bounded queues whose drops are counted; fail-open with gap records; Caddy terminates TLS, and keys never reach the IDS. Still open: the details of the second input, Nginx `mirror`; the Nginx module and its language (C or Rust); a TCP option with TLS and authentication; records from several machines.
 
 **Known / approved basis:** M02 and M09 approve an existing reverse proxy, TLS termination, and request-copy analysis that does not hold up the application.
 
@@ -756,7 +756,7 @@ This decision does not select worker counts, parallel execution of all layers, o
 <a id="a04"></a>
 ### 6.4. A04 — Manually defined application profiles
 
-**Status:** Decided by the user on 25 October 2026, decisions F1–F11 (section 11.25), and built the same day following [docs/development-plan-profiles.md](docs/development-plan-profiles.md) (section 11.26); the profile contract is [docs/profile-format.md](docs/profile-format.md). Learned profiles stay for a later step. In short: JSON profiles read strictly with the standard library; one file per application, chosen by the application that receives the request (host and path prefix offline, the proxy route later), never by a client header; an allow list of endpoints, parameters, cookies and headers; per-application rule exceptions applied per request on one shared rule set; a paranoia level per application; a broken profile stops the start, a missing one means CRS only.
+**Status:** Decided by the user on 25 October 2026, decisions F1–F11 (section 11.25), and built the same day following [docs/engine/development-plan-profiles.md](engine/development-plan-profiles.md) (section 11.26); the profile contract is [docs/engine/profile-format.md](engine/profile-format.md). Learned profiles stay for a later step. In short: JSON profiles read strictly with the standard library; one file per application, chosen by the application that receives the request (host and path prefix offline, the proxy route later), never by a client header; an allow list of endpoints, parameters, cookies and headers; per-application rule exceptions applied per request on one shared rule set; a paranoia level per application; a broken profile stops the start, a missing one means CRS only.
 
 **Known / approved basis:** M06/M07: application settings are separate; no automatic traffic learning initially. M11: profiles may identify sensitive fields.
 
@@ -821,7 +821,7 @@ This decision does not select worker counts, parallel execution of all layers, o
 <a id="a09"></a>
 ### 6.9. A09 — Sensitive data, records, access, and retention
 
-**Status:** Partly decided; the decided part is built. Records, alerts, and the dashboard: decisions R1–R7 and V1–V7 of 23 October 2026 (section 11.22), implemented the same day (section 11.23); the record format is in `docs/records-format.md`. Still open: sensitive fields per application (with A04), how long marks keep a client address (C6 of the marks plan), and what a block record contains (with K4). Roles were decided on 20 November 2026 (G3, section 11.31): viewer, analyst and admin.
+**Status:** Partly decided; the decided part is built. Records, alerts, and the dashboard: decisions R1–R7 and V1–V7 of 23 October 2026 (section 11.22), implemented the same day (section 11.23); the record format is in `docs/records/records-format.md`. Still open: sensitive fields per application (with A04), how long marks keep a client address (C6 of the marks plan), and what a block record contains (with K4). Roles were decided on 20 November 2026 (G3, section 11.31): viewer, analyst and admin.
 
 **Known / approved basis:** M11: actual content is analyzed; recorded values are masked or omitted; no complete raw-request recording by default.
 
@@ -917,7 +917,7 @@ The user added these ideas to the plan, I1 and I2 on 16 October 2026 and I3 on 2
 
 1. **Decided by the user on 25 October 2026 (F10):** they are corrected by hand now, with the profile work. The CSIC profile is the first profile and its test. It is written from the training normal records only (301) and measured on the validation and test records; 932200, 932236 and 932240 are examined first.
 2. **A condition for either way:** once the rules are adjusted to the CSIC normal records, those records no longer measure false positives independently, in the same way as the already observed ML test set (section 2.1, item 5). Measuring the false-positive rate afterwards needs other normal traffic (A07).
-3. **Done on 25 October 2026** ([docs/development-plan-profiles.md](docs/development-plan-profiles.md), notes 17–18). `profiles/csic-shop.json` and `configs/csic-shop.json`, written from the 301 training normal records, run the shop at level 2. They have three exceptions accepted by the user: `crs_validate_utf8_encoding` = 0, `restricted_headers_extended` = "", and 932350 skipping the parameter names `pwd` and `id`. 932200, 932236 and 932240 were examined and kept. On the test records, false alarms went from 30 of 100 (rules alone, level 1) to 3 of 100. The rules flag 30 of 99 anomalous records, and 74 of 99 are flagged by the rules or have a profile finding. Coraza gives the same results with the exceptions written in SecLang. Training was tuned; validation and test were measured once.
+3. **Done on 25 October 2026** ([docs/engine/development-plan-profiles.md](engine/development-plan-profiles.md), notes 17–18). `profiles/csic-shop.json` and `configs/csic-shop.json`, written from the 301 training normal records, run the shop at level 2. They have three exceptions accepted by the user: `crs_validate_utf8_encoding` = 0, `restricted_headers_extended` = "", and 932350 skipping the parameter names `pwd` and `id`. 932200, 932236 and 932240 were examined and kept. On the test records, false alarms went from 30 of 100 (rules alone, level 1) to 3 of 100. The rules flag 30 of 99 anomalous records, and 74 of 99 are flagged by the rules or have a profile finding. Coraza gives the same results with the exceptions written in SecLang. Training was tuned; validation and test were measured once.
 
 **I3 — An installer, and setup from the dashboard.** Raised by the user on 26 October 2026, during the proxy decisions: once everything is done, setting the parts up should be an installation process together with the web dashboard. To be discussed; nothing is decided.
 
@@ -1002,18 +1002,18 @@ Product documents and CRS sources are in `ids-system`. Links to ML sources point
 | Source | Role and interpretation |
 | --- | --- |
 | [This main plan](ids-system-plan-phaze1.md) | Current architecture choices and open-decision index; not a substitute for implementation evidence |
-| [README](../ids-model/README.md) | Python pilot, environment, and results summary; not the full product goal |
-| [Split record](../ids-model/data/processed/http-mini-splits-v1/split_report.json) and [split report](../ids-model/reports/http-veri-ayrimi.md) | Current pilot split; “not yet trained” describes the historical split-preparation stage |
-| [Training record](../ids-model/models/rf-baseline-v1/run.json), [first training report](../ids-model/reports/ilk-random-forest.md), and [pipeline](../ids-model/models/rf-baseline-v1/pipeline.joblib) | Model/preprocessing, parameter, and validation evidence; the test flag describes the training stage |
-| [Test record](../ids-model/reports/rf-baseline-v1-test/test_report.json) and [test explanation](../ids-model/reports/rf-baseline-v1-test/README.md) | Evidence of the subsequent fixed-model test; explicitly states that the model did not retrain |
-| [Feature report](../ids-model/reports/oznitelik-cikarici.md) and [extractor code](../ids-model/scripts/extract_features.py) | Existing Python feature calculation; not evidence that Go product scope is implemented |
-| [Training walkthrough](../ids-model/reports/random-forest-egitim-sureci.md) and [notebook](../ids-model/notebooks/04_ilk_random_forest.ipynb) | Educational explanation of the pilot |
+| [README](../../ids-model/README.md) | Python pilot, environment, and results summary; not the full product goal |
+| [Split record](../../ids-model/data/processed/http-mini-splits-v1/split_report.json) and [split report](../../ids-model/reports/http-veri-ayrimi.md) | Current pilot split; “not yet trained” describes the historical split-preparation stage |
+| [Training record](../../ids-model/models/rf-baseline-v1/run.json), [first training report](../../ids-model/reports/ilk-random-forest.md), and [pipeline](../../ids-model/models/rf-baseline-v1/pipeline.joblib) | Model/preprocessing, parameter, and validation evidence; the test flag describes the training stage |
+| [Test record](../../ids-model/reports/rf-baseline-v1-test/test_report.json) and [test explanation](../../ids-model/reports/rf-baseline-v1-test/README.md) | Evidence of the subsequent fixed-model test; explicitly states that the model did not retrain |
+| [Feature report](../../ids-model/reports/oznitelik-cikarici.md) and [extractor code](../../ids-model/scripts/extract_features.py) | Existing Python feature calculation; not evidence that Go product scope is implemented |
+| [Training walkthrough](../../ids-model/reports/random-forest-egitim-sureci.md) and [notebook](../../ids-model/notebooks/04_ilk_random_forest.ipynb) | Educational explanation of the pilot |
 | Old technology draft (deleted by the user) | Discussion draft; M12–M14 supersede the Python-core/live-Python-service direction. NGINX, SQLite, Compose, and similar proposals were not automatically selected |
-| [Initial ML-stage plan](../ids-model/ids-ilk-asama-plani.md) | Plan for an earlier experimental stage, not the current product implementation sequence |
-| [Go learning and WAF study plan](ids-go-ogrenme-ve-waf-inceleme-plani.md) | Learning resource, not evidence of architecture selection or completed development |
-| [CRS ruleset reference](docs/crs-4.30.0-ruleset.md) | Description of the CRS files, rule counts, and our scope; not evidence of engine support |
-| [CRS 4.30.0 sources](coreruleset-4.30.0) | Local version reference; original rules are preserved. Available sources do not establish full support |
-| [930110 demo](reports/crs-930110-kural-demosu.md) and [PL1/PL2 demo](reports/crs-pl1-pl2-calisma-sirasi.md) | Educational execution walkthroughs. Any statement that PL has not been selected describes the stage before M20 |
+| [Initial ML-stage plan](../../ids-model/ids-ilk-asama-plani.md) | Plan for an earlier experimental stage, not the current product implementation sequence |
+| [Go learning and WAF study plan](learning/ids-go-ogrenme-ve-waf-inceleme-plani.md) | Learning resource, not evidence of architecture selection or completed development |
+| [CRS ruleset reference](engine/crs-4.30.0-ruleset.md) | Description of the CRS files, rule counts, and our scope; not evidence of engine support |
+| [CRS 4.30.0 sources](../coreruleset-4.30.0) | Local version reference; original rules are preserved. Available sources do not establish full support |
+| [930110 demo](../reports/crs-930110-kural-demosu.md) and [PL1/PL2 demo](../reports/crs-pl1-pl2-calisma-sirasi.md) | Educational execution walkthroughs. Any statement that PL has not been selected describes the stage before M20 |
 
 **Precedence:** Read current architecture choices from approved decisions in this document; verify what the application actually does from code and relevant experiment records. A newer file does not invalidate all older records: for example, the test report does not change training settings but complements the training record with a later evaluation. Update this document if the user makes a newer explicit decision.
 
@@ -1056,7 +1056,7 @@ When a decision is approved, update its M ID, related A record, and index togeth
 
 ### 11.3. Separating product and ML directories — 4 October 2026
 
-At the user's request, product development was separated into `/home/esip/Documents/ids-system`. The main plan, Go/WAF learning plan, two CRS demo reports, CRS 4.30.0 sources and ZIP archive, [project introduction form](proje-dersi-tanitim-formu-2026-doldurulmus.docx), and the interrupted Go download under `.tools` were moved there. `.tools/downloads/go1.27.1.linux-amd64.tar.gz.part` is an incomplete archive, not an installed Go toolchain or usable dependency. The download was not resumed.
+At the user's request, product development was separated into `/home/esip/Documents/ids-system`. The main plan, Go/WAF learning plan, two CRS demo reports, CRS 4.30.0 sources and ZIP archive, [project introduction form](../proje-dersi-tanitim-formu-2026-doldurulmus.docx), and the interrupted Go download under `.tools` were moved there. `.tools/downloads/go1.27.1.linux-amd64.tar.gz.part` is an incomplete archive, not an installed Go toolchain or usable dependency. The download was not resumed.
 
 Data, Python training/feature-extraction code, the model, notebooks, ML reports, and the Python environment remained in `ids-model`. The current main plan exists only in `ids-system`. M01–M20 and M21's proposal status were unchanged. At the time of the move, `context.md` had not yet been created, as requested by the user.
 
@@ -1072,7 +1072,7 @@ The user subsequently requested a short `context.md`, which was created, and the
 
 1. The main plan file was renamed by the user to `ids-system-plan-phaze1.md`; the self-link in section 9 and the link in `context.md` were updated. Mentions of the old name in historical text were left as written.
 2. M21 was approved and recorded; the first-rule subquestion of A11 was resolved for the first engine. Section 7.4 records the development order.
-3. The local CRS copy was compared with the official `v4.30.0` source archive using `diff -rq`; there were no differences. A ruleset reference was written to `docs/crs-4.30.0-ruleset.md`.
+3. The local CRS copy was compared with the official `v4.30.0` source archive using `diff -rq`; there were no differences. A ruleset reference was written to `docs/engine/crs-4.30.0-ruleset.md`.
 4. The two demo reports linked under `reports/` in sections 2 and 9 are not present in the directory on this date. The links were left unchanged.
 5. Go module `github.com/EfeSipahi/ids-system` was created and the `internal/seclang` parser was implemented with tests against the original CRS files. No rule is executed yet.
 
@@ -1125,7 +1125,7 @@ The user subsequently requested a short `context.md`, which was created, and the
 
 ### 11.11. Rule-layer development plan and its stage 1 — 11 October 2026
 
-1. A development plan for the rule layer was written at the user's request: [docs/development-plan-rule-layer.md](docs/development-plan-rule-layer.md). It has eight stages and six decisions for the user (D1–D6). Progress is tracked in section 8 of that document, not here.
+1. A development plan for the rule layer was written at the user's request: [docs/engine/development-plan-rule-layer.md](engine/development-plan-rule-layer.md). It has eight stages and six decisions for the user (D1–D6). Progress is tracked in section 8 of that document, not here.
 2. The user started stage 1 without changing the stage order. The plan's other stages and decisions D1–D4 are not approved by that; each stage waits for its decision.
 3. Stage 1 (test harness) is done: a converter for CRS regression tests, the converted tests of all 51 PL1 rules (687 tests), and a per-rule summary in `ids-offline`. Baseline: 130 passed, 495 failed, 62 not inspected; the two active rules have no failed test.
 4. Findings recorded in that plan: every `@rx` pattern of files 930, 941, and 942 compiles with Go's `regexp`; five patterns in file 942 name bytes above 0x7F and need a matching decision; of the 687 tests, 49 use an XML body, 15 JSON, and 3 multipart.
@@ -1140,7 +1140,7 @@ The user subsequently requested a short `context.md`, which was created, and the
 
 ### 11.13. Decisions for the rule-layer plan — 11 October 2026
 
-The user decided the open points of [docs/development-plan-rule-layer.md](docs/development-plan-rule-layer.md) together, so that stages 3 to 8 can be worked through in a row:
+The user decided the open points of [docs/engine/development-plan-rule-layer.md](engine/development-plan-rule-layer.md) together, so that stages 3 to 8 can be worked through in a row:
 
 1. **libinjection (A11):** `@detectSQLi` and `@detectXSS` use the Go port `github.com/corazawaf/libinjection-go`. It becomes the first dependency of the IDS module. M15 allows underlying libraries to be chosen rather than written.
 2. **XML (M17):** amended; see the M17 record.
@@ -1151,7 +1151,7 @@ The user decided the open points of [docs/development-plan-rule-layer.md](docs/d
 
 ### 11.14. Rule layer complete for the Phase 1 scope — 11 October 2026
 
-The rule-layer plan ([docs/development-plan-rule-layer.md](docs/development-plan-rule-layer.md)) was worked through in one day after the user made its decisions (section 11.13). Details and numbers are in section 8 of that plan; this is the summary.
+The rule-layer plan ([docs/engine/development-plan-rule-layer.md](engine/development-plan-rule-layer.md)) was worked through in one day after the user made its decisions (section 11.13). Details and numbers are in section 8 of that plan; this is the summary.
 
 1. **What runs:** the unmodified CRS 4.30.0 files `crs-setup`, 901, 930, 941, 942, 949, and 999. 179 of their 186 rules are active. The 51 PL1 detection rules for path traversal and file access, XSS, and SQL injection all run.
 2. **Acceptance:** all 687 CRS regression tests of those 51 rules pass.
@@ -1228,7 +1228,7 @@ Committed and pushed to GitHub on 11 October 2026.
 | K10 | Hand-written profiles come after records |
 | K11 | Working rhythm for the rule work. Changed by the user on the same day to: one plan at a time, stop after each |
 
-The work is described in [docs/development-plan-all-request-rules.md](docs/development-plan-all-request-rules.md): six plans, A to F, with the goal that all 5,073 convertible request-side CRS tests pass.
+The work is described in [docs/engine/development-plan-all-request-rules.md](engine/development-plan-all-request-rules.md): six plans, A to F, with the goal that all 5,073 convertible request-side CRS tests pass.
 
 **Plan A, done on 12 October 2026:** the paranoia-level option, rule file 913, and the tests of files 913, 930, 941, and 942 at all levels. 1,388 of 1,388 tests pass at level 4; the levels switch rules on and off as CRS intends; results agree with Coraza on 2,694 requests at level 1 and at level 4. Details are in the progress section of that plan.
 
@@ -1236,7 +1236,7 @@ The work is described in [docs/development-plan-all-request-rules.md](docs/devel
 
 ### 11.17. Plan B of the request-rule plan — 12 October 2026
 
-Plan B of [docs/development-plan-all-request-rules.md](docs/development-plan-all-request-rules.md) is done: thirteen request variables (among them `REQUEST_METHOD`, `REQUEST_LINE`, `REQUEST_URI`, `REQUEST_BODY`), the operators `@gt`, `@within`, `@beginsWith`, `@endsWith`, `@unconditionalMatch`, the transformation `length`, macros for request variables, macros in `setvar` names, and patterns on TX variables. Rule files 911, 931, 943, and 944 are loaded.
+Plan B of [docs/engine/development-plan-all-request-rules.md](engine/development-plan-all-request-rules.md) is done: thirteen request variables (among them `REQUEST_METHOD`, `REQUEST_LINE`, `REQUEST_URI`, `REQUEST_BODY`), the operators `@gt`, `@within`, `@beginsWith`, `@endsWith`, `@unconditionalMatch`, the transformation `length`, macros for request variables, macros in `setvar` names, and patterns on TX variables. Rule files 911, 931, 943, and 944 are loaded.
 
 1. **Result:** 2,661 of 2,661 CRS tests of the eight finished rule files pass at level 4; results agree with Coraza on 3,967 requests at level 1 and at level 4.
 2. **`REQUEST_BODY` (touches M17 and A02):** a body that is a form, or of a type without a reader such as `text/plain`, is given to the rules as one text. This follows ModSecurity with the CRS defaults (rule 901340). A `text/plain` body is thereby inspected by the rules that read `REQUEST_BODY`; it is not split into parameters.
@@ -1338,11 +1338,11 @@ Open: whether the CSIC false positives are corrected by hand with the profile wo
 
 ### 11.23. Records, alerts, and the dashboard built — 23 October 2026
 
-The user approved the development plan ([docs/development-plan-records-dashboard.md](docs/development-plan-records-dashboard.md)) and asked for it to be done in one move. All five stages were done the same day.
+The user approved the development plan ([docs/dashboard/development-plan-records-dashboard.md](dashboard/development-plan-records-dashboard.md)) and asked for it to be done in one move. All five stages were done the same day.
 
 **What exists now:**
 
-1. **Records** (`internal/record`): `ids-offline` writes JSON Lines records when the product configuration has a `records` section (it now has one) or `-records DIR` is given. The format, masking, and known limits are in [docs/records-format.md](docs/records-format.md), the contract for the dashboard and for the webhook, syslog, and MCP readers that come later.
+1. **Records** (`internal/record`): `ids-offline` writes JSON Lines records when the product configuration has a `records` section (it now has one) or `-records DIR` is given. The format, masking, and known limits are in [docs/records/records-format.md](records/records-format.md), the contract for the dashboard and for the webhook, syslog, and MCP readers that come later.
 2. **Alerts:** a request record with `"alert": true` when the score reaches the CRS threshold, labelled `"rule layer only"` (R2). The text output says `ALERT (rule layer only)`.
 3. **Dashboard** (`cmd/ids-dashboard`, `internal/dashboard`): login, overview, alerts, alert detail, rules, and engine pages over a read-only JSON API, refreshed every 5 seconds. It uses the Go standard library only, and the HTTPS, login, session, and cross-origin rules of V5.
 4. **Product configuration** (`internal/config`): the engine settings plus the optional `records` section, and the configuration fingerprint (R7). The engine's own `LoadConfig` stays strict for engine-only files.
@@ -1377,7 +1377,7 @@ The user approved the development plan ([docs/development-plan-records-dashboard
 2. Chart bars have round widths, so they start on round times.
 3. A page is redrawn only when its data changed, so an open table or a tooltip is not reset every 5 seconds.
 
-**Known limits** (in `docs/records-format.md`):
+**Known limits** (in `docs/records/records-format.md`):
 
 1. A secret in the path is recorded.
 2. A secret transformed by a rule, or captured in part, can remain in a finding at a place that is not secret.
@@ -1405,7 +1405,7 @@ The user asked for the dashboard to be opened in a browser, every page checked, 
 | U7 | A theme switch (System, Light, Dark), kept in the browser |
 | U8 | After logging in, the user returns to the page they were on. `next` must be a local path, so the login can't send anyone to another site |
 
-**Done** the same day, following [docs/development-plan-dashboard-ui.md](docs/development-plan-dashboard-ui.md) (seven stages; notes and checks in its Progress section):
+**Done** the same day, following [docs/dashboard/development-plan-dashboard-ui.md](dashboard/development-plan-dashboard-ui.md) (seven stages; notes and checks in its Progress section):
 
 1. **Every page:**
    - the header box lines up with the content;
@@ -1461,13 +1461,13 @@ The user asked for the dashboard to be opened in a browser, every page checked, 
 
 **Decided by the user (24 October 2026):** U2 opened every section that has a fired rule, 15 of 18 on the demo records, so the rules page was still 17,325 px. **All sections now start closed**; a filter or search opens the matching ones. The page is 1,581 px.
 
-**Second check, same day.** The user reported that problems persisted. A new browser round with screenshots of every page found more, all fixed: cut attack-group chips (now whole chips with "+N"), alert filters on two rows, rules filters not kept in the address, rule columns jumping between sections, chart labels on uneven times, and categories that did not add up to the score (CRS files 911, 913, 922 and most of 920 raise only the total; shown as "No category"). Details: [docs/development-plan-dashboard-ui.md](docs/development-plan-dashboard-ui.md), note 5.
+**Second check, same day.** The user reported that problems persisted. A new browser round with screenshots of every page found more, all fixed: cut attack-group chips (now whole chips with "+N"), alert filters on two rows, rules filters not kept in the address, rule columns jumping between sections, chart labels on uneven times, and categories that did not add up to the score (CRS files 911, 913, 922 and most of 920 raise only the total; shown as "No category"). Details: [docs/dashboard/development-plan-dashboard-ui.md](dashboard/development-plan-dashboard-ui.md), note 5.
 
 **Next in the order:** hand-written application profiles (A04), whose decisions come first.
 
 ### 11.25. Decisions on hand-written application profiles (A04) — 25 October 2026
 
-The UI work of 24 October was committed (`dbc6338`). The user then discussed the profile decisions one by one and approved the plan [docs/development-plan-profiles.md](docs/development-plan-profiles.md).
+The UI work of 24 October was committed (`dbc6338`). The user then discussed the profile decisions one by one and approved the plan [docs/engine/development-plan-profiles.md](engine/development-plan-profiles.md).
 
 **Decisions:**
 
@@ -1499,7 +1499,7 @@ The UI work of 24 October was committed (`dbc6338`). The user then discussed the
 
 ### 11.26. Application profiles built; the CSIC shop's profile — 25 October 2026
 
-All eight stages of [docs/development-plan-profiles.md](docs/development-plan-profiles.md) were done the same day; its notes 1–18 hold the details. The profile contract is [docs/profile-format.md](docs/profile-format.md).
+All eight stages of [docs/engine/development-plan-profiles.md](engine/development-plan-profiles.md) were done the same day; its notes 1–18 hold the details. The profile contract is [docs/engine/profile-format.md](engine/profile-format.md).
 
 **What exists now:**
 
@@ -1532,7 +1532,7 @@ All eight stages of [docs/development-plan-profiles.md](docs/development-plan-pr
 
 ### 11.27. Decisions on live traffic through Caddy (A01) — 26 October 2026
 
-The profile work was committed (`68b42c8`, `71ffe71`). The proxy research followed, and the user discussed its decisions one by one. The plan is [docs/development-plan-proxy.md](docs/development-plan-proxy.md); its section "Research behind T1 and T2" holds the comparison and the measurements.
+The profile work was committed (`68b42c8`, `71ffe71`). The proxy research followed, and the user discussed its decisions one by one. The plan is [docs/live/development-plan-proxy.md](live/development-plan-proxy.md); its section "Research behind T1 and T2" holds the comparison and the measurements.
 
 **Decisions:**
 
@@ -1568,7 +1568,7 @@ The profile work was committed (`68b42c8`, `71ffe71`). The proxy research follow
 
 ### 11.28. Live traffic through Caddy built and measured — 18–19 November 2026
 
-Stages 4–8 of [docs/development-plan-proxy.md](docs/development-plan-proxy.md) were done on 18 and 19 November 2026, after stages 1–3 on 26 October; the plan's notes 4–8 hold the details and every measurement. The contracts are [docs/copy-format.md](docs/copy-format.md) (the frames, and how to set up both sides) and [docs/records-format.md](docs/records-format.md) (schema 1, with new optional fields and the `gap` record). On 17 November the work moved to a second machine: Fedora 44 in WSL2, with 4 CPUs of an Intel Core i5-9400F.
+Stages 4–8 of [docs/live/development-plan-proxy.md](live/development-plan-proxy.md) were done on 18 and 19 November 2026, after stages 1–3 on 26 October; the plan's notes 4–8 hold the details and every measurement. The contracts are [docs/live/copy-format.md](live/copy-format.md) (the frames, and how to set up both sides) and [docs/records/records-format.md](records/records-format.md) (schema 1, with new optional fields and the `gap` record). On 17 November the work moved to a second machine: Fedora 44 in WSL2, with 4 CPUs of an Intel Core i5-9400F.
 
 **What exists now:**
 
@@ -1605,7 +1605,7 @@ Stages 4–8 of [docs/development-plan-proxy.md](docs/development-plan-proxy.md)
 
 ### 11.29. Decisions on a request test tab in the dashboard — 19 November 2026
 
-Before alert marking and users, the user asked for a tab where they write a request themselves and see how the rules behave. The CRS project's sandbox, Coraza's Playground and Cloudflare's Trace offer the same kind of tool. The plan is [docs/development-plan-test-tab.md](docs/development-plan-test-tab.md).
+Before alert marking and users, the user asked for a tab where they write a request themselves and see how the rules behave. The CRS project's sandbox, Coraza's Playground and Cloudflare's Trace offer the same kind of tool. The plan is [docs/dashboard/development-plan-test-tab.md](dashboard/development-plan-test-tab.md).
 
 **Decisions:**
 
@@ -1620,7 +1620,7 @@ Before alert marking and users, the user asked for a tab where they write a requ
 
 ### 11.30. The request test tab built — 19 November 2026
 
-All five stages of [docs/development-plan-test-tab.md](docs/development-plan-test-tab.md) were done the same day; its notes 1–5 hold the details.
+All five stages of [docs/dashboard/development-plan-test-tab.md](dashboard/development-plan-test-tab.md) were done the same day; its notes 1–5 hold the details.
 
 **What exists now:**
 
@@ -1642,7 +1642,7 @@ All five stages of [docs/development-plan-test-tab.md](docs/development-plan-tes
 
 ### 11.31. Decisions on marking alerts, users with roles, and a change log — 20 November 2026
 
-The first part of extending the dashboard beyond reading. The plan is [docs/development-plan-marks-users.md](docs/development-plan-marks-users.md); its context names what Elastic Security, Microsoft Sentinel and NIST SP 800-63B-4 do.
+The first part of extending the dashboard beyond reading. The plan is [docs/dashboard/development-plan-marks-users.md](dashboard/development-plan-marks-users.md); its context names what Elastic Security, Microsoft Sentinel and NIST SP 800-63B-4 do.
 
 **Decisions:**
 
@@ -1659,7 +1659,7 @@ The first part of extending the dashboard beyond reading. The plan is [docs/deve
 
 ### 11.32. Marks, users with roles and the change log built — 20 November 2026
 
-All five stages of [docs/development-plan-marks-users.md](docs/development-plan-marks-users.md) were done the same day; its notes 1–5 hold the details. The state folder's files are described in [docs/dashboard-state.md](docs/dashboard-state.md).
+All five stages of [docs/dashboard/development-plan-marks-users.md](dashboard/development-plan-marks-users.md) were done the same day; its notes 1–5 hold the details. The state folder's files are described in [docs/dashboard/dashboard-state.md](dashboard/dashboard-state.md).
 
 **What exists now:**
 
@@ -1673,7 +1673,7 @@ All five stages of [docs/development-plan-marks-users.md](docs/development-plan-
 
 ### 11.43. A rule sandbox — 28 November 2026
 
-The user found the Test tab "so pale" and asked for "a little trying sandbox": rules added from the Rules tab, mixed, and tried against requests "to see how they work", with an extensive plan first. The plan, [docs/development-plan-rule-sandbox.md](docs/development-plan-rule-sandbox.md), has sixteen questions, X1–X16; on 28 November 2026 the user took every recommendation at once and said not to stop between stages:
+The user found the Test tab "so pale" and asked for "a little trying sandbox": rules added from the Rules tab, mixed, and tried against requests "to see how they work", with an extensive plan first. The plan, [docs/dashboard/development-plan-rule-sandbox.md](dashboard/development-plan-rule-sandbox.md), has sixteen questions, X1–X16; on 28 November 2026 the user took every recommendation at once and said not to stop between stages:
 
 1. X1–X3: the Test tab grows into a Sandbox, its one-request test kept; a mix holds CRS rules, own rules on disk and pending, and draft rules written only in the sandbox; a new mix starts from the IDS's rules, empty, or one attack file.
 2. X4–X5: every rule in a mix runs whatever its level; the setup, common exceptions, level gates and score always run, and the two 922 rules that need another bring it.
@@ -1681,6 +1681,14 @@ The user found the Test tab "so pale" and asked for "a little trying sandbox": r
 4. X9–X11: a run shows each request with the mix and with the IDS's rules, the rules' counts, the score's build-up and a trace of why each rule did or did not match (an engine change, off unless asked); a mix tries the threshold, CRS settings and exceptions.
 5. X12–X15: a mix can be proposed as pending changes; Analyse files can run a mix; rules that combine other rules wait for a plan of their own; analysts and admins use it.
 6. X16: the stages follow each other, each committed when done; nothing is pushed until the user says so.
+
+### 11.45. The documents in sections — 6 December 2026
+
+The user asked for the documents to be kept section by section, "for example for dashboard lets make dashboard file and put dashboard about docs over there", and for the plans in the repository's root to be checked too. Decided by the user the same day, as recommended: folders by area. `docs/dashboard/` (9 documents), `docs/engine/` (6), `docs/live/` (2), `docs/records/` (1) and `docs/learning/` (2, with the Turkish Go and WAF study plan from the root); this main plan and the project history in `docs/` itself; only `CLAUDE.md` and `context.md` stay in the root, where a session starts. Choices made in the work, approved by the user the same day: the files keep their names and only change folder, and `docs/README.md` lists every section.
+
+The 21 files were moved with `git mv`, and every reference was rewritten by a script: links in the documents, mentions of their paths in prose, Go comments, `tools/`, `scripts/ids-live-ctl`, a sentence of the dashboard's Profile tab, and the header of new own-rules files. This plan's links to files outside the repository (`../ids-model`, an old `reports/` folder, a course form) point where they did before. Checked: all 167 links of the documents, of which only those 26 outside links do not open on this machine, as before; no old path left outside CRS's and Carbon's own files; `go vet ./...` and `go test ./...` pass.
+
+Left for the user: the Turkish study plan has been in `.gitignore` since 4 October 2026 ("Some unimportand files deleted"), yet git still tracks it.
 
 ### 11.44. The rule sandbox built — 28 November 2026
 
@@ -1712,7 +1720,7 @@ Left for later, with a plan of its own (X14): rules that combine other rules (th
 
 ### 11.42. The Test tab's CRS rule picker — 24 November 2026
 
-The user found it confusing that choosing a CRS rule on the Test tab loaded its first test by itself, and asked to test every test, of one rule or of all rules. Every request the tab runs already goes through all rules of the chosen configuration; the CRS fields only load a ready request and its expected rule, and running many tests is what Analyse files does. One question, S5 of [docs/development-plan-test-tab.md](docs/development-plan-test-tab.md), with three options (a link to Analyse files, a second runner on the Test tab, no automatic loading only); the user chose the first on 24 November 2026.
+The user found it confusing that choosing a CRS rule on the Test tab loaded its first test by itself, and asked to test every test, of one rule or of all rules. Every request the tab runs already goes through all rules of the chosen configuration; the CRS fields only load a ready request and its expected rule, and running many tests is what Analyse files does. One question, S5 of [docs/dashboard/development-plan-test-tab.md](dashboard/development-plan-test-tab.md), with three options (a link to Analyse files, a second runner on the Test tab, no automatic loading only); the user chose the first on 24 November 2026.
 
 Built the same day: choosing a CRS rule lists its tests and loads none; a link under the pickers runs all the rule's tests, or all rules' tests, on Analyse files with the tab's configuration, level and application, chosen there and run when Analyse is pressed. Two older defects of Analyse files were found and corrected on the way: its summary table showed its row beside its header, and a chosen file in its list was not marked. The plan's S5 section says how it was checked. Choices the question did not settle, approved by the user on 5 December 2026 as recommended:
 
@@ -1724,7 +1732,7 @@ Committed on 24 November 2026 (d45ad19).
 
 ### 11.41. Own rules on the Test tab — 24 November 2026
 
-The user found that the Test tab's "CRS rule" picker has nothing for own rules, so an own rule such as 1000 could not be chosen there. One question, N9 of [docs/development-plan-own-rules.md](docs/development-plan-own-rules.md), with three options (a request written from the rule, the expectation only, saved test requests per rule); the user chose the first on 24 November 2026.
+The user found that the Test tab's "CRS rule" picker has nothing for own rules, so an own rule such as 1000 could not be chosen there. One question, N9 of [docs/engine/development-plan-own-rules.md](engine/development-plan-own-rules.md), with three options (a request written from the rule, the expectation only, saved test requests per rule); the user chose the first on 24 November 2026.
 
 Built the same day: an "Own rule" picker under the CRS fields lists the own rules of the IDS's configuration on disk. Choosing one writes a request from the rule's conditions, checks with the IDS's own rules that the rule matches it, chooses the IDS's configuration and expects the rule, as a CRS test does. For a rule written as text, with a regular expression or "not", or with conditions no request can meet, the tab says why no request is written; the rule is still expected and the user writes the request. An own rule's page links to the tab with the rule chosen. The plan's notes for N9 say how each condition becomes part of the request and how it was checked. Choices the question did not settle, made in the work and approved by the user on 5 December 2026 as recommended:
 
@@ -1744,13 +1752,13 @@ The user saw boxes, cards and controls too close in some places and the spacing 
 | --- | --- |
 | L1 | Buttons side by side are 8 px apart, Carbon's spacing-03 |
 | L2 | A button beside a 40 px field is 40 px tall, like the field (Carbon's md size) |
-| L3 | The values are written down, in the Spacing section of [docs/development-plan-dashboard-ui.md](docs/development-plan-dashboard-ui.md), and every browser round runs `tools/spacing-check.js` |
+| L3 | The values are written down, in the Spacing section of [docs/dashboard/development-plan-dashboard-ui.md](dashboard/development-plan-dashboard-ui.md), and every browser round runs `tools/spacing-check.js` |
 
 Built the same day: one rule for the space after a card's block parts (16 px) and between a form's parts (12 px) instead of patches per pair, empty boxes that take no place, a button row, and a field's button next to its field. The check found no problem on 25 pages in three views. The choices the decisions did not settle, in that section's point 6, were approved by the user on 5 December 2026 as recommended. Committed on 24 November 2026 (81daa56).
 
 ### 11.38. Own rules — 23 November 2026
 
-The user asked for "a feature to write our own rules", with a plan first: until then an application could switch CRS's rules off or narrow them, but nobody could add a rule for a site's own attacks. The plan, [docs/development-plan-own-rules.md](docs/development-plan-own-rules.md), has eight decisions, N1–N8, which the user took on 23 November 2026, each the first option, N4 and N6 after an explanation:
+The user asked for "a feature to write our own rules", with a plan first: until then an application could switch CRS's rules off or narrow them, but nobody could add a rule for a site's own attacks. The plan, [docs/engine/development-plan-own-rules.md](engine/development-plan-own-rules.md), has eight decisions, N1–N8, which the user took on 23 November 2026, each the first option, N4 and N6 after an explanation:
 
 1. N1: a form (conditions that must all match, a message, a severity); the dashboard writes the SecLang and shows it; admins may edit the text.
 2. N2: one own-rules file per configuration, named by a new setting, `own_rules`, loaded right before CRS's 949 file.
@@ -1777,7 +1785,7 @@ A mistake in stage 1, corrected the same hour: a check run without `-records` wr
 
 ### 11.36. The dashboard on IBM Carbon's own components — 21 November 2026
 
-The user found the dashboard "a little raw": in the Latest alerts card the times looked like links, and so did "All 732 alerts →". Of three ways (fix what is seen, a design audit first, or IBM's component library), the user chose the library. The plan, [docs/development-plan-dashboard-carbon.md](docs/development-plan-dashboard-carbon.md), has ten decisions, Y1–Y10, taken by the user one by one the same day:
+The user found the dashboard "a little raw": in the Latest alerts card the times looked like links, and so did "All 732 alerts →". Of three ways (fix what is seen, a design audit first, or IBM's component library), the user chose the library. The plan, [docs/dashboard/development-plan-dashboard-carbon.md](dashboard/development-plan-dashboard-carbon.md), has ten decisions, Y1–Y10, taken by the user one by one the same day:
 
 1. Y1: Carbon Web Components (`<cds-…>` tags from the dashboard's own JavaScript), not Carbon for React.
 2. Y2: the Content-Security-Policy allows inline style attributes only (`style-src-attr 'unsafe-inline'`), which three of the components write; scripts and style sheets stay as strict as before.
@@ -1791,7 +1799,7 @@ The five stages were built and committed one by one; the plan's notes 1–14 say
 
 ### 11.34. A dashboard that controls the IDS — 21 November 2026
 
-The user asked that everything the command line and the configuration files can do be done from the dashboard, without confusing its users. The plan, [docs/development-plan-dashboard-control.md](docs/development-plan-dashboard-control.md), lists 18 things the dashboard could not do and 26 decisions, W1–W26, which the user took one by one on 21 November 2026. In short:
+The user asked that everything the command line and the configuration files can do be done from the dashboard, without confusing its users. The plan, [docs/dashboard/development-plan-dashboard-control.md](dashboard/development-plan-dashboard-control.md), lists 18 things the dashboard could not do and 26 decisions, W1–W26, which the user took one by one on 21 November 2026. In short:
 
 1. Organisation (W1–W6): an application filter on each page that shows what happened, no hidden selector; navigation by what one looks at; one page per application with tabs; the settings for every application on one page; every control names its reach; a rule's page shows its status everywhere and has one control, off for every application.
 2. Changing safely (W7–W13): pending changes per object, applied together as one version; a preview from the records, which says what it can't tell; analysts propose and admins apply; the password again for the widest changes; every version kept, any one undone; the dashboard writes the IDS's own files in place; `ids-live` watches its files and takes a change without stopping.
@@ -1811,7 +1819,7 @@ The user asked why the demo records all had the same time: a record carries the 
 **What exists now:**
 
 1. A request file may give each request a `time` (RFC 3339): when it reached the server (`testdata/requests/README.md`).
-2. `ids-offline -replay` sorts the requests by that time and records each one at it; the per-minute counts follow the same clock. Every request needs a time, none may be in the future, and a replay needs a records folder. The start record names the run `input.kind` `replay`, with `replayed`, the real time the replay ran (`docs/records-format.md`). Rotated record files are still named by the real time.
+2. `ids-offline -replay` sorts the requests by that time and records each one at it; the per-minute counts follow the same clock. Every request needs a time, none may be in the future, and a replay needs a records folder. The start record names the run `input.kind` `replay`, with `replayed`, the real time the replay ran (`docs/records/records-format.md`). Rotated record files are still named by the real time.
 3. The dashboard's Engine page names such a run a replay. Nothing else of the dashboard changed: it places records by their time already.
 4. Without `-replay`, a file's times are read and checked but not used; `ids-offline`'s output is byte for byte the same as before in four compared runs.
 

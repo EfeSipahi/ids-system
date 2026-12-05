@@ -1,5 +1,5 @@
 /* IDS dashboard, on IBM Carbon's own components (Apache-2.0;
-   docs/development-plan-dashboard-carbon.md, decided by the user on 21
+   docs/dashboard/development-plan-dashboard-carbon.md, decided by the user on 21
    November 2026): the <cds-…> web components in carbon/, its g10 theme in
    light and g100 in dark (carbon/themes.css), its icons (carbon/icons.svg)
    and its type in IBM Plex (SIL OFL 1.1, fonts/OFL-1.1-IBM-Plex.txt). This
@@ -168,7 +168,7 @@ body[data-page="login"] .foot { text-align: center; }
 .stepper { display: inline-flex; gap: 1px; }
 
 /* Buttons and fields: the page's own HTML controls, drawn as Carbon's
-   (stage 3 of docs/development-plan-dashboard-carbon.md). They stay HTML
+   (stage 3 of docs/dashboard/development-plan-dashboard-carbon.md). They stay HTML
    controls so that forms, Enter and password managers work as before.
 
    Buttons: Carbon's tertiary by default, primary, danger tertiary and
@@ -350,7 +350,7 @@ cds-button.view-all { flex: none; }
 details.card > summary { cursor: pointer; font-weight: 600; }
 details.card[open] > summary { margin-bottom: 16px; }
 /* Space between the parts of a card (the Spacing section of
-   docs/development-plan-dashboard-ui.md): a block part keeps 16px
+   docs/dashboard/development-plan-dashboard-ui.md): a block part keeps 16px
    (Carbon's spacing-05) from the part after it, the parts of one form 12px
    (spacing-04); a paragraph keeps its own 8px. */
 .card > :is(.table-wrap, table, pre, ul, ol, dl, .form-grid, .inline-form, .form-actions, .button-row):not(:last-child) { margin-bottom: 16px; }
@@ -602,7 +602,7 @@ details.section > summary .counts { margin-left: auto; font-size: 0.75rem; }
   dl.kv dt { margin-top: 6px; }
 }
 
-/* Test a request (docs/development-plan-test-tab.md): a Carbon text area
+/* Test a request (docs/dashboard/development-plan-test-tab.md): a Carbon text area
    for the raw request, and fields like the filters' */
 .lead { margin: 8px 0 16px; max-width: 80ch; }
 .test-bar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 16px; margin-bottom: 16px; }
@@ -634,7 +634,7 @@ table.findings-table td.loc { min-width: 9rem; }
 .mix-add { display: grid; gap: 8px; justify-items: start; margin-top: 16px; }
 .mix-add .test-bar { margin: 0; }
 
-/* The sandbox's mixes (docs/development-plan-rule-sandbox.md): the mix's
+/* The sandbox's mixes (docs/dashboard/development-plan-rule-sandbox.md): the mix's
    rules by file, its requests, its settings, the results and the trace */
 .mix-files { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin-bottom: 16px; }
 details.mix-file { border: 1px solid var(--border-subtle); }
@@ -701,7 +701,7 @@ details.trace-missed[open] > summary { margin-bottom: 8px; }
 table.trace-table td.wrap { min-width: 20rem; }
 table.trace-values td:first-child { min-width: 10rem; }
 
-/* Users, your account and the log (docs/development-plan-marks-users.md) */
+/* Users, your account and the log (docs/dashboard/development-plan-marks-users.md) */
 table.users td { vertical-align: middle; }
 td.actions button + button { margin-left: 8px; }
 .role-cell { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
@@ -854,7 +854,7 @@ cds-toggletip.about [slot="body-text"] { display: block; max-width: var(--about-
    ⓘ sits on the line's text, as a word does. */
 .brief cds-toggletip.about, .help cds-toggletip.about, .sub cds-toggletip.about { display: inline-flex; vertical-align: middle; margin-inline-start: 2px; }
 
-/* Own rules (stage 3 of docs/development-plan-own-rules.md) */
+/* Own rules (stage 3 of docs/engine/development-plan-own-rules.md) */
 .own-editor { border-top: 1px solid var(--border-subtle); padding-top: 16px; margin-top: 16px; }
 .own-editor h3 { margin: 0; font-size: 1rem; }
 .own-condition { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }

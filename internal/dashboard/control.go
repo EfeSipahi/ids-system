@@ -1,7 +1,7 @@
 package dashboard
 
 // Changing the IDS from the dashboard (decisions W7–W13 of
-// docs/development-plan-dashboard-control.md).
+// docs/dashboard/development-plan-dashboard-control.md).
 //
 // A change is first pending (W7): each object, an application or the
 // settings for every application, collects its pending changes in the
@@ -92,7 +92,7 @@ var (
 )
 
 // analystMay reports whether an analyst may propose ch (W9, N7 of
-// docs/development-plan-own-rules.md): a rule exception for an
+// docs/engine/development-plan-own-rules.md): a rule exception for an
 // application, or an own rule as the form writes it, or its removal. The
 // text of an own rule is an admin's (N1).
 func analystMay(object string, ch pendingChange) bool {

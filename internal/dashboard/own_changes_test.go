@@ -13,7 +13,7 @@ import (
 	"github.com/EfeSipahi/ids-system/internal/engine"
 )
 
-// adminForm is the rule of section 3 of docs/development-plan-own-rules.md
+// adminForm is the rule of section 3 of docs/engine/development-plan-own-rules.md
 // as the form gives it.
 func adminForm(apps ...string) ownForm {
 	return ownForm{

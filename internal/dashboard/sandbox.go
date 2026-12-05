@@ -1,6 +1,6 @@
 package dashboard
 
-// The rule sandbox (docs/development-plan-rule-sandbox.md, X1–X16): each
+// The rule sandbox (docs/dashboard/development-plan-rule-sandbox.md, X1–X16): each
 // analyst or admin keeps mixes of rules, each with requests, and runs them
 // with nothing of the IDS changed. A mix is the rules of one configuration
 // of the Test tab with every rule outside the mix switched off and the

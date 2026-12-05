@@ -1,7 +1,7 @@
 package dashboard
 
 // Monitor › Clients and Endpoints (W23 of
-// docs/development-plan-dashboard-control.md): who sent what was recorded,
+// docs/dashboard/development-plan-dashboard-control.md): who sent what was recorded,
 // and where it went. Both only read; both take the application filter
 // (W1).
 

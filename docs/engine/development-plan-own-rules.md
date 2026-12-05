@@ -1,6 +1,6 @@
 # Development plan: own rules
 
-Written: 23 November 2026, at the user's request of 21 November: "lets add a feature to write our own rules make a plan first". Today the IDS runs only CRS 4.30.0's rules. An application can switch CRS rules off or narrow them (exceptions), but nobody can add a rule for their own site's attacks, such as "alert when `/admin` is reached from outside the office network". This is item 5 of [dashboard-roadmap.md](dashboard-roadmap.md) (5.1–5.3). Every question has a code (N1, N2, …) and numbered options; the user decided them on 23 November 2026, N4 and N6 after an explanation.
+Written: 23 November 2026, at the user's request of 21 November: "lets add a feature to write our own rules make a plan first". Today the IDS runs only CRS 4.30.0's rules. An application can switch CRS rules off or narrow them (exceptions), but nobody can add a rule for their own site's attacks, such as "alert when `/admin` is reached from outside the office network". This is item 5 of [dashboard-roadmap.md](../dashboard/dashboard-roadmap.md) (5.1–5.3). Every question has a code (N1, N2, …) and numbered options; the user decided them on 23 November 2026, N4 and N6 after an explanation.
 
 ## 1. What was checked first (21–23 November 2026)
 
@@ -10,7 +10,7 @@ Written: 23 November 2026, at the user's request of 21 November: "lets add a fea
 4. Per application. `engine.TuningSpec.Off` already switches rules off per application, per request, on one shared rule set (F5, option B). `profile.NewSet` builds each application's tuning. Requests of no application run with no tuning.
 5. All analysis goes through `analysis.Run`: ids-offline, ids-live, and the dashboard's Analyse files, Test tab and change checker.
 6. `ids-live` reads its configuration, rule files and profiles every 3 seconds and takes a change when the configuration's fingerprint changes (W13). So an own-rules file must be part of the fingerprint.
-7. The start record of a run lists every rule (`record.Rule`); optional fields can be added within schema 1 ([records-format.md](records-format.md)).
+7. The start record of a run lists every rule (`record.Rule`); optional fields can be added within schema 1 ([records-format.md](../records/records-format.md)).
 8. ModSecurity keeps rule ids 1–99,999 for local rules; CRS uses 900,000–999,999.
 
 ## 2. Questions
@@ -139,7 +139,7 @@ Stage 1, 23 November 2026:
 3. `engine.Config.ReadFile`, set by `config.Parse` to its `readFile`, reads the own-rules file when the rules are loaded. Stage 3 uses it to check a pending own rule before it is written, as profiles are checked today (W12).
 4. Which requests (N5): `profile.NewSet` adds the own rules that are not for an application to its off list, and makes an off list for requests of no application (`Set.NoApplicationTuning`), which `analysis.Run` uses. With no own rule limited to applications, that list is nil, so requests of no application run exactly as before. An own rule naming an application the configuration doesn't have is an error with the rule's file and line.
 5. The fingerprint covers the own-rules file only when `own_rules` is set, so the fingerprints of `crs-first-engine.json`, `csic-shop.json`, `lab-site.json` and `testdata/crs-tests.json` are the same as before. `ids-live` compares fingerprints every 3 seconds (W13), so a changed own-rules file is taken like a changed profile. This is covered by the configuration's test and the existing test of W13, not by a test of its own.
-6. The start record marks own rules with `own` and `applications` ([records-format.md](records-format.md)); CRS's rules have neither field, so records without own rules are written byte for byte as before.
+6. The start record marks own rules with `own` and `applications` ([records-format.md](../records/records-format.md)); CRS's rules have neither field, so records without own rules are written byte for byte as before.
 7. `testdata/own-rules/own-rules.conf` is an example file the tests share: a critical rule for one application with a chain, a warning for every request, an error in phase 2 for requests of no application.
 8. Nothing changed without own rules: the seven runs of section 5, item 2, give the same output before and after, apart from the temporary folder's name and the run id.
 9. The checks: `gofmt`, `go vet ./...` and `go test ./...` pass; `go test -race` passes for `engine` (948 seconds; the default limit of 10 minutes is too short for it with the race detector), `profile`, `analysis`, `config`, `record` and `ids-offline`.
@@ -179,7 +179,7 @@ Stage 4, 23 November 2026:
 
 Stage 5, 23 November 2026:
 
-1. The documents: [context.md](../context.md) (what exists, the code and the plans, what is next), the main plan's sections 11.38 (the decisions) and 11.39 (what was built, and the choices waiting for the user's approval), [project-history.md](project-history.md) (the table and section 4.14), and the roadmap's part 5, marked built.
+1. The documents: [context.md](../../context.md) (what exists, the code and the plans, what is next), the main plan's sections 11.38 (the decisions) and 11.39 (what was built, and the choices waiting for the user's approval), [project-history.md](../project-history.md) (the table and section 4.14), and the roadmap's part 5, marked built.
 2. A last browser round in the sandbox, as each role: the Test tab at phone width with the pending changes; the Rules page as a viewer, with no New rule, Edit or Remove; the admin's Proposed changes with an own rule proposed; the pending changes applied with the password (1003 critical, 1004 added), the version undone from the History tab of the settings for every application (1003 a warning again, 1004 gone), each step in the change log; the New rule form in the dark theme, with the message for an empty condition. A rule proposed after the undo got number 1005, not 1004 again. No script errors.
 3. Two defects found and corrected: on a phone the Test tab's "Changes" choice made the page 17 pixels wider than the window, and on a wide screen the choice cut off its count. The Test tab's fields now keep within the card.
 4. The checks: `gofmt`, `go vet ./...`, `go test ./...`. The user's `records/records.jsonl` is unchanged (1,049 lines, 2,073,205 bytes); the user's dashboard and its configuration were not touched, every run used the sandbox.

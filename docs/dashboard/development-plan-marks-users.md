@@ -59,7 +59,7 @@ Each stage ends with its tests passing and a note in the progress section.
 2. Roles: the role in `users.json` and the stamp, the lock of `users.json` (C3), `-role`, the least role of every route, the test tab for analysts.
 3. Users and the change log: `dashboard.lock` (C4), `changes.jsonl`, the Users, Account and Log pages.
 4. Marks: `marks.jsonl`, the store's join, the API, the list, detail, overview and Rules pages.
-5. Close: `docs/dashboard-state.md` (the state files' format, as `docs/records-format.md` is for records), the dashboard UI plan, `context.md`, `docs/project-history.md`, the main plan; browser rounds; the full checks. The commit only when the user asks.
+5. Close: `docs/dashboard/dashboard-state.md` (the state files' format, as `docs/records/records-format.md` is for records), the dashboard UI plan, `context.md`, `docs/project-history.md`, the main plan; browser rounds; the full checks. The commit only when the user asks.
 
 ## Rules for the work
 
@@ -120,7 +120,7 @@ Each stage ends with its tests passing and a note in the progress section.
       - The pages: a Review column on the alerts list and on the overview's latest alerts; a Review filter; for analysts and admins, boxes per row and for the page, and a bar "Mark as … / Mark N chosen / Mark all N that match" (the last one asks first); on an alert's page, a Review card with the verdict, who and when, the note, a form for analysts and admins, and the earlier marks; on the overview, "N not reviewed" under Alerts; on the Rules page, a "False positive" column that links to those records.
    2. Changes to the design above: with both the Status column (All records) and the Review column, the alerts list leaves out its Attack groups column, so that the request keeps room; the rules still name what matched.
 5. Stage 5: the close, 20 November 2026.
-   1. Documents: `docs/dashboard-state.md` (the state folder's files: users, the lock files, the log of logins, the change log, the marks), this plan, the dashboard UI plan, `docs/records-format.md` (where marks live), `context.md`, `docs/project-history.md`, the main plan (sections 1 and 11.32).
+   1. Documents: `docs/dashboard/dashboard-state.md` (the state folder's files: users, the lock files, the log of logins, the change log, the marks), this plan, the dashboard UI plan, `docs/records/records-format.md` (where marks live), `context.md`, `docs/project-history.md`, the main plan (sections 1 and 11.32).
    2. Browser, four rounds with Playwright on a demo dashboard in the scratchpad (records of `ids-offline` with the CSIC profile and the built-in examples; an admin, an analyst and a viewer), 1440 and 1280 px, light and dark:
       - as the analyst: two chosen alerts marked false positive with a note, then all 8 alerts of rule 942100 as expected (after the question), one alert on its page as real attack and then undetermined, with its history; the review filter and its chip; "30 not reviewed" on the overview; the Rules page's false positives; the Users page refused ("needs the role admin or more");
       - as the viewer: the verdicts shown, no boxes, no bar, no form; Test, Users and Log not in the header; the account page refused a 9-character password and took a 26-character one, and the session went on;

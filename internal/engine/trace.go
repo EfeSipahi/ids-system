@@ -8,7 +8,7 @@ import (
 )
 
 // A Trace records why each rule did or did not match one request: the
-// rule sandbox's "why" (X10 of docs/development-plan-rule-sandbox.md).
+// rule sandbox's "why" (X10 of docs/dashboard/development-plan-rule-sandbox.md).
 // Only EvaluateTraced fills one; Evaluate and EvaluateWith, which ids-live
 // and ids-offline call, pass none and do the same work as before.
 type Trace struct {

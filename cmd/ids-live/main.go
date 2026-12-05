@@ -14,7 +14,7 @@
 // every few seconds (-watch). When they changed and load, it takes them
 // without stopping: the next copies are analysed with the new rules, and a
 // new run starts in the records, whose start record carries the new
-// fingerprint (W13 of docs/development-plan-dashboard-control.md). When
+// fingerprint (W13 of docs/dashboard/development-plan-dashboard-control.md). When
 // they don't load, it keeps the ones it runs and says why on standard
 // error. The records folder and the live section take effect at the next
 // start.
