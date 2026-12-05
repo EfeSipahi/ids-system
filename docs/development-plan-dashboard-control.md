@@ -331,7 +331,7 @@ Decided by the user on 21 November 2026: 1. Each commit holds one stage's code, 
 
 ## 6. Notes of the night run
 
-Each stage's note says what was built, how it was checked, and the choices made along the way that the decisions above did not settle. Those choices wait for the user's approval in the morning.
+Each stage's note says what was built, how it was checked, and the choices made along the way that the decisions above did not settle. Those choices waited for the user's approval; they were approved by the user on 5 December 2026 as recommended.
 
 1. Stage 1, the organisation, showing only.
    1. Built:
@@ -427,5 +427,5 @@ Each stage's note says what was built, how it was checked, and the choices made 
       - the IDS's results where nothing changed: CRS 2,916 of 5,072 flagged at level 1 (through the dashboard's Analyse files, `TestAnalyseGivesIDSOfflinesNumbers`); CSIC 96 / 176 at level 1 with `ids-offline` and a temporary records folder; `ids-offline`'s output unchanged by the move of its summary;
       - a last browser round over every page, as admin (light, 1366 px), analyst (dark, 1920 px) and viewer (light, 1024 px), 62 pages in all: no page wider than the window, no console error, no error on a page;
       - the user's `records/` folder: back to its 1,905,868 bytes and three runs after the mistake of stage 5, and untouched since; the user's own dashboard and its configuration were not touched.
-   3. Left for the user: the choices listed in notes 1 to 6, for approval; pushing the commits; updating the user's own dashboard (`~/.local/bin/ids-dashboard`) and naming `ids_config` in its `dashboard.json`, which turns changes on there.
+   3. Left for the user: the choices listed in notes 1 to 6, for approval (approved by the user on 5 December 2026 as recommended); pushing the commits; updating the user's own dashboard (`~/.local/bin/ids-dashboard`) and naming `ids_config` in its `dashboard.json`, which turns changes on there.
 

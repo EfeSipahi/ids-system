@@ -1714,7 +1714,7 @@ Left for later, with a plan of its own (X14): rules that combine other rules (th
 
 The user found it confusing that choosing a CRS rule on the Test tab loaded its first test by itself, and asked to test every test, of one rule or of all rules. Every request the tab runs already goes through all rules of the chosen configuration; the CRS fields only load a ready request and its expected rule, and running many tests is what Analyse files does. One question, S5 of [docs/development-plan-test-tab.md](docs/development-plan-test-tab.md), with three options (a link to Analyse files, a second runner on the Test tab, no automatic loading only); the user chose the first on 24 November 2026.
 
-Built the same day: choosing a CRS rule lists its tests and loads none; a link under the pickers runs all the rule's tests, or all rules' tests, on Analyse files with the tab's configuration, level and application, chosen there and run when Analyse is pressed. Two older defects of Analyse files were found and corrected on the way: its summary table showed its row beside its header, and a chosen file in its list was not marked. The plan's S5 section says how it was checked. Choices the question did not settle, waiting for the user's approval:
+Built the same day: choosing a CRS rule lists its tests and loads none; a link under the pickers runs all the rule's tests, or all rules' tests, on Analyse files with the tab's configuration, level and application, chosen there and run when Analyse is pressed. Two older defects of Analyse files were found and corrected on the way: its summary table showed its row beside its header, and a chosen file in its list was not marked. The plan's S5 section says how it was checked. Choices the question did not settle, approved by the user on 5 December 2026 as recommended:
 
 1. A link for all rules' tests when no rule is chosen.
 2. The link carries the tab's configuration, level, application and pending changes.
@@ -1726,7 +1726,7 @@ Committed on 24 November 2026 (d45ad19).
 
 The user found that the Test tab's "CRS rule" picker has nothing for own rules, so an own rule such as 1000 could not be chosen there. One question, N9 of [docs/development-plan-own-rules.md](docs/development-plan-own-rules.md), with three options (a request written from the rule, the expectation only, saved test requests per rule); the user chose the first on 24 November 2026.
 
-Built the same day: an "Own rule" picker under the CRS fields lists the own rules of the IDS's configuration on disk. Choosing one writes a request from the rule's conditions, checks with the IDS's own rules that the rule matches it, chooses the IDS's configuration and expects the rule, as a CRS test does. For a rule written as text, with a regular expression or "not", or with conditions no request can meet, the tab says why no request is written; the rule is still expected and the user writes the request. An own rule's page links to the tab with the rule chosen. The plan's notes for N9 say how each condition becomes part of the request and how it was checked. Choices the question did not settle, made in the work and waiting for the user's approval:
+Built the same day: an "Own rule" picker under the CRS fields lists the own rules of the IDS's configuration on disk. Choosing one writes a request from the rule's conditions, checks with the IDS's own rules that the rule matches it, chooses the IDS's configuration and expects the rule, as a CRS test does. For a rule written as text, with a regular expression or "not", or with conditions no request can meet, the tab says why no request is written; the rule is still expected and the user writes the request. An own rule's page links to the tab with the rule chosen. The plan's notes for N9 say how each condition becomes part of the request and how it was checked. Choices the question did not settle, made in the work and approved by the user on 5 December 2026 as recommended:
 
 1. An own rule's page has a link, "Try it in the Test tab", for analysts and admins (note 6).
 2. The picker lists the own rules on disk, not pending ones; a pending rule is tried with the tab's "Changes" choice, as before (note 1).
@@ -1746,7 +1746,7 @@ The user saw boxes, cards and controls too close in some places and the spacing 
 | L2 | A button beside a 40 px field is 40 px tall, like the field (Carbon's md size) |
 | L3 | The values are written down, in the Spacing section of [docs/development-plan-dashboard-ui.md](docs/development-plan-dashboard-ui.md), and every browser round runs `tools/spacing-check.js` |
 
-Built the same day: one rule for the space after a card's block parts (16 px) and between a form's parts (12 px) instead of patches per pair, empty boxes that take no place, a button row, and a field's button next to its field. The check found no problem on 25 pages in three views. The choices the decisions did not settle wait for the user's approval in that section's point 6. Committed on 24 November 2026 (81daa56).
+Built the same day: one rule for the space after a card's block parts (16 px) and between a form's parts (12 px) instead of patches per pair, empty boxes that take no place, a button row, and a field's button next to its field. The check found no problem on 25 pages in three views. The choices the decisions did not settle, in that section's point 6, were approved by the user on 5 December 2026 as recommended. Committed on 24 November 2026 (81daa56).
 
 ### 11.38. Own rules — 23 November 2026
 
@@ -1765,7 +1765,7 @@ Stage 1 was built with a pause for the user's review; then the user said "commit
 
 ### 11.39. Own rules built — 23 November 2026
 
-The five stages were built and committed one by one; the plan's notes per stage say what each built and how it was checked. Without own rules nothing changed: the CRS tests, the CSIC requests with `crs-first-engine.json` and `csic-shop.json`, and the attack variants with `lab-site.json` give the same output and the same fingerprints as before. Choices the decisions did not settle, made in the work and waiting for the user's approval:
+The five stages were built and committed one by one; the plan's notes per stage say what each built and how it was checked. Without own rules nothing changed: the CRS tests, the CSIC requests with `crs-first-engine.json` and `csic-shop.json`, and the attack variants with `lab-site.json` give the same output and the same fingerprints as before. Choices the decisions did not settle, made in the work and approved by the user on 5 December 2026 as recommended:
 
 1. A rule's number is never given twice, also after the rule is removed, so the records of a removed rule never mix with those of a new one (stage 3, note 4).
 2. A rule the form can't write exactly, such as one written by hand, opens as its text; an analyst can only propose to remove it (stage 3, note 3).
@@ -1787,7 +1787,7 @@ The user found the dashboard "a little raw": in the Latest alerts card the times
 
 ### 11.37. The dashboard on Carbon built — 21 November 2026
 
-The five stages were built and committed one by one; the plan's notes 1–14 say what each built and how it was checked. Choices the decisions did not settle, made in the work and waiting for the user's approval: the tables stay HTML tables in Carbon's look, as `cds-table` sets no column widths (note 6); the fields, selects and buttons stay HTML controls drawn with Carbon's tokens and measures, as Carbon's field components hide their input from the page's forms (note 9); the record lists have narrower columns beside Carbon's wider navigation (note 8). The browser keeps the 2.5 MB of Carbon's files under a versioned address, while the pages stay `no-store` (note 2).
+The five stages were built and committed one by one; the plan's notes 1–14 say what each built and how it was checked. Choices the decisions did not settle, made in the work and approved by the user on 5 December 2026 as recommended: the tables stay HTML tables in Carbon's look, as `cds-table` sets no column widths (note 6); the fields, selects and buttons stay HTML controls drawn with Carbon's tokens and measures, as Carbon's field components hide their input from the page's forms (note 9); the record lists have narrower columns beside Carbon's wider navigation (note 8). The browser keeps the 2.5 MB of Carbon's files under a versioned address, while the pages stay `no-store` (note 2).
 
 ### 11.34. A dashboard that controls the IDS — 21 November 2026
 
@@ -1800,7 +1800,7 @@ The user asked that everything the command line and the configuration files can 
 
 ### 11.35. The dashboard that controls the IDS built — 21 November 2026
 
-The seven stages were built and committed one by one; each stage's note in the plan says what was built, how it was checked, and the choices the decisions did not settle, which wait for the user's approval. The checks of the whole: `go test ./...`, `go test -race` for the changed packages, every route as no login, viewer, analyst and admin, a browser round per stage. The dashboard's Analyse files gives `ids-offline`'s numbers: 2,916 of 5,072 CRS tests flagged at level 1. `ids-offline`'s output did not change with the move of its summary to `internal/batch`.
+The seven stages were built and committed one by one; each stage's note in the plan says what was built, how it was checked, and the choices the decisions did not settle, which were approved by the user on 5 December 2026 as recommended. The checks of the whole: `go test ./...`, `go test -race` for the changed packages, every route as no login, viewer, analyst and admin, a browser round per stage. The dashboard's Analyse files gives `ids-offline`'s numbers: 2,916 of 5,072 CRS tests flagged at level 1. `ids-offline`'s output did not change with the move of its summary to `internal/batch`.
 
 Changes to earlier decisions: V2 and C1 of the marks plan ("the dashboard writes only its state folder") end with W12; C6 (how long marks are kept) is settled by W19.
 

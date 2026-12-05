@@ -51,7 +51,7 @@ Planned product: a Go core, our own SecLang rule engine running CRS 4.30.0 at a 
 - Pages per application (Summary, Rules, Profile, Settings, History) and per rule; Settings for every application; Clients, Endpoints, Records, Analyse files, Proposed changes and Dashboard settings.
 - Changes to the IDS wait as pending changes with a preview from the records, are applied as one version that can be undone, and are written into the IDS's own configuration and profiles (`ids_config` in `dashboard.json`); analysts propose, admins apply.
 - `ids-live` reads its configuration every 3 seconds and takes a change without stopping (`-watch`); `scripts/ids-live-ctl` starts and stops it.
-- Each stage's note in the plan lists the choices made that the decisions did not settle; they wait for the user's approval.
+- Each stage's note in the plan lists the choices made that the decisions did not settle; they were approved by the user on 5 December 2026 as recommended.
 
 **The dashboard on IBM Carbon's own components (21 November 2026):** built following [docs/development-plan-dashboard-carbon.md](docs/development-plan-dashboard-carbon.md), decisions Y1–Y10 (main plan sections 11.36 and 11.37), in five committed stages.
 - IBM's Carbon web components 2.68.0, its themes and icons are in `internal/dashboard/web/static/carbon/`, made by `tools/carbon-fetch.sh VERSION` (with `tools/carbonprep`); do not edit them by hand. `carbon.js` loads the components; `app.js` builds the pages with them.

@@ -442,7 +442,7 @@ The user's choice: the pages move from the header to a navigation panel on the l
    - `.button-row` and `.form-actions` put buttons 8 px apart; the alerts export bar, the mark bar, the records export, the own-rule editor and the exception editor use them;
    - a form with a button per field is as wide as a field (36 rem) plus the button, so the button sits next to its field;
    - the Copy button of the proxy's block sits above the code, as on an alert's page; the "Rules off" and CRS settings lists put the button under each item's text.
-6. Choices made in the work that the decisions did not settle, waiting for the user's approval:
+6. Choices made in the work that the decisions did not settle, approved by the user on 5 December 2026 as recommended:
    1. A paragraph directly in a stack has no margin of its own, so a page's first line is 16 px from the card under it (24 or 32 px before, on Rules, an application's Rules tab and a rule's page).
    2. Beside a field of several lines (hosts, paths) the button stays 40 px tall, at the field's top.
    3. Radio buttons are 16 px like the checkboxes. They took a field's 40 px height, so in the own-rule form "Every request" and "Only:" were 51 px apart; found in this round's screenshots, from the own-rules stage 3.
