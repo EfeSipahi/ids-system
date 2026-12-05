@@ -119,6 +119,30 @@
     });
   }, true);
 
+  // more is an ⓘ at the end of a short line, with the rest of the line's
+  // explanation behind it (H2). In a form row's label a click on it opens
+  // the text and does not reach the field.
+  function more(text, label) {
+    const tip = about(text, label || "More about this");
+    tip.addEventListener("click", (e) => e.preventDefault());
+    return tip;
+  }
+
+  // brief is one short line with the rest behind an ⓘ at its end (H2);
+  // short may hold elements, such as code.
+  function brief(short, rest, cls) {
+    return el("p", { class: (cls || "muted") + " brief" }, short, " ", more(rest));
+  }
+
+  // reasonText shows a reason written in a configuration: whole when it is
+  // short, else its first sentence, with the whole of it behind an ⓘ (H2).
+  function reasonText(text) {
+    if (!text || text.length <= 100) return text || "";
+    const m = text.match(/^(.{20,100}?[.;:])\s/);
+    const head = m ? m[1] : text.slice(0, 90).replace(/\s+\S*$/, "") + "…";
+    return [head, " ", more(text, "The whole reason")];
+  }
+
   // aboutCard is a card with its explanation behind an ⓘ beside its title.
   function aboutCard(title, text, ...content) {
     return el("section", { class: "card" }, el("div", { class: "title-row card-title" }, el("h2", {}, title), about(text, "About " + title.toLowerCase())), ...content);
@@ -1067,7 +1091,10 @@
   // formRow is a label, its control and a line of help.
   // sentence writes a note of the server, a clause, as a sentence.
   const sentence = (n) => n ? n[0].toUpperCase() + n.slice(1) + "." : "";
-  const formRow = (label, control, help) => el("label", { class: "form-row" }, el("span", { class: "field-label" }, label), control, help ? el("span", { class: "help" }, help) : null);
+  // A form row's help is a short line; given as [short, rest], the rest is
+  // behind an ⓘ at its end (H2).
+  const formRow = (label, control, help) => el("label", { class: "form-row" }, el("span", { class: "field-label" }, label), control,
+    help ? el("span", { class: "help" }, Array.isArray(help) ? [help[0], " ", more(help[1])] : help) : null);
   // lines splits a list typed one per line, or with commas.
   const lines = (text) => text.split(/[\n,]/).map((x) => x.trim()).filter(Boolean);
 
@@ -1110,15 +1137,15 @@
             formRow("Paths", paths, "Path prefixes, one per line, for applications that share a host; empty for every path."),
             add(`Set the paths of ${name}`, () => ({ kind: "paths", paths: lines(paths.value) })))),
         card(`CRS settings for ${name}`,
-          el("p", { class: "muted" }, `A profile may change some of CRS's settings for its application only, such as the methods it allows or the longest argument. Each needs a reason.`),
-          crs.length ? el("ul", { class: "plain entries" }, crs.map((ex) => el("li", {}, el("div", {}, el("code", {}, `${ex.setting} = "${ex.value}"`), " · ", ex.reason),
+          brief(`CRS's settings changed for ${name} only; each needs a reason.`, "A profile may change some of CRS's settings for its application only, such as the methods it allows or the longest argument."),
+          crs.length ? el("ul", { class: "plain entries" }, crs.map((ex) => el("li", {}, el("div", {}, el("code", {}, `${ex.setting} = "${ex.value}"`), " · ", reasonText(ex.reason)),
             add("Back to the default for " + name, () => ({ kind: "setting_remove", setting: ex.setting }))))) : el("p", { class: "muted" }, `${name} has CRS's default for every setting.`),
           analyst ? el("div", { class: "inline-form" }, formRow("Setting", setName), formRow("Value", setValue), formRow("Reason", setReason),
             add(can ? `Add for ${name}` : `Propose for ${name}`, () => ({ kind: "setting", setting: setName.value, value: setValue.value.trim(), reason: setReason.value.trim() }), true)) : null),
         card("The proxy's side (Caddy)",
-          el("p", { class: "muted" }, `Caddy's copier says which application each copy belongs to. In the Caddyfile, put this in ${name}'s site block, beside reverse_proxy, and reload Caddy. The dashboard does not change Caddy itself (W18).`),
+          brief(`Put this in ${name}'s site block in the Caddyfile, then reload Caddy.`, "Caddy's copier says which application each copy belongs to. The block goes beside reverse_proxy. The dashboard does not change Caddy itself (W18)."),
           el("div", { class: "raw-tools" }, copyButton(block, "the ids_copy block")), el("pre", { class: "block" }, block),
-          a.socket ? null : el("p", { class: "muted" }, "The configuration has no live socket, so the one shown is an example; use the socket ids-live listens on.")),
+          a.socket ? null : brief("The socket shown is an example.", "The configuration names no live socket; use the socket ids-live listens on.")),
         card(null, kv([["Profile file", el("code", {}, a.profile)]]),
           el("p", { class: "muted" }, "Its endpoints, parameters, cookies and headers are on ", el("a", { href: appLink(name, "profile") }, "its Profile tab"), "."),
           can ? el("button", { type: "button", class: "small danger", onclick: () => {
@@ -1209,13 +1236,13 @@
     });
     replace(el("div", { class: "stack" }, notice,
       card(`Seen in ${name}'s traffic, not in its profile`,
-        el("p", { class: "muted" }, "From the records: a request is recorded when it has a finding, so these are the paths and parameters the profile found unknown, and paths the rules found something in. A path seen only in alerts is marked: it is more likely an attack than a part of the application. " +
+        brief("Paths and parameters of the records that the profile doesn't have.", "From the records: a request is recorded when it has a finding, so these are the paths and parameters the profile found unknown, and paths the rules found something in. A path seen only in alerts is marked: it is more likely an attack than a part of the application. " +
           (p.files && p.files.length ? `The requests of the last analysis in Analyse files (${p.files.join(", ")}) are counted too, with their bodies' parameters.` : "Request files analysed in Analyse files add their requests, with the bodies' parameters.")),
         rows.length ? el("div", { class: "table-wrap" }, el("table", { class: "wide suggestions" },
           el("thead", {}, el("tr", {}, ["Method", "Path", "Records", "Endpoint in the profile", "Parameters it doesn't take", "Alerts", adminRole ? "" : null].filter((h) => h !== null).map((h, i) => el("th", { class: i === 2 ? "num" : "" }, h)))),
           el("tbody", {}, rows))) : el("p", { class: "empty" }, "Nothing: every path and parameter in the records is in the profile.")),
       card(`The profile of ${name}`,
-        el("p", { class: "muted" }, "Its file is ", el("code", {}, p.file), `. The mode, the level and the exceptions have forms on the Settings and Rules tabs; endpoints, parameters, cookies and headers are written here, as docs/profile-format.md describes. ` +
+        brief(["Its file is ", el("code", {}, p.file), "."], `Endpoints, parameters, cookies and headers are written here, as docs/profile-format.md describes; the mode, the level and the exceptions have forms on the Settings and Rules tabs. ` +
           (adminRole ? "The whole profile is added to the pending changes, with the same preview and undo as any change." : "An admin changes it.")),
         editor, status,
         adminRole ? el("div", { class: "form-actions" },
@@ -1261,7 +1288,7 @@
     source.addEventListener("change", showSource);
     const configRow = formRow("Configuration", configSel), levelRow = formRow("Paranoia level", levelSel),
       appRow = formRow("Application", appSel, "By Host and path, as the IDS decides, or every request as one application's."),
-      writeRow = writeSel ? formRow("Write into the records", writeSel, "A run of records appears on every page, for everyone; ids-live must not be running, as one program writes the records folder at a time.") : null;
+      writeRow = writeSel ? formRow("Write into the records", writeSel, ["Shown on every page; ids-live must not be running.", "A run of records appears on every page, for everyone. ids-live must not be running, as one program writes the records folder at a time."]) : null;
     // A mix has its configuration and runs every rule of it for every
     // request; its results are not written into the records.
     const showRules = () => {
@@ -1547,7 +1574,7 @@
           ["Runs", nf.format(p.runs.length)],
           ["How long records are kept", st ? `files of ${st.max_file_mb} MB, the newest ${st.keep_files} kept` + (st.max_age_days ? `; full files closed more than ${st.max_age_days} days ago are deleted` : "; no age limit") : "the IDS's configuration is not known to the dashboard"],
           ["How long marks are kept", p.marks_max_age_days ? `the marks of alerts older than ${p.marks_max_age_days} days are dropped once a day` : `forever: ${nf.format(p.marks)} marked records, each keeping its alert's client address (C6)`]]),
-          el("p", { class: "muted" }, "Records are kept by size and age under Settings for every application, where ids-live applies them; the marks' age is a setting of the dashboard."),
+          brief("Size and age limits are set under Settings.", "Records are kept by size and age under Settings for every application, where ids-live applies them; the marks' age is a setting of the dashboard, under Dashboard settings."),
           el("div", { class: "table-wrap" }, el("table", {},
             el("thead", {}, el("tr", {}, el("th", {}, "File"), el("th", { class: "num" }, "Size"), el("th", {}, "Last written"))),
             el("tbody", {}, p.files.map((f) => el("tr", {}, el("td", { class: "mono" }, f.name), el("td", { class: "num" }, bytes(f.size)), el("td", {}, fmtTime(f.modified)))))))),
@@ -1566,7 +1593,7 @@
             el("a", { class: "button small", href: "/api/export?" + query({ format: "jsonl", kind: "all", range: "all" }) }, "All records as JSON Lines", icon("download")))),
         adminRole ? card("Delete records",
           p.busy ? banner("warning", "ids-live is running.", "It writes the records folder, so nothing can be deleted while it runs: stop it first with scripts/ids-live-ctl stop.") : null,
-          el("p", { class: "muted" }, "Deleting can't be undone. Marks of deleted records stay, with their alert's summary, until their age runs out."),
+          brief("Deleting can't be undone.", "Marks of deleted records stay, with their alert's summary, until their age runs out."),
           el("div", { class: "form-grid" }, formRow("Reason", reason), formRow("Your password", password)),
           p.runs.length ? el("div", { class: "inline-form" }, formRow("A run", runSel), el("button", { type: "button", class: "small danger", onclick: () => del({ run: runSel.value }) }, "Delete this run", icon("trash-can"))) : null,
           el("div", { class: "inline-form" }, formRow("Everything older than", before), el("button", { type: "button", class: "small danger", onclick: () => { if (before.value) del({ before: before.value }); } }, "Delete older records", icon("trash-can")))) : null));
@@ -1601,10 +1628,10 @@
       card("Settings",
         el("div", { class: "form-grid analyse-form" },
           formRow("Idle time, minutes", idle, "A login ends after this long without use."),
-          formRow("Marks kept, days", marks, "The marks of alerts older than this are dropped once a day; each keeps its alert's client address (C6). Empty keeps them."),
+          formRow("Marks kept, days", marks, ["Older marks are dropped once a day; empty keeps them.", "The marks of alerts older than this are dropped once a day. Each mark keeps its alert's client address (C6)."]),
           formRow("Test tab configurations", configs, "Product configurations, one per line; relative paths start at the folder of the configuration file."),
           formRow("Example folder", folder, "Request files that the Test tab and Analyse files offer."),
-          formRow("Extra certificate names", names, p.own_cert ? "Names and addresses the dashboard's own certificate should carry too, one per line, such as an address it is reached at through a VPN. A new certificate is made at once." : "The dashboard serves certificate files given in its configuration, so it makes no certificate of its own.")),
+          formRow("Extra certificate names", names, p.own_cert ? ["One per line; a new certificate is made at once.", "Names and addresses the dashboard's own certificate should carry too, such as an address it is reached at through a VPN."] : ["Not used: the certificate files are given.", "The dashboard serves certificate files given in its configuration, so it makes no certificate of its own."])),
         el("div", { class: "form-grid" }, formRow("Reason", reason), formRow("Your password", password)),
         el("div", { class: "form-actions" }, save)),
       card("In the configuration file, changed by hand", kv([
@@ -1615,7 +1642,7 @@
         ["Records folder", el("code", {}, p.records_dir)],
         ["State folder", el("code", {}, p.state_dir)],
         ["The IDS's configuration", p.ids_config ? el("code", {}, p.ids_config) : "not named (ids_config): changes to the IDS are off"]]),
-        el("p", { class: "muted" }, "These stay on the command line on purpose (W21): with a wrong address or certificate, nobody could reach this page to put it right. After changing them, start the dashboard again."))), false);
+        brief("Changed in the file; then start the dashboard again.", "These stay on the command line on purpose (W21): with a wrong address or certificate, nobody could reach this page to put it right."))), false);
   }
 
   // settingsPage is System › Settings: the settings for every application
@@ -1673,17 +1700,17 @@
           el("div", { class: "form-actions" }, add("Load the checked rule files for every application", () => ({ kind: "files", files: p.rule_files.filter((f, i) => boxes[i].checked).map((f) => f.path) })))),
         card("Paranoia level",
           el("div", { class: "form-grid" },
-            formRow("Default level", level, `For requests of no application, and for applications without their own. Level 1 runs ${nf.format(upTo(1))} rules, 2 runs ${nf.format(upTo(2))}, 3 runs ${nf.format(upTo(3))}, 4 runs ${nf.format(upTo(4))}.`),
+            formRow("Default level", level, ["For requests of no application and applications without their own.", `Level 1 runs ${nf.format(upTo(1))} rules, 2 runs ${nf.format(upTo(2))}, 3 runs ${nf.format(upTo(3))}, 4 runs ${nf.format(upTo(4))}.`]),
             add("Set the default level (for requests of no application and applications without their own)", () => ({ kind: "default_level", level: Number(level.value) }))),
           own.length ? el("p", { class: "muted" }, "With a level of their own: " + own.map(([a, v]) => `${a} (${v})`).join(", ") + ".") : el("p", { class: "muted" }, "No application has a level of its own.")),
         card("Rules off for every application",
-          p.excluded.length ? el("ul", { class: "plain entries" }, p.excluded.map((ex) => el("li", {}, el("div", {}, el("a", { href: "/rules/" + ex.id }, String(ex.id)), ex.msg ? " " + ex.msg : ""), el("div", { class: "sub" }, ex.reason),
+          p.excluded.length ? el("ul", { class: "plain entries" }, p.excluded.map((ex) => el("li", {}, el("div", {}, el("a", { href: "/rules/" + ex.id }, String(ex.id)), ex.msg ? " " + ex.msg : ""), el("div", { class: "sub" }, reasonText(ex.reason)),
             add(`Back on for every application`, () => ({ kind: "include", rule: ex.id }))))) : el("p", { class: "muted" }, "None."),
           can ? el("div", { class: "inline-form" }, formRow("Rule", exId), formRow("Reason", exReason),
             add("Switch off for every application", () => ({ kind: "exclude", rule: Number(exId.value), reason: exReason.value.trim() }))) : null),
         card("Analysis",
           el("div", { class: "form-grid" },
-            formRow("Body limit, kB", limit, "How much of each request body is inspected; the rest makes the request partly inspected. Empty for the default."),
+            formRow("Body limit, kB", limit, ["How much of each body is inspected; empty for the default.", "The rest of a longer body is not inspected, and the request is marked partly inspected."]),
             add("Set the body limit for every application", () => ({ kind: "body_limit", number: limit.value ? Number(limit.value) * 1024 : 0 })),
             el("label", { class: "check-row" }, require, " A request of no application gets a no_profile finding (require_profile)"),
             add("Set it for every request of no application", () => ({ kind: "require_profile", on: require.checked })))),
@@ -1694,12 +1721,12 @@
               formRow("Files kept", keep, "Older files are deleted, the current one included in the count."),
               formRow("Days kept", maxAge, "Full files closed longer ago are deleted, once a day; empty for no age limit."),
               el("label", { class: "check-row" }, full, " Full requests: an alert's record keeps every header and the body (more personal data)"),
-              formRow("Extra secret names", secrets, "Parameter names whose values are masked, besides password, token, session and the others built in; separated by commas.")),
+              formRow("Extra secret names", secrets, ["Parameters whose values are masked, separated by commas.", "Besides password, token, session and the other names built in."])),
             el("div", { class: "form-actions" }, add("Set the records settings", () => ({ kind: "records", records: { max_file_mb: n(maxFile, rd.max_file_mb), keep_files: n(keep, rd.keep_files), full_requests: full.checked, secret_names: lines(secrets.value), max_age_days: Number(maxAge.value) || 0 } })))]
             : el("p", { class: "muted" }, "The configuration has no records section, so it names no records folder; ids-live is then given one with -records.")),
         card("Live input",
           kv([["Socket", l.socket ? el("code", {}, l.socket) : "not in the configuration; ids-live is given one with -socket"]]),
-          el("p", { class: "muted" }, "The socket stays in the configuration file: Caddy's side names it too. These settings take effect when ids-live starts again (scripts/ids-live-ctl restart); the queue and the workers are made at its start."),
+          brief(["Taken when ids-live starts again: ", el("code", {}, "scripts/ids-live-ctl restart"), "."], "The queue and the workers are made at ids-live's start. The socket stays in the configuration file, as Caddy's side names it too."),
           el("div", { class: "form-grid" },
             formRow("Workers", workers, "Copies analysed at the same time; more take more of the server's CPU."),
             formRow("Queue, copies", qCopies, "Copies that may wait; past it they are dropped and counted as gaps."),
@@ -1967,7 +1994,7 @@
             r.own ? ["Paranoia level", "every level: own rules count at level 1, which every application runs"] : null,
             r.own ? ["For", forWhom(r.applications)] : null,
             r.own ? ["Rule set", "an own rule, written for this IDS"] : ["Rule set", p.crs],
-            ["Status", r.active ? "loaded" : "excluded for every application: " + r.reason]].filter(Boolean))),
+            ["Status", r.active ? "loaded" : ["excluded for every application: ", reasonText(r.reason)]]].filter(Boolean))),
           card("What it found", kv([
             ["Records", count(p.fired, alerts({}))],
             ["Alerts among them", count(p.alerts, alerts({ kind: "alerts" }))],
@@ -2666,7 +2693,7 @@
         }));
       } }, "New rule", icon("add")) : null;
       refill(box, headedCard("Own rules", newRule,
-        el("p", { class: "muted" }, "Rules written for this IDS's own sites. Each one only detects: when all its conditions match, it adds its severity's points to the score. Analysts propose them; an admin applies them with the other pending changes for every application, and can undo them."),
+        brief("Rules written for this IDS's own sites; each one only detects.", "When all its conditions match, a rule adds its severity's points to the score. Analysts propose own rules; an admin applies them with the other pending changes for every application, and can undo them."),
         !info.configured ? el("p", { class: "muted" }, "The dashboard does not know the IDS's configuration; name it as ids_config in the dashboard's configuration file to write own rules.") : null,
         info.error ? banner("error", "The own rules can't be shown.", info.error) : null,
         info.configured && !info.error ? (rows.length
@@ -2844,7 +2871,7 @@
     const statusCell = (r, level, app) => {
       switch (status(r, level)) {
         case "excluded":
-          return [el("span", { class: "badge excluded" }, "Excluded"), el("div", { class: "sub" }, r.reason), exceptionNote(r)];
+          return [el("span", { class: "badge excluded" }, "Excluded"), el("div", { class: "sub" }, reasonText(r.reason)), exceptionNote(r)];
         case "off":
           return [el("span", { class: "badge off" }, "Off for " + app), el("div", { class: "sub" }, r.exception_reason), exceptionNote(r)];
         case "not_for":
@@ -2961,16 +2988,18 @@
       replace(el("div", { class: "stack" },
         notice,
         dock,
-        el("p", { class: "muted" }, `${nf.format(data.rules.length)} rules of ${data.engine.crs} at paranoia level ${level}` +
-          (data.app ? ` for ${data.app === "none" ? "requests of no application" : "the application " + data.app}` : "") + ": " +
-          `${nf.format(counts.runs)} run, ${are(counts.above)} above the level and skipped, ${are(counts.excluded)} excluded` +
-          (counts.off ? `, ${are(counts.off)} off for the application` : "") +
-          (counts.not_for ? `, ${are(counts.not_for)} own rules for other requests` : "") + ". " +
-          `Showing ${nf.format(shownCount)}; fired counts ${data.app ? "this application's records only" : "every record"}. From the run that started ${fmtTime(data.time)}.`),
+        brief([`${nf.format(data.rules.length)} rules`, ` · ${nf.format(counts.runs)} run`, ` · ${nf.format(counts.above)} above level ${level}`, ` · ${nf.format(counts.excluded)} excluded`,
+          counts.off ? ` · ${nf.format(counts.off)} off` : "", counts.not_for ? ` · ${nf.format(counts.not_for)} own rules for other requests` : "",
+          shownCount !== data.rules.length ? ` · showing ${nf.format(shownCount)}` : ""].join(""),
+          `Rules of ${data.engine.crs} at paranoia level ${level}` +
+          (data.app ? ` for ${data.app === "none" ? "requests of no application" : "the application " + data.app}` : "") + ". " +
+          `Rules above the level are skipped by CRS's level gate; excluded rules are left out by the configuration` +
+          (counts.off ? `; rules off are switched off for the application` : "") + ". " +
+          `Fired counts ${data.app ? "this application's records only" : "every record"}, from the run that started ${fmtTime(data.time)}.`),
         chosen && !fixed ? el("p", {}, goLink(appLink(chosen.name, "rules"), `${chosen.name}'s own page`)) : null,
         chosen ? card(`Exceptions of ${chosen.name}`,
           chosen.exceptions.length ? el("ul", { class: "plain" }, chosen.exceptions.map((ex) => el("li", {},
-            el("strong", {}, exceptionText(ex)), ": ", ex.reason,
+            el("strong", {}, exceptionText(ex)), ": ", reasonText(ex.reason),
             ex.note ? el("div", { class: "sub" }, ex.note) : null,
             ex.no_effect ? el("div", { class: "sub" }, "No effect now: " + ex.no_effect) : null)))
             : el("p", { class: "muted" }, "This application's profile has no rule exceptions."),
@@ -3100,15 +3129,15 @@
   // runs, whether a copier is connected, and what it could not analyse.
   function liveInputCard(p, ctl) {
     const l = p.latest, live = p.live;
-    const start = el("p", { class: "muted" }, "On the server, ids-live is started and stopped with ", el("code", {}, "scripts/ids-live-ctl start"), " and ", el("code", {}, "stop"), " (or a systemd unit). Changes made here need no restart: ids-live reads its configuration again every few seconds.");
+    const start = brief(["Started and stopped with ", el("code", {}, "scripts/ids-live-ctl"), "."], "On the server: scripts/ids-live-ctl start and stop, or a systemd unit. Changes made in the dashboard need no restart: ids-live reads its configuration again every few seconds.");
     const disk = ctl && ctl.configured ? kv([
       ["Configuration", el("code", {}, ctl.file)],
       ["On disk", ctl.error ? el("span", { class: "error" }, "does not load: " + ctl.error) : el("code", { title: ctl.on_disk }, short(ctl.on_disk, 23))],
       ["ids-live runs it", ctl.taken ? `yes, since ${fmtTime(ctl.since)}` : ctl.running ? "not yet: it runs an older configuration and takes this one within a few seconds while it runs" : "no live run has been seen"]]) : null;
     if (!live) {
-      return card("Live input", el("p", { class: "muted" }, l
-        ? `The newest run read ${l.input && l.input.kind === "replay" ? "replayed request files" : "request files"} (ids-offline), so the dashboard can't tell whether ids-live runs. When it runs, its state shows here.`
-        : "No run has been read yet. When ids-live runs, its state shows here."), disk, start);
+      return card("Live input", l
+        ? brief("The newest run read request files, not live traffic.", `It read ${l.input && l.input.kind === "replay" ? "replayed request files" : "request files"} (ids-offline), so the dashboard can't tell whether ids-live runs. When it runs, its state shows here.`)
+        : el("p", { class: "muted" }, "No run has been read yet. When ids-live runs, its state shows here."), disk, start);
     }
     const since = live.last_counts || live.start;
     return card("Live input",
@@ -3273,8 +3302,8 @@
       refill(configNote,
         c.error ? el("span", { class: "error" }, "This configuration can't be loaded: " + c.error)
           : withPending ? `The IDS's configuration with the pending changes ${withPending.object === "global" ? "for every application" : "of " + withPending.reach}, built as they would be applied; nothing is written.`
-          : [c.newest ? "These are the rules of the IDS's newest run." : "These are not the rules of the IDS's newest run: its configuration, a rule file, a profile or the level differs.",
-            " Fingerprint ", el("code", {}, short(c.fingerprint, 23))]);
+          : [c.newest ? "The rules of the IDS's newest run." : "Not the rules of the IDS's newest run.",
+            " ", more((c.newest ? "" : "Its configuration, a rule file, a profile or the level differs. ") + "Fingerprint " + c.fingerprint + ".")]);
       crsHint();
     }
 
@@ -3934,7 +3963,7 @@
         say("success", `${m.name} is made.`, `It has ${count(m.rules.length, "rule")}. Add requests to it, then run it.`);
       }
       return el("section", { class: "card" }, el("h2", {}, info.mixes.length ? "New mix" : "Make your first mix"),
-        info.mixes.length ? null : el("p", { class: "lead" }, "A mix is a set of rules with requests to run them on. Every rule of a mix runs, whatever its level, and every other detection rule is off; each request also runs as the IDS runs it, for the comparison. Start from the rules a configuration runs, one attack file, or nothing, and add rules from the list here or from the Rules tab."),
+        info.mixes.length ? null : brief("A mix is a set of rules, tried on requests you choose.", "Every rule of a mix runs, whatever its level, and every other detection rule is off; each request also runs as the IDS runs it, for the comparison. Start from the rules a configuration runs, one attack file, or nothing, and add rules from the list here or from the Rules tab.", "lead"),
         full ? banner("warning", `You have ${info.max_mixes} mixes.`, "That is the most there can be; delete one first.") : null,
         el("div", { class: "test-bar" }, field("Name", name, "wide"), field("Configuration", configSel, "wide"), field("Start from", from), fileField),
         el("div", { class: "button-row" }, button("Make the mix", make, "primary", "add"),
@@ -4637,7 +4666,7 @@
   const roleNames = { viewer: "Viewer", analyst: "Analyst", admin: "Admin" };
   const roleText = {
     viewer: "reads every page",
-    analyst: "also marks alerts and uses the test tab",
+    analyst: "also marks alerts and uses the sandbox",
     admin: "also manages users and sees the log",
   };
 
@@ -4717,7 +4746,7 @@
         el("label", {}, "Name", newName), el("label", {}, "Role", newRole),
         el("button", { type: "submit", class: "primary" }, "Add user", icon("add"))),
         el("ul", { class: "plain muted" }, ["viewer", "analyst", "admin"].map((r) => el("li", {}, `${roleNames[r]}: ${roleText[r]}.`))),
-        el("p", { class: "muted" }, "The new user's password is made at random and shown here once; pass it on to them. They can change it on their account page."))), false);
+        brief("The password is made at random and shown once; pass it on.", "They can change it on their account page."))), false);
     await load();
   }
 
@@ -4749,7 +4778,7 @@
       notice,
       card("You", kv([["User", me], ["Role", `${roleNames[role] || role}: ${roleText[role] || ""}`]])),
       card("Change your password", form,
-        el("p", { class: "muted" }, "At least 15 characters. Any characters count, and there are no rules about mixing kinds: a few unrelated words make a long password that is easy to remember."))), false);
+        brief("At least 15 characters.", "Any characters count, and there are no rules about mixing kinds: a few unrelated words make a long password that is easy to remember."))), false);
   }
 
   async function logPage() {

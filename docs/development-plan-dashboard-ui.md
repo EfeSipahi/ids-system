@@ -453,3 +453,30 @@ The user's choice: the pages move from the header to a navigation panel on the l
    - screenshots of 14 pages in the three views looked at; the radio rows (point 6.3) were found there and fixed;
    - a network blip in WSL (`ERR_NETWORK_CHANGED`) once broke a run's navigation for the rest of a view; the check now tries a page three times and lists any page left unchecked, and such a round does not count.
 8. How to run the check: in Playwright MCP, log in to the dashboard in a new context made with `ignoreHTTPSErrors`, and leave it open; then run `browser_run_code_unsafe` with `filename` set to `tools/spacing-check.js`. The script holds no password, logs in nowhere and changes nothing; it returns "No findings" or each finding with its page and views. A new context also starts with an empty cache: the browser keeps `app.css` under its versioned address.
+
+## Contrast, short texts and card hover (5 December 2026)
+
+1. What the user saw: in the side navigation "there is no contrast, just clicked tab looks whiteish; there should be a line that separates the bar and right side"; texts such as the Rules page's line "460 rules of OWASP_CRS/4.30.0 at paranoia level 1: 330 run, 126 are above the level and skipped, 4 are excluded. Showing 460; fired counts every record. From the run that started Nov 13, 23:41:24." are "too long and hard to read", and could sit behind ⓘ icons; the cards (Alerts, Records, Requests analysed and the others) should be highlighted under the mouse, on every card.
+2. Measured in a test dashboard at 1366 px:
+   - the side navigation has no surface or edge of its own: Carbon draws it in `--cds-background`, the page's own colour, so it runs into the page. Its current item is a see-through grey (`--cds-background-selected`, about #dfdfdf on #f4f4f4 in light, #333 on #161616 in dark) with a 3 px blue bar;
+   - 29 texts of more than 100 characters on 15 of 23 pages (Settings 8, an application's Settings tab 3, Dashboard settings 3); the ⓘ of Y5 existed, on few cards;
+   - no card is a link: what a card holds can be clicked (a list's rows, "View all", buttons), and those already have a hover. Carbon gives a hover to clickable cards only.
+3. Decisions, approved by the user on 5 December 2026, each the first option:
+
+   | Code | Decided |
+   | --- | --- |
+   | H1 | The side navigation gets a thin line on its right edge, and its current item a solid "selected" background, the main text colour, and the blue bar kept |
+   | H2 | Each long text becomes one short line, at most about 80 characters, with the rest behind an ⓘ beside it (Carbon's toggletip, as Y5); a warning that keeps one from a mistake stays visible in full |
+   | H3 | Every card shows a thin line around its edge under the mouse; its background stays, so no card looks clickable |
+4. Built the same day (`app.css`, `app.js`):
+   - H1: a 1 px line on the navigation's edge in Carbon's `border-subtle` (#c6c6c6 in light, #393939 in dark), drawn by the navigation's list, which fills the window's height; the current item's text in the main colour, semibold;
+   - H2: helpers `more` (an ⓘ at the end of a line, which in a form row's label opens its text without reaching the field), `brief` (a short line with its ⓘ), `reasonText` (a reason from the configuration: whole up to 100 characters, else its first sentence with the whole behind an ⓘ), and a form row's help given as [short, rest]. 25 texts were rewritten; the reasons shown on Settings, an application's Settings and Rules tabs, the Rules page and a rule's page go through `reasonText`;
+   - H3: an outline of 1 px in `border-strong` drawn over the card's edge, so it takes no place, faded in over 110 ms (none when the system asks for less motion).
+5. Choices made in the work, approved by the user on 5 December 2026 as recommended:
+   1. The current item's background is Carbon's `highlight` (#d0e2ff in light, #001d6c in dark), not `layer-selected`: in light `layer-selected-01` is #e0e0e0, the same as the see-through grey it would replace, so it would have changed nothing.
+   2. The Users page's list of the three roles stays a list: each line is short, and only together are they over 100 characters.
+   3. "Deleting can't be undone." stays visible as the short line; the rest (marks of deleted records stay) is behind its ⓘ.
+   4. The Analyst role's line says "uses the sandbox" instead of "uses the test tab", since the tab was renamed (rule sandbox, stage 3).
+   5. On a phone a short line may wrap, and its ⓘ then sits on the next line.
+6. Checked on a test dashboard (a copy of the records, its own state folder): the navigation's line runs from the header to the window's foot, the current item is #d0e2ff with #161616 text in light and #001d6c with #f4f4f4 in dark; a card under the mouse shows #8d8d8d around its edge; an ⓘ in a form row's label opens and leaves its field unfocused; the bubbles keep Carbon's colours (light text on #393939 in light, dark text on #f4f4f4 in dark: a first build gave dark text on dark and was fixed); of the 29 texts over 100 characters only the Users roles list is left (point 5.2), with 54 ⓘ on 25 pages; no console error; nothing wider than 390 px; `tools/spacing-check.js`: no findings on 26 pages in 3 views; `go vet` and `go test` for the dashboard pass.
+7. Also fixed the same day, before H1–H3: every tab row (an application's tabs, Settings, the sandbox) had a vertical scrollbar at its right end. Its tabs were pulled 1 px over the row's border so the current tab's line covers it, and the row, which scrolls sideways on a phone, counted that pixel as content (42 px in 41). The row's line is now an inset shadow inside it; measured 42 in 42 on 9 pages in four views.

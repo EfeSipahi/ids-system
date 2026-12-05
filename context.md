@@ -313,6 +313,8 @@ Response rules (CRS files 950–980) are not part of this; they wait for the pro
 
    **Done 28 November 2026:** a rule sandbox, decisions X1–X16 (main plan sections 11.43 and 11.44), following [docs/development-plan-rule-sandbox.md](docs/development-plan-rule-sandbox.md); seven stages, each committed and pushed. The 17 choices the decisions did not settle were approved by the user on 4 December 2026 (main plan section 11.44).
 
+   **Done 5 December 2026:** the dashboard's look (UI plan, section "Contrast, short texts and card hover", decisions H1–H3): a line on the side navigation's edge and a clearer current page, long explanations shortened to one line with the rest behind an ⓘ, a line around a card under the mouse; also the tab rows' stray scrollbar and the cut alerts table in the preview of pending changes.
+
    **Next:** the dashboard's further parts, listed with their dependencies and a suggested order in [docs/dashboard-roadmap.md](docs/dashboard-roadmap.md) (21 November 2026): an application selector that every page follows (the user's idea), a safe change path with a preview and undo, a reload of `ids-live`, exceptions from false positives, application settings and a profile editor, a page per rule, more views, and system control last. Each part needs its own decisions first; then the response rules (K8) and alerts by webhook and syslog. Then response rules, and alerts sent by webhook and syslog (decided 23 October 2026). Each needs its own decisions first.
 4. Transfer of the ML model, which the user improves in the separate project, and the decision mechanism (A10, A05, A07, A06).
 5. Prevention, learned profiles, other protocols.
