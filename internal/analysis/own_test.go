@@ -23,7 +23,7 @@ const everyPath = `{"mode": "monitor", "endpoints": [{"methods": ["GET", "POST"]
 // testdata and the given applications, all with the every-path profile.
 func ownProduct(t *testing.T, own string, apps ...string) string {
 	t.Helper()
-	data, err := os.ReadFile("../../configs/crs-first-engine.json")
+	data, err := os.ReadFile("../../testdata/format0/crs-first-engine.json") // paths relative to configs/
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -143,5 +143,46 @@ func TestOwnRuleOfAnUnknownApplication(t *testing.T) {
 	_, err = profile.NewSet(rules, cfg.Applications, cfg.RequireProfile)
 	if err == nil || !strings.Contains(err.Error(), "own rule 1000 (own-rules.conf:9) is for the application shop, which the configuration does not have") {
 		t.Errorf("%v", err)
+	}
+}
+
+// An application's exception with paths changes the rules for its
+// requests on those paths only (Q4 of
+// docs/engine/development-plan-config-format.md), in every input.
+func TestPathExceptions(t *testing.T) {
+	path := ownProduct(t, "", "shop")
+	text := `{"mode": "monitor", "endpoints": [{"methods": ["GET", "POST"], "path": "/*", "other_params": "allow"}],
+		"exceptions": [{"tag": "attack-sqli", "off": true, "paths": ["/search"], "reason": "the search takes SQL"}]}`
+	if err := os.WriteFile(filepath.Join(filepath.Dir(path), "every-path.json"), []byte(text), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := config.Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rules, err := engine.Load(cfg.Config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	apps, err := profile.NewSet(rules, cfg.Applications, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	shop := apps.ByName("shop")
+	sqli := func(target string) bool {
+		res, _ := analysis.Run(rules, apps, from("shop.test", target, "192.0.2.1:1000"), shop)
+		for _, m := range res.Matches {
+			if m.RuleID/1000 == 942 {
+				return true
+			}
+		}
+		return false
+	}
+	const q = "?q=1%27%20UNION%20SELECT%20password%20FROM%20users--"
+	if sqli("/search" + q) {
+		t.Error("/search: the SQL rules matched, which are off there")
+	}
+	if !sqli("/list"+q) || !sqli("/search/../list"+q) {
+		t.Error("the SQL rules are off beyond /search")
 	}
 }

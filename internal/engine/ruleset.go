@@ -14,7 +14,9 @@
 package engine
 
 import (
+	"path/filepath"
 	"regexp"
+	"strconv"
 
 	"github.com/EfeSipahi/ids-system/internal/engine/operator"
 	"github.com/EfeSipahi/ids-system/internal/engine/transform"
@@ -35,6 +37,13 @@ type RuleSet struct {
 
 	statuses  []RuleStatus
 	signature string
+
+	// notes name skips of the configuration that change nothing (Skips).
+	notes []string
+
+	// tried[i] is true when the chain with index i is tried out for every
+	// request (Config.TryOut); nil when no rule is.
+	tried []bool
 
 	// initial holds the TX variables every request starts with. They are
 	// the settings of the configuration, such as the paranoia level.
@@ -174,12 +183,59 @@ type RuleStatus struct {
 	// nil is every request.
 	Own          bool
 	Applications []string
+
+	// Tags are the tags of the rule as written, such as "attack-sqli".
+	Tags []string
+
+	// By says what left the rule out when a policy exception names its
+	// file or a tag (Q4 of docs/engine/development-plan-config-format.md):
+	// "group 933" or "tag platform-windows". It is "" when the rule is
+	// active or was left out by its own id.
+	By string
+
+	// TryOut is true when the configuration tries the rule out for every
+	// request (Config.TryOut), and TryOutReason says why.
+	TryOut       bool
+	TryOutReason string
+}
+
+// FileNumber returns the number of a CRS rule file, such as 942 for
+// .../REQUEST-942-APPLICATION-ATTACK-SQLI.conf, or 0 for a file that is not
+// one, such as the setup file or an own-rules file.
+func FileNumber(path string) int {
+	m := crsFile.FindStringSubmatch(filepath.Base(path))
+	if m == nil {
+		return 0
+	}
+	n, _ := strconv.Atoi(m[1])
+	return n
+}
+
+var crsFile = regexp.MustCompile(`^REQUEST-([0-9]{3})-.*\.conf$`)
+
+// Protected reports whether a CRS file number is one no group or tag
+// exception touches: 901 sets CRS up, 949 adds up the score.
+func Protected(file int) bool {
+	return file == 901 || file == 949
+}
+
+// scoped reports whether a rule of the file at path is one a group or a tag
+// may name: a CRS request rule outside files 901 and 949.
+func scoped(path string) bool {
+	n := FileNumber(path)
+	return n != 0 && !Protected(n)
 }
 
 // Statuses returns one entry for every rule with an id in the loaded files,
 // in load order. No rule is left out of this list.
 func (rs *RuleSet) Statuses() []RuleStatus {
 	return append([]RuleStatus(nil), rs.statuses...)
+}
+
+// Notes returns what the configuration's Skips change nothing about, such
+// as a variable a rule never looks at.
+func (rs *RuleSet) Notes() []string {
+	return append([]string(nil), rs.notes...)
 }
 
 // Signature returns the text of SecComponentSignature, such as

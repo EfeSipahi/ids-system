@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -27,6 +28,7 @@ func Load(cfg Config) (*RuleSet, error) {
 	for _, ex := range cfg.Exclude {
 		c.excluded[ex.ID] = ex.Reason
 	}
+	c.scoped, c.usedScoped = cfg.ExcludeScopes, make([]bool, len(cfg.ExcludeScopes))
 
 	ownLoaded := false
 	for _, file := range cfg.Files {
@@ -56,6 +58,22 @@ func Load(cfg Config) (*RuleSet, error) {
 			c.errs = append(c.errs, fmt.Errorf("excluded rule %d is in none of the loaded files", ex.ID))
 		}
 	}
+	if cfg.Signature != "" && c.rs.signature != cfg.Signature {
+		found := c.rs.signature
+		if found == "" {
+			found = "no SecComponentSignature"
+		}
+		c.errs = append(c.errs, fmt.Errorf("the rule set should be %s, but its files declare %s", cfg.Signature, found))
+	}
+	for i, ex := range cfg.ExcludeScopes {
+		if !c.usedScoped[i] {
+			c.errs = append(c.errs, fmt.Errorf("%s leaves out no rule: no CRS rule outside files 901 and 949 is in it", ex.what()))
+		}
+	}
+	c.addSkips(cfg)
+	c.addTagSkips(cfg)
+	c.addSettings(cfg)
+	c.addTryOut(cfg)
 	if len(c.errs) > 0 {
 		return nil, errors.Join(c.errs...)
 	}
@@ -63,6 +81,141 @@ func Load(cfg Config) (*RuleSet, error) {
 	c.markSensitiveTexts()
 	c.rs.byID, c.rs.chains = c.byID, len(c.rules)
 	return c.rs, nil
+}
+
+// addSkips applies the configuration's Skips: each named variable joins
+// the rule's own exclusion list, as SecRuleUpdateTargetById would add it.
+// Skipping a variable the rule never looks at is a note, as it is for an
+// application (NewTuning).
+func (c *compiler) addSkips(cfg Config) {
+	ids := make([]int, 0, len(cfg.Skips))
+	for id := range cfg.Skips {
+		ids = append(ids, id)
+	}
+	slices.Sort(ids)
+	for _, id := range ids {
+		r, ok := c.byID[id]
+		if !ok {
+			if _, off := c.excluded[id]; off {
+				c.errs = append(c.errs, fmt.Errorf("rule %d is excluded, so it has no variables to skip", id))
+			} else {
+				c.errs = append(c.errs, fmt.Errorf("rule %d, which should skip variables, is in none of the loaded files or not active", id))
+			}
+			continue
+		}
+		for _, s := range cfg.Skips[id] {
+			tg, err := skipTarget(s)
+			if err != nil {
+				c.errs = append(c.errs, fmt.Errorf("rule %d, variable %q: %v", id, s, err))
+				continue
+			}
+			if !slices.ContainsFunc(r.targets, func(own target) bool { return own.col == tg.col }) {
+				c.rs.notes = append(c.rs.notes, fmt.Sprintf("rule %d does not look at %s, so skipping %s changes nothing", id, tg.name, s))
+			}
+			r.excludes = append(r.excludes, tg)
+		}
+	}
+}
+
+// addTagSkips applies the configuration's TagSkips to every active CRS
+// rule with the tag, outside files 901 and 949.
+func (c *compiler) addTagSkips(cfg Config) {
+	tags := make([]string, 0, len(cfg.TagSkips))
+	for tag := range cfg.TagSkips {
+		tags = append(tags, tag)
+	}
+	slices.Sort(tags)
+	for _, tag := range tags {
+		var rules []*rule
+		for _, r := range c.rules {
+			if scoped(r.pos.File) && slices.Contains(r.tags, tag) {
+				rules = append(rules, r)
+			}
+		}
+		if len(rules) == 0 {
+			c.errs = append(c.errs, fmt.Errorf("tag %s, which should skip variables, is on no active CRS rule outside files 901 and 949", tag))
+			continue
+		}
+		for _, s := range cfg.TagSkips[tag] {
+			tg, err := skipTarget(s)
+			if err != nil {
+				c.errs = append(c.errs, fmt.Errorf("tag %s, variable %q: %v", tag, s, err))
+				continue
+			}
+			looked := false
+			for _, r := range rules {
+				looked = looked || slices.ContainsFunc(r.targets, func(own target) bool { return own.col == tg.col })
+				r.excludes = append(r.excludes, tg)
+			}
+			if !looked {
+				c.rs.notes = append(c.rs.notes, fmt.Sprintf("no rule with the tag %s looks at %s, so skipping %s changes nothing", tag, tg.name, s))
+			}
+		}
+	}
+}
+
+// addTryOut marks the configuration's tried rules (TryOut, TryOutScopes)
+// in the rule set and in their statuses.
+func (c *compiler) addTryOut(cfg Config) {
+	if len(cfg.TryOut) == 0 && len(cfg.TryOutScopes) == 0 {
+		return
+	}
+	c.rs.tried = make([]bool, len(c.rules))
+	reasons := map[int]string{}
+	ids := make([]int, 0, len(cfg.TryOut))
+	for id := range cfg.TryOut {
+		ids = append(ids, id)
+	}
+	slices.Sort(ids)
+	for _, id := range ids {
+		r, ok := c.byID[id]
+		switch {
+		case !ok && c.excluded[id] != "":
+			c.errs = append(c.errs, fmt.Errorf("rule %d is excluded, so it cannot be tried out", id))
+		case !ok:
+			c.errs = append(c.errs, fmt.Errorf("rule %d, which should be tried out, is in none of the loaded files or not active", id))
+		default:
+			c.rs.tried[r.index] = true
+			reasons[id] = cfg.TryOut[id]
+		}
+	}
+	for _, sc := range cfg.TryOutScopes {
+		found := false
+		for _, r := range c.rules {
+			if scoped(r.pos.File) && (sc.File == FileNumber(r.pos.File) || sc.Tag != "" && slices.Contains(r.tags, sc.Tag)) {
+				found = true
+				if !c.rs.tried[r.index] {
+					c.rs.tried[r.index] = true
+					reasons[r.id] = sc.Reason
+				}
+			}
+		}
+		if !found {
+			c.errs = append(c.errs, fmt.Errorf("%s tries out no rule: no active CRS rule outside files 901 and 949 is in it", sc.what()))
+		}
+	}
+	for i, st := range c.rs.statuses {
+		if reason, ok := reasons[st.ID]; ok && st.Active {
+			c.rs.statuses[i].TryOut, c.rs.statuses[i].TryOutReason = true, reason
+		}
+	}
+}
+
+// addSettings makes the configuration's Settings the starting values of
+// every request, with the checks NewTuning makes for an application's.
+func (c *compiler) addSettings(cfg Config) {
+	names := make([]string, 0, len(cfg.Settings))
+	for name := range cfg.Settings {
+		names = append(names, name)
+	}
+	slices.Sort(names)
+	for _, name := range names {
+		if err := c.rs.checkSetting(name); err != nil {
+			c.errs = append(c.errs, err)
+			continue
+		}
+		c.rs.initial[name] = cfg.Settings[name]
+	}
 }
 
 // markSensitiveTexts works out which rules have a msg or logdata that can
@@ -118,12 +271,16 @@ type compiler struct {
 	rules []*rule // the first rule of every active chain
 	byID  map[int]*rule
 
-	excluded  map[int]string // rule id -> reason, from the configuration
-	usedExcl  map[int]bool
-	ids       map[int]seclang.Position
-	markers   map[string]bool
-	skipSites map[string]seclang.Position // marker -> a rule that jumps to it
-	defaults  map[int]defaults            // phase -> SecDefaultAction in force
+	excluded map[int]string // rule id -> reason, from the configuration
+	usedExcl map[int]bool
+	// scoped are the configuration's exclusions of files and tags;
+	// usedScoped[i] is true once scoped[i] left a rule out.
+	scoped     []Scope
+	usedScoped []bool
+	ids        map[int]seclang.Position
+	markers    map[string]bool
+	skipSites  map[string]seclang.Position // marker -> a rule that jumps to it
+	defaults   map[int]defaults            // phase -> SecDefaultAction in force
 
 	own bool // the own-rules file is being added
 }
@@ -238,11 +395,22 @@ func (c *compiler) addRule(chain []seclang.Directive) {
 	if c.own {
 		status.Own, status.Applications = true, applicationsOf(first)
 	}
+	status.Tags = first.ActionValues("tag")
 	if reason, ok := c.excluded[first.ID]; ok {
 		c.usedExcl[first.ID] = true
 		status.Reason = reason
 		c.rs.statuses = append(c.rs.statuses, status)
 		return
+	}
+	if !c.own && scoped(first.Pos.File) {
+		for i, ex := range c.scoped {
+			if ex.File == FileNumber(first.Pos.File) || ex.Tag != "" && slices.Contains(status.Tags, ex.Tag) {
+				c.usedScoped[i] = true
+				status.Reason, status.By = ex.Reason, ex.what()
+				c.rs.statuses = append(c.rs.statuses, status)
+				return
+			}
+		}
 	}
 
 	before := len(c.errs)

@@ -509,7 +509,7 @@ func (f filter) match(e *entry) bool {
 	case f.App != "" && !sameApp(e.app, f.App):
 	case f.Kind == "alerts" && !e.alert:
 	case f.Kind == "incomplete" && !e.incomplete:
-	case f.Rule != 0 && !slices.Contains(e.rules, f.Rule):
+	case f.Rule != 0 && !slices.Contains(e.rules, f.Rule) && !slices.Contains(e.tried, f.Rule):
 	case f.Group != "" && !slices.Contains(e.groups, f.Group):
 	case f.IP != "" && e.ip != f.IP:
 	case f.Location != "" && !slices.Contains(e.locations, f.Location):
@@ -535,6 +535,8 @@ type row struct {
 	Groups     []string  `json:"groups"`
 	Locations  []string  `json:"locations"`
 	Incomplete bool      `json:"incomplete"`
+	// Tried are the rules tried out that found something: not counted.
+	Tried []int `json:"tried,omitempty"`
 	// Application, ProfileKinds and AlertBy are left out for a record of
 	// a run without applications.
 	Application  string   `json:"application,omitempty"`
@@ -581,7 +583,7 @@ func (s *store) list(f filter) list {
 		l.Rows = append(l.Rows, row{
 			ID: e.id, Time: e.time, Alert: e.alert, Score: e.score, IP: e.ip, Method: e.method, Host: e.host,
 			Path: e.path, UserAgent: e.userAgent, Rules: nonNil(e.rules), Groups: nonNil(e.groups),
-			Locations: nonNil(e.locations), Incomplete: e.incomplete,
+			Locations: nonNil(e.locations), Incomplete: e.incomplete, Tried: e.tried,
 			Application: e.app, ProfileKinds: e.profileKinds, AlertBy: e.alertBy,
 			Verdict: s.marks.verdict(e.id),
 		})
@@ -651,6 +653,17 @@ type ruleRow struct {
 	Skips           []string `json:"skips,omitempty"`
 	ExceptionReason string   `json:"exception_reason,omitempty"`
 	NoEffect        string   `json:"no_effect,omitempty"`
+	// TriedOut is true when the rule is tried out (Q5 of
+	// docs/engine/development-plan-config-format.md): for every
+	// application (the run's rule list says so) or for the chosen one.
+	// Tried counts the records where it found something while tried out;
+	// Fired counts the others.
+	TriedOut bool `json:"tried_out,omitempty"`
+	Tried    int  `json:"tried"`
+	// By names the group or tag of the exception, when it is not the
+	// rule's own; OnPaths are the exceptions for some paths only.
+	By      string     `json:"by,omitempty"`
+	OnPaths []pathNote `json:"on_paths,omitempty"`
 }
 
 type rulesPage struct {
@@ -725,13 +738,16 @@ func (s *store) rulesPage(r timeRange, app string) (rulesPage, error) {
 	if app != "" && app != profile.NoApplication && chosen == nil {
 		return p, fmt.Errorf("app %q is not an application of the newest run", app)
 	}
-	fired := map[int]int{}
+	fired, tried := map[int]int{}, map[int]int{}
 	for _, e := range s.entries {
 		if !r.contains(e.time) || app != "" && !sameApp(e.app, app) {
 			continue
 		}
 		for _, id := range e.rules {
 			fired[id]++
+		}
+		for _, id := range e.tried {
+			tried[id]++
 		}
 	}
 	falsePositives := map[int]int{}
@@ -747,19 +763,22 @@ func (s *store) rulesPage(r timeRange, app string) (rulesPage, error) {
 		return p, nil
 	}
 	p.Run, p.Time, p.Engine = st.Run, st.Time, st.Engine
-	exceptions := map[int]profile.ExceptionStatus{}
+	var exceptions []profile.ExceptionStatus
 	if chosen != nil {
-		for _, ex := range chosen.Exceptions {
-			if ex.Rule != 0 {
-				exceptions[ex.Rule] = ex
-			}
-		}
+		exceptions = chosen.Exceptions
 	}
 	for _, rule := range s.rules[st.Run] {
-		row := ruleRow{Rule: rule, Group: ruleGroup(rule), Fired: fired[rule.ID], FalsePositives: falsePositives[rule.ID]}
+		row := ruleRow{Rule: rule, Group: ruleGroup(rule), Fired: fired[rule.ID], Tried: tried[rule.ID], FalsePositives: falsePositives[rule.ID]}
 		row.NotFor = app != "" && !forApp(rule, app)
-		if ex, ok := exceptions[rule.ID]; ok {
+		row.TriedOut = rule.TryOut
+		ex, onPaths := exceptionsOf(exceptions, rule.ID)
+		row.OnPaths = onPaths
+		if ex != nil {
 			row.Off, row.Skips, row.ExceptionReason, row.NoEffect = ex.Off, ex.Skip, ex.Reason, ex.NoEffect
+			row.TriedOut = row.TriedOut || ex.TryOut
+			if ex.Rule != rule.ID {
+				row.By = profile.Target(ex.Exception)
+			}
 		}
 		p.Rules = append(p.Rules, row)
 	}

@@ -1,0 +1,102 @@
+# Policy format
+
+Written: 6 December 2026.
+
+This is the contract for the IDS's configuration: the policy and the machine file of format 1, and the single file of format 0 that came before them. The decisions behind it are Q1–Q6 of [development-plan-config-format.md](development-plan-config-format.md) (main plan, section 11.46). The code is in `internal/config`, `internal/upgrade` and `cmd/ids-config`. Profiles have their own document, [profile-format.md](profile-format.md); records theirs, [records-format.md](../records/records-format.md).
+
+## 1. Two files
+
+1. **The policy** says what the IDS detects: the rule set and its version, the paranoia level, the exceptions for every application, the own rules, the body limit and the applications. It holds no folder of one machine, so it can be read, reviewed and run on several machines.
+2. **The machine file** says where this machine keeps its records and how `ids-live` runs. It names its policy.
+
+`ids-live -config` and `ids-offline -config` take either. With a policy alone, records are written only with `-records`, and `ids-live` needs `-socket` and `-records`. The dashboard's `ids_config` may name either; with a policy alone it can't change the records or live settings.
+
+A machine file is called `<name>.machine.json` and sits beside its policy, such as `configs/lab-site.json` and `configs/lab-site.machine.json`.
+
+## 2. The policy
+
+```json
+{
+  "format": 1,
+  "rule_set": { "name": "owasp-crs", "version": "4.30.0" },
+  "paranoia_level": 1,
+  "exceptions": [
+    { "rule": 901320, "off": true, "reason": "Persistent collections (initcol) are not implemented." },
+    { "group": 933, "off": true, "reason": "None of the applications runs PHP." },
+    { "tag": "platform-windows", "try_out": true, "reason": "Turned back on; tried for two weeks first." },
+    { "setting": "max_num_args", "value": "500", "reason": "Every application takes long forms." }
+  ],
+  "own_rules": "../own-rules/lab-site.conf",
+  "request_body_limit": 13107200,
+  "applications": [ { "name": "lab-site", "hosts": ["localhost"], "profile": "../profiles/lab-site.json" } ]
+}
+```
+
+Reading is strict: an unknown field is an error, so a misspelled field can't be a silent default. Paths are relative to the policy's folder.
+
+| Field | Content |
+| --- | --- |
+| `format` | `1`. A higher number is refused: a newer program wrote the file. Left out, the file is of format 0 (section 5) |
+| `rule_set` | `name` (`owasp-crs`), `version` (such as `4.30.0`), and optional `setup`: setup files of the policy, loaded right after CRS's own |
+| `paranoia_level` | 1–4, the level of requests of no application and of applications without their own; 1 when left out |
+| `exceptions[]` | Exceptions for every request, of every application and of none (section 4) |
+| `own_rules` | The own-rules file ([development-plan-own-rules.md](development-plan-own-rules.md)), loaded right before CRS's 949 file |
+| `request_body_limit` | How much of each body is inspected, in bytes |
+| `applications[]`, `require_profile` | As in [profile-format.md](profile-format.md), section 1 |
+
+`files`, `exclude`, `records` and `live` are of format 0 and refused in a policy of format 1, each with what to write instead.
+
+## 3. The rule set
+
+The engine looks for the folder `coreruleset-<version>` in the machine file's `rule_sets` folder, or in the policy folder's parent when no machine file names one, as the repository is laid out. It loads `crs-setup.conf.example`, the policy's `setup` files, then every `rules/REQUEST-*.conf` in name order, with the own rules right before the 949 file. The CRS files are never changed. The folder's `SecComponentSignature` must be `OWASP_CRS/<version>`, or the policy doesn't load. Response rules (files 950–980) are not loaded, as the IDS does not inspect responses (K8).
+
+A new version goes beside the old one, as `coreruleset-<version>`. Before the policy uses it, the upgrade report (section 7) says what it would change.
+
+## 4. Exceptions for every application
+
+The policy's exceptions have the form of a profile's ([profile-format.md](profile-format.md), section 6): one thing (`rule`, `group`, `tag` or `setting`), one change (`off`, `skip` or `try_out`, or a `value` for a setting), and a `reason`. They take no `paths`, as they are for every request. They are applied when the rules are loaded:
+
+1. A rule, group or tag `off` leaves its rules out, as `exclude` did; so a rule the engine can't run can be put aside. Rules of files 901 and 949, setup files and own rules are never left out by a group or tag, and a group or tag that leaves out no rule is an error.
+2. A rule's or a tag's `skip` changes the rules as `SecRuleUpdateTargetById` and `SecRuleUpdateTargetByTag` do.
+3. A rule, group or tag `try_out` tries its rules out for every request, as an application's does.
+4. A setting is where every request starts, from the list of settings a profile may change; an application's own setting wins.
+
+An application's exceptions add to these. A rule off for every application can't be turned on by an application; a rule the policy tries out can be turned off by an application.
+
+## 5. The machine file
+
+```json
+{
+  "format": 1,
+  "policy": "lab-site.json",
+  "rule_sets": "..",
+  "records": { "dir": "../records", "max_file_mb": 10, "keep_files": 10, "full_requests": false, "secret_names": [] },
+  "live": { "socket": "/run/ids-live/copies.sock", "workers": 4 }
+}
+```
+
+| Field | Content |
+| --- | --- |
+| `format` | `1` |
+| `policy` | The policy, relative to the machine file |
+| `rule_sets` | The folder that holds the `coreruleset-<version>` folders. Left out: the policy folder's parent |
+| `records` | As before: [records-format.md](../records/records-format.md), section 1 |
+| `live` | The live input's settings, as before |
+
+The machine file is not part of the configuration's fingerprint: a change of the records settings is taken by `ids-live` with a new run of the same fingerprint. `ids-live` watches both files.
+
+## 6. Format 0
+
+A file without `format` is of format 0: one file with `files` (the rule files, in order), `exclude` (rules left out, each with `id` and `reason`), the settings of section 2, and `records` and `live`. It is read for good, so old files and every version the dashboard keeps for undo still load, and it keeps its fingerprint. The dashboard writes such a file as format 0. Groups, tags, try-out and settings for every application need format 1.
+
+`ids-config convert FILE` writes a file of format 0 as format 1: the policy in its place, with `rule_set` for `files` and an exception with `off` for each rule of `exclude`, and the machine file beside it for `records` and `live` when it has them. It keeps the old file as `FILE.format0`, refuses to overwrite anything, takes the lock the dashboard takes, and says what moved where. It refuses files that don't load CRS as the rule set does: in `coreruleset-<version>`, `crs-setup.conf.example` first, then every REQUEST file in name order. `-print` writes nothing.
+
+## 7. ids-config
+
+| Command | What it does |
+| --- | --- |
+| `ids-config check FILE` | Loads a policy or machine file as `ids-live` would, with its rules and profiles, and says what it holds: the files, the rule set, the rules that run, the exceptions, the groups and tags off, the rules tried out, the applications, the records folder and the fingerprint; or what is wrong |
+| `ids-config convert [-print] FILE` | Section 6 |
+| `ids-config upgrade [-to VERSION] FILE` | Without `-to`, lists the versions of the rule set on this machine. With it, says what that version would change, and changes nothing: the files added and removed; the rules new, gone and changed (compared as parsed, the release in `ver` aside); what the engine can't run in it; whether the policy as it is loads with it; the exceptions, of the policy and the applications, that point at rules gone or changed or whose group or tag covers other rules; and the settings no file of the version mentions any more |
+
+The dashboard's Settings page changes the version for every application with a pending change whose preview has the same report; a version the policy would not load with can be previewed, not applied.

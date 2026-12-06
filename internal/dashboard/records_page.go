@@ -239,7 +239,7 @@ func (s *store) rows(ids []string) []row {
 			continue
 		}
 		out = append(out, row{ID: e.id, Time: e.time, Alert: e.alert, Score: e.score, IP: e.ip, Method: e.method, Host: e.host, Path: e.path,
-			Rules: nonNil(e.rules), Groups: nonNil(e.groups), Locations: nonNil(e.locations), Incomplete: e.incomplete, Application: e.app})
+			Tried: e.tried, Rules: nonNil(e.rules), Groups: nonNil(e.groups), Locations: nonNil(e.locations), Incomplete: e.incomplete, Application: e.app})
 	}
 	return out
 }

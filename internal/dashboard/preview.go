@@ -22,6 +22,8 @@ import (
 	"github.com/EfeSipahi/ids-system/internal/engine"
 	"github.com/EfeSipahi/ids-system/internal/profile"
 	"github.com/EfeSipahi/ids-system/internal/record"
+	"github.com/EfeSipahi/ids-system/internal/result"
+	"github.com/EfeSipahi/ids-system/internal/upgrade"
 )
 
 // preview is what an object's pending changes would do to the records
@@ -54,6 +56,9 @@ type preview struct {
 	Examples []row `json:"examples"`
 	// Untested names what the records can't tell.
 	Untested []string `json:"untested"`
+	// Upgrade is the report of a pending change of the rule set's version
+	// (Q6 of docs/engine/development-plan-config-format.md).
+	Upgrade *upgrade.Report `json:"upgrade,omitempty"`
 }
 
 // maxExamples is how many removed alerts the preview lists.
@@ -61,22 +66,45 @@ const maxExamples = 10
 
 // tuning is what decides whether a rule runs for one application.
 type tuning struct {
-	level    int
-	mode     string
-	off      map[int]bool
-	skips    map[int][]string
+	level int
+	mode  string
+	off   map[int]bool
+	skips map[int][]string
+	// tried are the rules tried out (Q5 of
+	// docs/engine/development-plan-config-format.md): they find, and
+	// count for nothing.
+	tried map[int]bool
+	// paths are the exceptions for some paths only (Q4).
+	paths    []pathTuning
 	settings string // its CRS settings, as text
+}
+
+// pathTuning is an application's exception for some paths only.
+type pathTuning struct {
+	key   string // what it names and its paths, with the change
+	fits  func(path string) bool
+	off   map[int]bool
+	skips map[int][]string
+	tried map[int]bool
 }
 
 // state is what decides whether a rule runs, for every application.
 type state struct {
 	files    map[string]bool // the rule files loaded, by name
 	excluded map[int]bool
-	level    int
-	apps     map[string]*tuning // by name; "none" for no application
-	hosts    map[string]string  // the hosts and paths of each application, as text
-	require  bool
-	limit    int
+	// skips and tried are the policy's, for every application: a rule's
+	// or a tag's skipped places, and the rules tried out (format 1).
+	skips map[int][]string
+	tried map[int]bool
+	// version is the rule set's version (format 1), and gone the rules of
+	// the records' run that another version of it no longer has.
+	version string
+	gone    map[int]bool
+	level   int
+	apps    map[string]*tuning // by name; "none" for no application
+	hosts   map[string]string  // the hosts and paths of each application, as text
+	require bool
+	limit   int
 	// own are the own rules of the configuration, by id, with the
 	// applications each is for (nil: every request), and ownText their
 	// text without those; ownErr says why they can't be read.
@@ -85,8 +113,51 @@ type state struct {
 	ownErr  error
 }
 
-func newState(p *config.Product) *state {
-	st := &state{files: map[string]bool{}, excluded: map[int]bool{}, level: p.Level(), apps: map[string]*tuning{}, hosts: map[string]string{}, require: p.RequireProfile}
+// needsRules reports whether the preview needs a configuration's rules
+// loaded: to find the rules of a group or a tag (Q4).
+func needsRules(p *config.Product) bool {
+	if len(p.ExcludeScopes) > 0 || len(p.TryOutScopes) > 0 || len(p.TagSkips) > 0 {
+		return true
+	}
+	for _, a := range p.Applications {
+		if a.Loaded != nil && slices.ContainsFunc(a.Loaded.Exceptions, func(ex profile.Exception) bool { return ex.Group != 0 || ex.Tag != "" }) {
+			return true
+		}
+	}
+	return false
+}
+
+// newState works out a configuration's state. rules are its rules loaded,
+// needed when needsRules says so and nil otherwise; with them, groups and
+// tags are their rules.
+func newState(p *config.Product, rules *engine.RuleSet) *state {
+	st := &state{files: map[string]bool{}, excluded: map[int]bool{}, skips: map[int][]string{}, tried: map[int]bool{}, gone: map[int]bool{}, level: p.Level(), apps: map[string]*tuning{}, hosts: map[string]string{}, require: p.RequireProfile}
+	if p.RuleSet != nil {
+		st.version = p.RuleSet.Version
+	}
+	for id, vars := range p.Skips {
+		st.skips[id] = vars
+	}
+	for id := range p.TryOut {
+		st.tried[id] = true
+	}
+	var apps *profile.Set
+	if rules != nil {
+		for _, rs := range rules.Statuses() {
+			if !rs.Active {
+				st.excluded[rs.ID] = true
+			}
+			if rs.TryOut {
+				st.tried[rs.ID] = true
+			}
+			for tag, vars := range p.TagSkips {
+				if slices.Contains(rs.Tags, tag) && engine.FileNumber(rs.Pos.File) != 0 && !engine.Protected(engine.FileNumber(rs.Pos.File)) {
+					st.skips[rs.ID] = append(st.skips[rs.ID], vars...)
+				}
+			}
+		}
+		apps, _ = profile.NewSet(rules, p.Applications, p.RequireProfile)
+	}
 	for _, f := range p.Files {
 		st.files[filepath.Base(f)] = true
 	}
@@ -108,20 +179,49 @@ func newState(p *config.Product) *state {
 	}
 	st.apps[profile.NoApplication] = &tuning{level: st.level}
 	for _, a := range p.Applications {
-		t := &tuning{level: a.Loaded.ParanoiaLevel, mode: a.Loaded.Mode, off: map[int]bool{}, skips: map[int][]string{}}
+		t := &tuning{level: a.Loaded.ParanoiaLevel, mode: a.Loaded.Mode, off: map[int]bool{}, skips: map[int][]string{}, tried: map[int]bool{}}
 		if t.level == 0 {
 			t.level = st.level
 		}
+		// The exceptions, with the rules of each group and tag when the
+		// rules are loaded; without, each names one rule.
+		var list []profile.ExceptionStatus
+		if set := apps; set != nil && set.ByName(a.Name) != nil {
+			list = set.ByName(a.Name).Exceptions
+		} else {
+			for _, ex := range a.Loaded.Exceptions {
+				list = append(list, profile.ExceptionStatus{Exception: ex})
+			}
+		}
 		var settings []string
-		for _, ex := range a.Loaded.Exceptions {
+		for _, ex := range list {
 			if ex.Setting != "" && ex.Value != nil {
 				settings = append(settings, ex.Setting+"="+*ex.Value)
+				continue
 			}
-			switch {
-			case ex.Rule != 0 && ex.Off:
-				t.off[ex.Rule] = true
-			case ex.Rule != 0:
-				t.skips[ex.Rule] = ex.Skip
+			ids := ex.RuleIDs
+			if ex.Rule != 0 {
+				ids = []int{ex.Rule}
+			}
+			off, skips, tried := t.off, t.skips, t.tried
+			if len(ex.Paths) > 0 {
+				fits, err := profile.PathsMatcher(ex.Paths)
+				if err != nil {
+					continue
+				}
+				pt := pathTuning{key: result.ExceptionText(ex.Exception), fits: fits, off: map[int]bool{}, skips: map[int][]string{}, tried: map[int]bool{}}
+				t.paths = append(t.paths, pt)
+				off, skips, tried = pt.off, pt.skips, pt.tried
+			}
+			for _, id := range ids {
+				switch {
+				case ex.Off:
+					off[id] = true
+				case ex.TryOut:
+					tried[id] = true
+				default:
+					skips[id] = append(skips[id], ex.Skip...)
+				}
 			}
 		}
 		sort.Strings(settings)
@@ -137,7 +237,7 @@ func newState(p *config.Product) *state {
 func (st *state) runs(rule record.Rule, app string) bool {
 	t := st.apps[app]
 	switch {
-	case t == nil, !st.files[rule.File], st.excluded[rule.ID], t.off[rule.ID]:
+	case t == nil, !st.files[rule.File], st.excluded[rule.ID], st.gone[rule.ID], t.off[rule.ID]:
 		return false
 	}
 	if rule.Own {
@@ -149,18 +249,32 @@ func (st *state) runs(rule record.Rule, app string) bool {
 	return rule.ParanoiaLevel == 0 || rule.ParanoiaLevel <= t.level
 }
 
-// skips reports whether rule skips the place location for an application.
-func (st *state) skips(rule int, app, location string) bool {
+// finds reports whether a finding of rule is still found in an
+// application's request on path: its rule runs there and does not skip
+// the place, for every path or for this one. counts says whether it also
+// counts for the score: it is not tried out.
+func (st *state) finds(rule record.Rule, app, path, location string) (finds, counts bool) {
 	t := st.apps[app]
-	if t == nil {
-		return false
+	if !st.runs(rule, app) {
+		return false, false
 	}
-	for _, target := range t.skips[rule] {
-		if skipMatches(target, location) {
-			return true
+	counts = !st.tried[rule.ID] && !t.tried[rule.ID]
+	skipped := func(targets []string) bool {
+		return location != "" && slices.ContainsFunc(targets, func(target string) bool { return skipMatches(target, location) })
+	}
+	if skipped(st.skips[rule.ID]) || skipped(t.skips[rule.ID]) {
+		return false, false
+	}
+	for _, pt := range t.paths {
+		if !pt.fits(path) {
+			continue
 		}
+		if pt.off[rule.ID] || skipped(pt.skips[rule.ID]) {
+			return false, false
+		}
+		counts = counts && !pt.tried[rule.ID]
 	}
-	return false
+	return true, counts
 }
 
 // skipMatches reports whether a skipped variable, as an exception writes
@@ -186,9 +300,25 @@ func skipMatches(target, location string) bool {
 
 // previewChanges works out what the changes from before to after would do
 // to the records of the reach: an application's records, or every record.
-func (s *store) previewChanges(object string, before, after *config.Product) preview {
+// beforeRules and afterRules are their rules loaded, when needsRules says
+// they are needed, or nil.
+func (s *store) previewChanges(object string, before, after *config.Product, beforeRules, afterRules *engine.RuleSet) preview {
 	p := preview{Object: object, Reach: reach(object), ByRule: []item{}, Examples: []row{}, Untested: []string{}}
-	old, now := newState(before), newState(after)
+	old, now := newState(before, beforeRules), newState(after, afterRules)
+	// Another version of the rule set: its report, and the rules it no
+	// longer has stop finding.
+	if old.version != "" && now.version != "" && old.version != now.version {
+		r, err := upgrade.Make(before, now.version)
+		if err != nil {
+			p.Error = "the upgrade report can't be made: " + err.Error()
+			return p
+		}
+		p.Upgrade = r
+		for _, g := range r.GoneRules {
+			now.gone[g.ID] = true
+		}
+		p.Untested = append(p.Untested, fmt.Sprintf("%s %s has %d new and %d changed rules: what they would find can't be told from the records; try request files with Analyse files.", r.Name, r.To, len(r.NewRules), len(r.ChangedRules)))
+	}
 	for _, st := range []*state{old, now} {
 		if st.ownErr != nil && p.Error == "" {
 			p.Error = "the own rules can't be read: " + st.ownErr.Error()
@@ -205,7 +335,7 @@ func (s *store) previewChanges(object string, before, after *config.Product) pre
 			rules[r.ID] = r
 		}
 	}
-	p.Untested = nonNil(untested(old, now, rules))
+	p.Untested = append(p.Untested, nonNil(untested(old, now, rules))...)
 
 	byRule := map[int]int{}
 	type removed struct {
@@ -231,6 +361,8 @@ func (s *store) previewChanges(object string, before, after *config.Product) pre
 		// does not skip its place. A record made before a rule was
 		// switched off still has the rule's findings, so switching it
 		// back on can be worked out too.
+		// A finding of a rule tried out when the record was made is not
+		// in its score: it is added where it counts.
 		oldScore, newScore, oldLeft, newLeft := e.score, e.score, 0, 0
 		var lost []int
 		for _, f := range e.findings {
@@ -242,16 +374,26 @@ func (s *store) previewChanges(object string, before, after *config.Product) pre
 				}
 				continue
 			}
-			inOld := old.runs(r, name) && !(f.location != "" && old.skips(f.rule, name, f.location))
-			inNew := now.runs(r, name) && !(f.location != "" && now.skips(f.rule, name, f.location))
-			if !inOld {
+			// found: the finding is still made (tried or not), so it keeps
+			// the record; in: it counts for the score.
+			foundOld, inOld := old.finds(r, name, e.path, f.location)
+			foundNew, inNew := now.finds(r, name, e.path, f.location)
+			switch {
+			case f.tried && inOld:
+				oldScore += f.weight
+			case !f.tried && !inOld:
 				oldScore -= f.weight
-			} else if groupOf(f.rule).counts {
+			}
+			switch {
+			case f.tried && inNew:
+				newScore += f.weight
+			case !f.tried && !inNew:
+				newScore -= f.weight
+			}
+			if foundOld && groupOf(f.rule).counts {
 				oldLeft++
 			}
-			if !inNew {
-				newScore -= f.weight
-			} else if groupOf(f.rule).counts {
+			if foundNew && groupOf(f.rule).counts {
 				newLeft++
 			}
 			if inOld && !inNew && !slices.Contains(lost, f.rule) {
@@ -370,6 +512,13 @@ func untested(old, now *state, rules map[int]record.Rule) []string {
 				if !slices.Contains(t.skips[id], target) && now.runs(rules[id], name) {
 					more[name]++
 				}
+			}
+		}
+		// An exception for some paths taken back: on those paths more
+		// runs than the records show.
+		for _, pt := range old.apps[name].paths {
+			if !slices.ContainsFunc(t.paths, func(n pathTuning) bool { return n.key == pt.key }) && (len(pt.off) > 0 || len(pt.skips) > 0) {
+				more[name]++
 			}
 		}
 	}

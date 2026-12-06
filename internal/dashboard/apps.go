@@ -17,6 +17,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/EfeSipahi/ids-system/internal/config"
 	"github.com/EfeSipahi/ids-system/internal/profile"
 	"github.com/EfeSipahi/ids-system/internal/record"
 	"github.com/EfeSipahi/ids-system/internal/result"
@@ -176,13 +177,18 @@ type ruleStatus struct {
 	Running bool `json:"running"`
 	Level   int  `json:"level"`
 	// Status is "runs", "above" (its level is above the application's),
-	// "off" (the application's exception), "not_for" (an own rule for
-	// other applications), or "excluded" (for every application).
+	// "off" (the application's exception), "tried" (tried out: it finds,
+	// and is not counted), "not_for" (an own rule for other
+	// applications), or "excluded" (for every application).
 	Status   string   `json:"status"`
 	Skips    []string `json:"skips,omitempty"`
 	Reason   string   `json:"reason,omitempty"`
 	NoEffect string   `json:"no_effect,omitempty"`
-	Fired    int      `json:"fired"`
+	// By names the group or tag of the exception, when it is not the
+	// rule's own; OnPaths are the exceptions for some paths only.
+	By      string     `json:"by,omitempty"`
+	OnPaths []pathNote `json:"on_paths,omitempty"`
+	Fired   int        `json:"fired"`
 	// FalsePositives counts its records marked false positive.
 	FalsePositives int `json:"false_positives"`
 }
@@ -206,15 +212,18 @@ type rulePage struct {
 	Severity string `json:"severity,omitempty"`
 	// Statuses are its status for each application, then for the
 	// requests of no application.
-	Statuses       []ruleStatus `json:"statuses"`
-	Fired          int          `json:"fired"`
-	Alerts         int          `json:"alerts"`
-	FalsePositives int          `json:"false_positives"`
-	Series         []bucket     `json:"series"`
-	BucketSecs     int          `json:"bucket_seconds"`
-	Locations      []item       `json:"top_locations"`
-	Paths          []item       `json:"top_paths"`
-	IPs            []item       `json:"top_ips"`
+	Statuses []ruleStatus `json:"statuses"`
+	// Fired counts the records where it found something; Tried those of
+	// them where it was tried out, so it added nothing to the score.
+	Fired          int      `json:"fired"`
+	Tried          int      `json:"tried"`
+	Alerts         int      `json:"alerts"`
+	FalsePositives int      `json:"false_positives"`
+	Series         []bucket `json:"series"`
+	BucketSecs     int      `json:"bucket_seconds"`
+	Locations      []item   `json:"top_locations"`
+	Paths          []item   `json:"top_paths"`
+	IPs            []item   `json:"top_ips"`
 	// TestFile is the file of CRS's tests for the rule in the test tab's
 	// folder, and Tests how many it has.
 	TestFile string `json:"test_file,omitempty"`
@@ -231,8 +240,10 @@ func forApp(rule record.Rule, app string) bool {
 
 // statusFor is a rule's status for the application app at level, with the
 // application's exception.
-func statusFor(rule record.Rule, app string, level int, ex *profile.ExceptionStatus) ruleStatus {
+func statusFor(rule record.Rule, app string, level int, exceptions []profile.ExceptionStatus) ruleStatus {
 	st := ruleStatus{Application: app, Level: level, Status: "runs"}
+	ex, onPaths := exceptionsOf(exceptions, rule.ID)
+	st.OnPaths = onPaths
 	switch {
 	case !rule.Active:
 		st.Status, st.Reason = "excluded", rule.Reason
@@ -242,14 +253,66 @@ func statusFor(rule record.Rule, app string, level int, ex *profile.ExceptionSta
 		st.Status, st.Reason = "off", ex.Reason
 	case rule.ParanoiaLevel > level:
 		st.Status = "above"
+	case ex != nil && ex.TryOut:
+		st.Status, st.Reason = "tried", ex.Reason
+	case rule.TryOut:
+		st.Status, st.Reason, st.By = "tried", rule.TryOutReason, "every application"
 	}
 	if ex != nil {
 		if len(ex.Skip) > 0 {
 			st.Skips, st.Reason = ex.Skip, ex.Reason
 		}
 		st.NoEffect = ex.NoEffect
+		if ex.Rule != rule.ID {
+			st.By = profile.Target(ex.Exception)
+		}
 	}
 	return st
+}
+
+// pathNote is an exception of a rule for some paths only.
+type pathNote struct {
+	// Change is "off", "tried out" or "skips ARGS:q".
+	Change string   `json:"change"`
+	Paths  []string `json:"paths"`
+	Reason string   `json:"reason"`
+	// By names the group or tag, when it is not the rule's own exception.
+	By string `json:"by,omitempty"`
+}
+
+// exceptionsOf returns what an application's exceptions do to rule id
+// (Q4, Q5 of docs/engine/development-plan-config-format.md): the exception
+// for every path, the rule's own first, then one of its group or a tag;
+// and those for some paths only.
+func exceptionsOf(list []profile.ExceptionStatus, id int) (*profile.ExceptionStatus, []pathNote) {
+	var whole *profile.ExceptionStatus
+	var onPaths []pathNote
+	for i := range list {
+		ex := &list[i]
+		if !ex.Covers(id) {
+			continue
+		}
+		if len(ex.Paths) == 0 {
+			if whole == nil || ex.Rule == id {
+				whole = ex
+			}
+			continue
+		}
+		n := pathNote{Paths: ex.Paths, Reason: ex.Reason}
+		switch {
+		case ex.Off:
+			n.Change = "off"
+		case ex.TryOut:
+			n.Change = "tried out"
+		default:
+			n.Change = "skips " + strings.Join(ex.Skip, ", ")
+		}
+		if ex.Rule != id {
+			n.By = profile.Target(ex.Exception)
+		}
+		onPaths = append(onPaths, n)
+	}
+	return whole, onPaths
 }
 
 // rule returns the page of one rule of the newest run.
@@ -270,17 +333,11 @@ func (s *store) rule(id int, r timeRange) (rulePage, error) {
 
 	byApp := map[string]*ruleStatus{}
 	for _, a := range apps.Applications {
-		var ex *profile.ExceptionStatus
-		for j := range a.Exceptions {
-			if a.Exceptions[j].Rule == id {
-				ex = &a.Exceptions[j]
-			}
-		}
 		level := a.ParanoiaLevel
 		if !a.Running {
 			level = st.Engine.ParanoiaLevel
 		}
-		rs := statusFor(rule, a.Name, level, ex)
+		rs := statusFor(rule, a.Name, level, a.Exceptions)
 		rs.Running = a.Running
 		p.Statuses = append(p.Statuses, rs)
 	}
@@ -294,11 +351,14 @@ func (s *store) rule(id int, r timeRange) (rulePage, error) {
 	var times []time.Time
 	locations, paths, ips := map[string]int{}, map[string]int{}, map[string]int{}
 	for _, e := range s.entries {
-		if !r.contains(e.time) || !slices.Contains(e.rules, id) {
+		if !r.contains(e.time) || !slices.Contains(e.rules, id) && !slices.Contains(e.tried, id) {
 			continue
 		}
 		times = append(times, e.time)
 		p.Fired++
+		if slices.Contains(e.tried, id) {
+			p.Tried++
+		}
 		if e.alert {
 			p.Alerts++
 		}
@@ -380,27 +440,40 @@ func ruleText(configs []string, file string, line int) (string, error) {
 
 // ruleFile returns the path of the rule file named file that the
 // configuration at config loads, its own-rules file among them, or "" when
-// it loads none of that name.
-func ruleFile(config, file string) (string, error) {
-	data, err := os.ReadFile(config)
-	if err != nil {
-		return "", err
-	}
-	var c struct {
-		Files    []string `json:"files"`
-		OwnRules string   `json:"own_rules"`
-	}
-	if err := json.Unmarshal(data, &c); err != nil {
-		return "", err
-	}
-	files := c.Files
-	if c.OwnRules != "" {
-		files = append(files, c.OwnRules)
+// it loads none of that name. The configuration is read as the IDS reads
+// it, so a format-1 policy or machine file finds its rule set's files.
+// A configuration that does not load, such as one whose profile is broken,
+// is read for its files as written (format 0).
+func ruleFile(path, file string) (string, error) {
+	var files []string
+	if p, err := config.Load(path); err == nil {
+		files = p.Files
+		if p.OwnRules != "" {
+			files = append(files, p.OwnRules)
+		}
+	} else {
+		data, err := os.ReadFile(path)
+		if err != nil {
+			return "", err
+		}
+		var c struct {
+			Files    []string `json:"files"`
+			OwnRules string   `json:"own_rules"`
+		}
+		if err := json.Unmarshal(data, &c); err != nil {
+			return "", err
+		}
+		files = c.Files
+		if c.OwnRules != "" {
+			files = append(files, c.OwnRules)
+		}
+		for i, f := range files {
+			if !filepath.IsAbs(f) {
+				files[i] = filepath.Join(filepath.Dir(path), f)
+			}
+		}
 	}
 	for _, f := range files {
-		if !filepath.IsAbs(f) {
-			f = filepath.Join(filepath.Dir(config), f)
-		}
 		if filepath.Base(f) == file {
 			return f, nil
 		}

@@ -1,0 +1,11 @@
+{
+  "format": 1,
+  "policy": "csic-shop.json",
+  "records": {
+    "dir": "../records",
+    "max_file_mb": 10,
+    "keep_files": 10,
+    "full_requests": false,
+    "secret_names": []
+  }
+}

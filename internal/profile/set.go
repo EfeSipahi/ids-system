@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 
 	"github.com/EfeSipahi/ids-system/internal/engine"
 	"github.com/EfeSipahi/ids-system/internal/httpmodel"
@@ -46,6 +47,16 @@ type App struct {
 	// Notes name exceptions that change nothing yet, such as
 	// "exceptions[1]: rule 942200 belongs to paranoia level 2 ...".
 	Notes []string
+
+	// paths are the exceptions limited to paths (Q4 of
+	// docs/engine/development-plan-config-format.md); TuningFor adds those
+	// whose paths fit a request to base, the spec of Tuning.
+	paths []pathException
+	base  engine.TuningSpec
+	rules *engine.RuleSet
+	mu    sync.Mutex
+	// byMask holds the tunings made for each set of fitting paths.
+	byMask map[uint64]*engine.Tuning
 }
 
 // ParanoiaLevel returns the level the application's requests run at.
@@ -59,6 +70,14 @@ type ExceptionStatus struct {
 	// NoEffect is set when the exception changes nothing at the moment,
 	// and says why. (The exception's own note is the author's text.)
 	NoEffect string `json:"no_effect,omitempty"`
+	// RuleIDs are the active rules a group or a tag changes.
+	RuleIDs []int `json:"rule_ids,omitempty"`
+}
+
+// Covers reports whether the exception changes rule id: it names the
+// rule, or its group or a tag of it.
+func (ex ExceptionStatus) Covers(id int) bool {
+	return ex.Setting == "" && (ex.Rule == id || slices.Contains(ex.RuleIDs, id))
 }
 
 // Set is the applications of one configuration.
@@ -123,7 +142,7 @@ func NewSet(rs *engine.RuleSet, configs []AppConfig, requireProfile bool) (*Set,
 				routes[key] = c.Name
 			}
 		}
-		spec, statuses, notes, err := prepareExceptions(rs, c.Loaded)
+		spec, paths, statuses, notes, err := prepareExceptions(rs, c.Loaded)
 		if err != nil {
 			return nil, err
 		}
@@ -133,7 +152,22 @@ func NewSet(rs *engine.RuleSet, configs []AppConfig, requireProfile bool) (*Set,
 			return nil, fmt.Errorf("%s: %w", c.Loaded.Path, err)
 		}
 		notes = append(notes, more...)
+		if len(paths) > maxPathExceptions {
+			return nil, fmt.Errorf("%s: %d exceptions have paths; at most %d may", c.Loaded.Path, len(paths), maxPathExceptions)
+		}
+		for _, pe := range paths {
+			// Each part is checked alone and with the rest of the
+			// application's, so no set of them can fail later.
+			if _, _, err := rs.NewTuning(mergeSpecs(spec, pe.spec)); err != nil {
+				return nil, fmt.Errorf("%s: exceptions[%d]: %w", c.Loaded.Path, pe.index, err)
+			}
+			_, more, _ := rs.NewTuning(engine.TuningSpec{Skips: pe.spec.Skips})
+			for _, n := range more {
+				notes = append(notes, fmt.Sprintf("exceptions[%d]: %s", pe.index, n))
+			}
+		}
 		app.Tuning, app.Exceptions, app.Notes = tuning, statuses, notes
+		app.paths, app.base, app.rules = paths, spec, rs
 		s.apps = append(s.apps, app)
 	}
 	for _, st := range rs.Statuses() {
@@ -265,15 +299,17 @@ var protected = map[string]string{
 }
 
 // prepareExceptions checks a profile's exceptions against the loaded rules
-// and returns them as an engine.TuningSpec.
-func prepareExceptions(rs *engine.RuleSet, p *Profile) (engine.TuningSpec, []ExceptionStatus, []string, error) {
+// and returns them as an engine.TuningSpec for every request of the
+// application, and the exceptions with paths, each as its own part.
+func prepareExceptions(rs *engine.RuleSet, p *Profile) (engine.TuningSpec, []pathException, []ExceptionStatus, []string, error) {
 	spec := engine.TuningSpec{ParanoiaLevel: p.ParanoiaLevel, Settings: map[string]string{}, Skips: map[int][]string{}}
 	level := p.ParanoiaLevel
 	if level == 0 {
 		level = rs.ParanoiaLevel()
 	}
+	all := rs.Statuses()
 	statusOf := map[int]engine.RuleStatus{}
-	for _, st := range rs.Statuses() {
+	for _, st := range all {
 		statusOf[st.ID] = st
 	}
 	fail := func(i int, format string, args ...any) error {
@@ -282,63 +318,173 @@ func prepareExceptions(rs *engine.RuleSet, p *Profile) (engine.TuningSpec, []Exc
 
 	var statuses []ExceptionStatus
 	var notes []string
-	ruleUsed := map[int]int{}
+	var paths []pathException
+	used := map[string]int{}
 	for i, ex := range p.Exceptions {
 		status := ExceptionStatus{Exception: ex}
 		if ex.Setting != "" {
 			kind, ok := settings[ex.Setting]
 			if !ok {
-				return spec, nil, nil, fail(i, "the setting %s cannot be changed by a profile. These can: %s", ex.Setting, strings.Join(SettingNames(), ", "))
+				return spec, nil, nil, nil, fail(i, "the setting %s cannot be changed by a profile. These can: %s", ex.Setting, strings.Join(SettingNames(), ", "))
 			}
 			if _, dup := spec.Settings[ex.Setting]; dup {
-				return spec, nil, nil, fail(i, "the setting %s is already given by another exception", ex.Setting)
+				return spec, nil, nil, nil, fail(i, "the setting %s is already given by another exception", ex.Setting)
 			}
 			if err := checkSettingValue(kind, *ex.Value); err != nil {
-				return spec, nil, nil, fail(i, "setting %s: %v", ex.Setting, err)
+				return spec, nil, nil, nil, fail(i, "setting %s: %v", ex.Setting, err)
 			}
 			spec.Settings[ex.Setting] = *ex.Value
 			statuses = append(statuses, status)
 			continue
 		}
 
-		st, ok := statusOf[ex.Rule]
-		if !ok {
-			return spec, nil, nil, fail(i, "rule %d is in none of the loaded rule files", ex.Rule)
-		}
-		file := filepath.Base(st.Pos.File)
-		for prefix, why := range protected {
-			if strings.HasPrefix(file, prefix) {
-				return spec, nil, nil, fail(i, "rule %d cannot be excepted.\n"+why+"\nRemove this exception, or except the attack rule that causes the false alarm.", ex.Rule, file)
+		what := Target(ex)
+		key := what + " " + strings.Join(ex.Paths, " ")
+		if prev, dup := used[key]; dup {
+			if len(ex.Paths) > 0 {
+				return spec, nil, nil, nil, fail(i, "%s already has exceptions[%d] for the same paths; write one exception per rule and paths", what, prev)
 			}
+			return spec, nil, nil, nil, fail(i, "%s already has exceptions[%d]; write one exception per rule", what, prev)
 		}
-		if prev, dup := ruleUsed[ex.Rule]; dup {
-			return spec, nil, nil, fail(i, "rule %d already has exceptions[%d]; write one exception per rule", ex.Rule, prev)
-		}
-		ruleUsed[ex.Rule] = i
+		used[key] = i
 		for j, s := range ex.Skip {
 			if err := engine.CheckTarget(s); err != nil {
-				return spec, nil, nil, fail(i, "skip[%d] %q: %v", j, s, err)
+				return spec, nil, nil, nil, fail(i, "skip[%d] %q: %v", j, s, err)
 			}
 		}
-		switch {
-		case !st.Active:
-			status.NoEffect = fmt.Sprintf("rule %d is excluded by the configuration (%s), so this exception changes nothing", ex.Rule, st.Reason)
-		case st.ParanoiaLevel > level:
-			status.NoEffect = fmt.Sprintf("rule %d belongs to paranoia level %d and does not run at level %d; this exception takes effect when the level is raised", ex.Rule, st.ParanoiaLevel, level)
+
+		var ids []int // the active rules the exception changes
+		if ex.Rule != 0 {
+			st, ok := statusOf[ex.Rule]
+			if !ok {
+				return spec, nil, nil, nil, fail(i, "rule %d is in none of the loaded rule files", ex.Rule)
+			}
+			file := filepath.Base(st.Pos.File)
+			for prefix, why := range protected {
+				if strings.HasPrefix(file, prefix) {
+					return spec, nil, nil, nil, fail(i, "rule %d cannot be excepted.\n"+why+"\nRemove this exception, or except the attack rule that causes the false alarm.", ex.Rule, file)
+				}
+			}
+			switch {
+			case !st.Active:
+				status.NoEffect = fmt.Sprintf("rule %d is excluded by the configuration (%s), so this exception changes nothing", ex.Rule, st.Reason)
+			case st.ParanoiaLevel > level:
+				status.NoEffect = fmt.Sprintf("rule %d belongs to paranoia level %d and does not run at level %d; this exception takes effect when the level is raised", ex.Rule, st.ParanoiaLevel, level)
+			}
+			if st.Active {
+				ids = []int{ex.Rule}
+			}
+		} else {
+			found, atLevel := 0, 0
+			for _, st := range all {
+				if !inScope(st, ex) {
+					continue
+				}
+				found++
+				if st.Active {
+					ids = append(ids, st.ID)
+					if st.ParanoiaLevel <= level {
+						atLevel++
+					}
+				}
+			}
+			switch {
+			case found == 0 && ex.Group != 0:
+				return spec, nil, nil, nil, fail(i, "no loaded CRS file has the number %d", ex.Group)
+			case found == 0:
+				return spec, nil, nil, nil, fail(i, "no CRS rule outside files 901 and 949 has the tag %s", ex.Tag)
+			case len(ids) == 0:
+				status.NoEffect = fmt.Sprintf("every rule of %s is excluded by the configuration, so this exception changes nothing", what)
+			case atLevel == 0:
+				status.NoEffect = fmt.Sprintf("the rules of %s belong to paranoia levels above %d and do not run; this exception takes effect when the level is raised", what, level)
+			}
+			status.RuleIDs = ids
 		}
 		if status.NoEffect != "" {
 			notes = append(notes, fmt.Sprintf("exceptions[%d]: %s", i, status.NoEffect))
 		}
-		if st.Active {
-			if ex.Off {
-				spec.Off = append(spec.Off, ex.Rule)
-			} else {
-				spec.Skips[ex.Rule] = ex.Skip
+		part := &spec
+		if len(ex.Paths) > 0 {
+			pe := pathException{index: i, spec: engine.TuningSpec{Skips: map[int][]string{}}}
+			for _, s := range ex.Paths {
+				pat, err := parsePattern(s)
+				if err != nil {
+					return spec, nil, nil, nil, fail(i, "paths: %q: %v", s, err)
+				}
+				pe.patterns = append(pe.patterns, pat)
+			}
+			paths = append(paths, pe)
+			part = &paths[len(paths)-1].spec
+		}
+		for _, id := range ids {
+			switch {
+			case ex.Off:
+				part.Off = append(part.Off, id)
+			case ex.TryOut:
+				part.TryOut = append(part.TryOut, id)
+			case ex.Rule != 0:
+				part.Skips[id] = append(part.Skips[id], ex.Skip...)
+			default:
+				// A tag skips a variable only in the rules that look
+				// at it, so a rule that does not adds no note.
+				for _, v := range ex.Skip {
+					if rs.LooksAt(id, v) {
+						part.Skips[id] = append(part.Skips[id], v)
+					}
+				}
+			}
+		}
+		if ex.Tag != "" && len(ex.Skip) > 0 && len(ids) > 0 {
+			for _, v := range ex.Skip {
+				if !slices.ContainsFunc(ids, func(id int) bool { return rs.LooksAt(id, v) }) {
+					notes = append(notes, fmt.Sprintf("exceptions[%d]: no rule with the tag %s looks at %s, so skipping it changes nothing", i, ex.Tag, v))
+				}
 			}
 		}
 		statuses = append(statuses, status)
 	}
-	return spec, statuses, notes, nil
+	return spec, paths, statuses, notes, nil
+}
+
+// Target names what an exception changes: "rule 942100", "group 933",
+// "tag attack-sqli" or "setting arg_length".
+func Target(ex Exception) string {
+	switch {
+	case ex.Setting != "":
+		return "setting " + ex.Setting
+	case ex.Group != 0:
+		return fmt.Sprintf("group %d", ex.Group)
+	case ex.Tag != "":
+		return "tag " + ex.Tag
+	}
+	return fmt.Sprintf("rule %d", ex.Rule)
+}
+
+// inScope reports whether a group or tag exception names the rule: a CRS
+// request rule outside files 901 and 949 of that file, or with that tag.
+func inScope(st engine.RuleStatus, ex Exception) bool {
+	n := engine.FileNumber(st.Pos.File)
+	if st.Own || n == 0 || engine.Protected(n) {
+		return false
+	}
+	if ex.Group != 0 {
+		return n == ex.Group
+	}
+	return slices.Contains(st.Tags, ex.Tag)
+}
+
+// CheckSetting checks a CRS setting an exception gives: one that a profile
+// may change, with a value of its kind. A policy's settings for every
+// application are the same (Q4).
+func CheckSetting(name, value string) error {
+	kind, ok := settings[name]
+	if !ok {
+		return fmt.Errorf("the setting %s cannot be changed by an exception. These can: %s", name, strings.Join(SettingNames(), ", "))
+	}
+	if err := checkSettingValue(kind, value); err != nil {
+		return fmt.Errorf("setting %s: %w", name, err)
+	}
+	return nil
 }
 
 func checkSettingValue(kind, v string) error {

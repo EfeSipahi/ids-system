@@ -182,6 +182,11 @@ type Finding struct {
 	// Value and Data are only set with Options.ShowValues.
 	Value *string `json:"value,omitempty"`
 	Data  *string `json:"data,omitempty"`
+
+	// TryOut is true for a finding of a rule that is tried out: it added
+	// nothing to the score (Q5 of
+	// docs/engine/development-plan-config-format.md).
+	TryOut bool `json:"try_out,omitempty"`
 }
 
 // Score is the CRS anomaly score of the request.
@@ -313,6 +318,7 @@ func NewRecord(req *httpmodel.Request, res *engine.Result, opt Options) Record {
 			Location: Printable(m.VarName),
 			Action:   m.Action,
 			Tags:     m.Tags,
+			TryOut:   m.TryOut,
 		}
 		switch {
 		case opt.ShowValues:

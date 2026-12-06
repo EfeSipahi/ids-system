@@ -67,6 +67,11 @@ type entry struct {
 	groups     []string
 	locations  []string
 	incomplete bool
+	// tried are the rules tried out that found something here: their
+	// findings are recorded but added nothing to the score, so they are
+	// not among rules, groups and locations (Q5 of
+	// docs/engine/development-plan-config-format.md).
+	tried []int
 	// app is the record's application, "none" for a request of no
 	// application, or "" for a record of a run without applications.
 	// profileKinds are the kinds of its profile findings, each once, and
@@ -102,6 +107,9 @@ type entryFinding struct {
 	rule     int
 	location string
 	weight   int
+	// tried is true for a finding of a rule tried out: weight is what it
+	// would have added, and the record's score does not have it.
+	tried bool
 }
 
 // severityWeights are what a finding of each severity adds to the anomaly
@@ -341,14 +349,20 @@ func (s *store) add(f *recordFile, offset int64, line []byte) {
 		// 949110 "matches" in TX:BLOCKING_INBOUND_ANOMALY_SCORE, which is
 		// not a part of the request.
 		for _, finding := range rec.Findings {
-			if !slices.Contains(e.rules, finding.RuleID) {
-				e.rules = append(e.rules, finding.RuleID)
-			}
-			f := entryFinding{rule: finding.RuleID, location: finding.Location}
+			f := entryFinding{rule: finding.RuleID, location: finding.Location, tried: finding.TryOut}
 			if groupOf(finding.RuleID).counts {
 				f.weight = severityWeights[strings.ToUpper(finding.Severity)]
 			}
 			e.findings = append(e.findings, f)
+			if finding.TryOut {
+				if !slices.Contains(e.tried, finding.RuleID) {
+					e.tried = append(e.tried, finding.RuleID)
+				}
+				continue
+			}
+			if !slices.Contains(e.rules, finding.RuleID) {
+				e.rules = append(e.rules, finding.RuleID)
+			}
 			g := groupOf(finding.RuleID)
 			if !g.counts {
 				continue

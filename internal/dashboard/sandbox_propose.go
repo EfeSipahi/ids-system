@@ -130,14 +130,30 @@ func (s *Server) proposal(mix sandboxMix, to string, admin bool) (mixProposal, e
 			if app.Loaded.ParanoiaLevel > 0 {
 				level = app.Loaded.ParanoiaLevel
 			}
-			for _, ex := range app.Loaded.Exceptions {
+			// Groups and tags are their rules. An exception for some
+			// paths, or a rule tried out, still runs the rule for the
+			// rest: a mix holds rules, not paths.
+			var list []profile.ExceptionStatus
+			if set, err := profile.NewSet(rs.rules, []profile.AppConfig{*app}, false); err == nil {
+				list = set.Apps()[0].Exceptions
+			}
+			for _, ex := range list {
+				ids := ex.RuleIDs
+				if ex.Rule != 0 {
+					ids = []int{ex.Rule}
+				}
 				switch {
 				case ex.Setting != "" && ex.Value != nil:
 					settings[ex.Setting] = *ex.Value
+				case len(ex.Paths) > 0 || ex.TryOut:
 				case ex.Off:
-					off[ex.Rule] = true
+					for _, id := range ids {
+						off[id] = true
+					}
 				case len(ex.Skip) > 0:
-					skips[ex.Rule] = slices.Sorted(slices.Values(ex.Skip))
+					for _, id := range ids {
+						skips[id] = slices.Sorted(slices.Values(append(skips[id], ex.Skip...)))
+					}
 				}
 			}
 		}

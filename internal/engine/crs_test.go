@@ -22,7 +22,12 @@ import (
 // the first engine: detection rules 930100 and 930110 with their setup,
 // gate and evaluation rules.
 
-const firstEngineConfig = "../../configs/crs-first-engine.json"
+// firstEngineConfig is configs/crs-first-engine.json as it was in format 0
+// (testdata/format0/README.md); the engine reads no format 1.
+const firstEngineConfig = "../../testdata/format0/crs-first-engine.json"
+
+// fixtureDirs are the folders the fixtures' paths are relative to.
+var fixtureDirs = map[string]string{firstEngineConfig: "../../configs", crsTestConfig: "../../testdata"}
 
 // readConfig reads the engine settings of a configuration file. The
 // product configuration also has a "records" section, which belongs to the
@@ -44,7 +49,11 @@ func readConfig(path string) (Config, error) {
 		return Config{}, fmt.Errorf("%s: %w", path, err)
 	}
 	cfg := file.Config
-	if err := cfg.Prepare(filepath.Dir(path)); err != nil {
+	dir := filepath.Dir(path)
+	if d, ok := fixtureDirs[path]; ok {
+		dir = d
+	}
+	if err := cfg.Prepare(dir); err != nil {
 		return Config{}, fmt.Errorf("%s: %w", path, err)
 	}
 	return cfg, nil
@@ -58,7 +67,7 @@ func loadCRS(t *testing.T) *RuleSet {
 // crsTestConfig is the configuration the CRS regression tests are written
 // for: the product configuration plus rule 900005 of the CRS test setup,
 // at paranoia level 4. See testdata/crs-test-setup.conf.
-const crsTestConfig = "../../testdata/crs-tests.json"
+const crsTestConfig = "../../testdata/format0/crs-tests.json"
 
 // loadCRSAt loads the CRS rules at the given paranoia level.
 func loadCRSAt(t *testing.T, level int) *RuleSet {

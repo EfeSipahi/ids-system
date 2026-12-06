@@ -1671,6 +1671,36 @@ All five stages of [docs/dashboard/development-plan-marks-users.md](dashboard/de
 
 **Next in the order:** the user's choice: a false positive turned into an exception (with a preview and a history), settings pages, more views, or the response rules (K8) and alerts by webhook and syslog.
 
+### 11.46. A standard configuration format — 6 December 2026
+
+The user asked how the IDS should be configured "if we use this waf on real life", and how other WAF products do it. AWS WAF, Azure WAF, Cloudflare, NGINX App Protect, open-appsec, Fastly and CRS's own documents were read: there is no standard file, but one shared shape (a policy apart from the machine, a rule set named with a version, changes on top of it with scopes, a rule tried before it counts, a version of the format). The user asked whether naming the rule set by version means changing CRS's structure; it does not: the CRS files stay as they are, only how the configuration points to them changes. Approved by the user on 6 December 2026, as proposed in the conversation (C1–C6 there):
+
+1. Q1: the policy (what is detected) apart from the machine's settings (`records`, `live`), in a file of their own.
+2. Q2: the rule set named with its version, `"rule_set": { "name": "owasp-crs", "version": "4.30.0" }`, instead of 19 file paths.
+3. Q3: `"format": 1` in every file, and a converter for the files of today.
+4. Q4: exceptions for a rule, a CRS group or a tag; everywhere, for an application, or for an application's paths.
+5. Q5: a rule, group or tag tried: its findings recorded, its points not counted.
+6. Q6: a report before a new rule set version is used: exceptions on rules gone or changed, new rules, rules the engine can't run, settings no rule reads.
+
+The plan is [docs/engine/development-plan-config-format.md](engine/development-plan-config-format.md), with seven stages. Its 13 choices of how (section 4) were approved by the user the same day, all as recommended. One of them came from reading the code: the profile's path patterns let `/search/*` fit `/search/../admin`, so a path with `.` or `..` parts fits no exception's paths.
+
+Done the same day, stage by stage, as the user asked ("start and go stage by stage and after step finishes notify me"), nothing committed. The contract is [docs/engine/policy-format.md](engine/policy-format.md); each stage's notes are in section 8 of the plan.
+
+1. Format 1 is read beside format 0, which keeps every fingerprint; `ids-config` checks, converts and compares versions (`check`, `convert`, `upgrade`).
+2. Exceptions name a rule, a group or a tag, for every application (in the policy, at load) or for one, and on paths: a tuning is made per set of fitting paths. A path the application could resolve elsewhere (`.` or `..` parts, `..;`, a backslash, an encoded dot or slash) gets none.
+3. A tried rule runs and is recorded with `try_out`; everything it changes is put back, its points, category scores, flags and `ctl` actions, so it never makes an alert. On the lab's 1,300 requests with the SQL rules tried: the same 279 SQL findings, flagged requests from 799 to 698.
+4. The dashboard writes format 1 (policy and machine file apart), makes and shows the new exceptions, keeps tried findings apart, and its preview works them out from the records, including what ending a try-out would add.
+5. The upgrade report compares the rule set with another version on the machine: files, rules new, gone and changed (the release in `ver` aside), what the engine can't run, exceptions and settings to look at. Nothing changes by itself; a version the policy would not load with can be previewed in the dashboard, not applied.
+6. The repository's three configurations are converted (`configs/crs-first-engine.json`, `configs/csic-shop.json`, `testdata/crs-tests.json`), each with what moved where; their format-0 copies stay in `testdata/format0/` for the tests that read or convert such a file. `ids-offline` and `ids-live` default to `configs/crs-first-engine.machine.json`. The CRS tests, the CSIC requests and the lab's requests give the same results as before; only the fingerprints change, as the files did. The user then asked for the user's own `configs/lab-site.json` to be converted too (it is not tracked): its 1,300 lab requests give the same results as before, and the dashboard's `ids_config` names its machine file.
+
+### 11.45. The documents in sections — 6 December 2026
+
+The user asked for the documents to be kept section by section, "for example for dashboard lets make dashboard file and put dashboard about docs over there", and for the plans in the repository's root to be checked too. Decided by the user the same day, as recommended: folders by area. `docs/dashboard/` (9 documents), `docs/engine/` (6), `docs/live/` (2), `docs/records/` (1) and `docs/learning/` (2, with the Turkish Go and WAF study plan from the root); this main plan and the project history in `docs/` itself; only `CLAUDE.md` and `context.md` stay in the root, where a session starts. Choices made in the work, approved by the user the same day: the files keep their names and only change folder, and `docs/README.md` lists every section.
+
+The 21 files were moved with `git mv`, and every reference was rewritten by a script: links in the documents, mentions of their paths in prose, Go comments, `tools/`, `scripts/ids-live-ctl`, a sentence of the dashboard's Profile tab, and the header of new own-rules files. This plan's links to files outside the repository (`../ids-model`, an old `reports/` folder, a course form) point where they did before. Checked: all 167 links of the documents, of which only those 26 outside links do not open on this machine, as before; no old path left outside CRS's and Carbon's own files; `go vet ./...` and `go test ./...` pass.
+
+Left for the user: the Turkish study plan has been in `.gitignore` since 4 October 2026 ("Some unimportand files deleted"), yet git still tracks it.
+
 ### 11.43. A rule sandbox — 28 November 2026
 
 The user found the Test tab "so pale" and asked for "a little trying sandbox": rules added from the Rules tab, mixed, and tried against requests "to see how they work", with an extensive plan first. The plan, [docs/dashboard/development-plan-rule-sandbox.md](dashboard/development-plan-rule-sandbox.md), has sixteen questions, X1–X16; on 28 November 2026 the user took every recommendation at once and said not to stop between stages:
@@ -1681,14 +1711,6 @@ The user found the Test tab "so pale" and asked for "a little trying sandbox": r
 4. X9–X11: a run shows each request with the mix and with the IDS's rules, the rules' counts, the score's build-up and a trace of why each rule did or did not match (an engine change, off unless asked); a mix tries the threshold, CRS settings and exceptions.
 5. X12–X15: a mix can be proposed as pending changes; Analyse files can run a mix; rules that combine other rules wait for a plan of their own; analysts and admins use it.
 6. X16: the stages follow each other, each committed when done; nothing is pushed until the user says so.
-
-### 11.45. The documents in sections — 6 December 2026
-
-The user asked for the documents to be kept section by section, "for example for dashboard lets make dashboard file and put dashboard about docs over there", and for the plans in the repository's root to be checked too. Decided by the user the same day, as recommended: folders by area. `docs/dashboard/` (9 documents), `docs/engine/` (6), `docs/live/` (2), `docs/records/` (1) and `docs/learning/` (2, with the Turkish Go and WAF study plan from the root); this main plan and the project history in `docs/` itself; only `CLAUDE.md` and `context.md` stay in the root, where a session starts. Choices made in the work, approved by the user the same day: the files keep their names and only change folder, and `docs/README.md` lists every section.
-
-The 21 files were moved with `git mv`, and every reference was rewritten by a script: links in the documents, mentions of their paths in prose, Go comments, `tools/`, `scripts/ids-live-ctl`, a sentence of the dashboard's Profile tab, and the header of new own-rules files. This plan's links to files outside the repository (`../ids-model`, an old `reports/` folder, a course form) point where they did before. Checked: all 167 links of the documents, of which only those 26 outside links do not open on this machine, as before; no old path left outside CRS's and Carbon's own files; `go vet ./...` and `go test ./...` pass.
-
-Left for the user: the Turkish study plan has been in `.gitignore` since 4 October 2026 ("Some unimportand files deleted"), yet git still tracks it.
 
 ### 11.44. The rule sandbox built — 28 November 2026
 

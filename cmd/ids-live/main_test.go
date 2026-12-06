@@ -262,3 +262,87 @@ func TestTakesAChangedConfiguration(t *testing.T) {
 		t.Errorf("counts:\n%s", strings.Join(counts, "\n"))
 	}
 }
+
+// setupFormat1 writes a rule set named by version, a policy of format 1
+// and its machine file (docs/engine/development-plan-config-format.md),
+// and returns the machine file, the policy, the records folder and the
+// socket.
+func setupFormat1(t *testing.T) (machine, policy, records, socket string) {
+	t.Helper()
+	root := t.TempDir()
+	rules := filepath.Join(root, "coreruleset-1.0.0", "rules")
+	configs := filepath.Join(root, "configs")
+	for _, d := range []string{rules, configs} {
+		if err := os.MkdirAll(d, 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	files := map[string]string{
+		filepath.Join(root, "coreruleset-1.0.0", "crs-setup.conf.example"): strings.Replace(testRules, `"TEST/1"`, `"OWASP_CRS/1.0.0"`, 1),
+		filepath.Join(rules, "REQUEST-901-INITIALIZATION.conf"):            `SecAction "id:3,phase:1,nolog,pass"`,
+	}
+	short, err := os.MkdirTemp("", "ids")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.RemoveAll(short) })
+	socket = filepath.Join(short, "copy.sock")
+	records = filepath.Join(root, "records")
+	policy = filepath.Join(configs, "p.json")
+	machine = filepath.Join(configs, "p.machine.json")
+	files[policy] = `{"format": 1, "rule_set": {"name": "owasp-crs", "version": "1.0.0"}}`
+	files[machine] = `{"format": 1, "policy": "p.json", "live": {"socket": "` + socket + `", "workers": 1}, "records": {"dir": "../records", "keep_files": 3}}`
+	for path, text := range files {
+		if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return machine, policy, records, socket
+}
+
+// ids-live runs from a machine file; a change of its records settings,
+// which the fingerprint leaves out, is taken with a new run and the same
+// fingerprint (choice 4).
+func TestTakesAChangedMachineFile(t *testing.T) {
+	machine, policy, records, socket := setupFormat1(t)
+	var stdout, stderr syncBuffer
+	if code := run([]string{"-config", policy}, &stdout, &stderr, nil); code != 2 || !strings.Contains(stderr.String(), "is a policy, which holds no live or records settings; start ids-live with its machine file ("+machine+")") {
+		t.Errorf("a policy alone: exit %d, stderr %q", code, stderr.String())
+	}
+
+	signals := make(chan os.Signal, 1)
+	stdout, stderr = syncBuffer{}, syncBuffer{}
+	exit := make(chan int, 1)
+	go func() { exit <- run([]string{"-config", machine, "-watch", "20ms"}, &stdout, &stderr, signals) }()
+	for end := time.Now().Add(5 * time.Second); ; time.Sleep(10 * time.Millisecond) {
+		if conn, err := net.Dial("unix", socket); err == nil {
+			conn.Close()
+			break
+		}
+		if time.Now().After(end) {
+			t.Fatalf("ids-live does not listen; stderr %q", stderr.String())
+		}
+	}
+	data, _ := os.ReadFile(machine)
+	os.WriteFile(machine, bytes.Replace(data, []byte(`"keep_files": 3`), []byte(`"keep_files": 4`), 1), 0o600)
+	for end := time.Now().Add(5 * time.Second); !strings.Contains(stdout.String(), "Took the changed configuration"); time.Sleep(10 * time.Millisecond) {
+		if time.Now().After(end) {
+			t.Fatalf("the machine file's change was not taken; stdout %q, stderr %q", stdout.String(), stderr.String())
+		}
+	}
+	signals <- syscall.SIGTERM
+	if code := <-exit; code != 0 {
+		t.Errorf("exit %d; stderr %q", code, stderr.String())
+	}
+	data, _ = os.ReadFile(filepath.Join(records, record.CurrentFile))
+	var fingerprints []string
+	for _, line := range strings.Split(string(data), "\n") {
+		if strings.Contains(line, `"type":"start"`) {
+			i := strings.Index(line, `"config":"`)
+			fingerprints = append(fingerprints, line[i:i+80])
+		}
+	}
+	if len(fingerprints) != 2 || fingerprints[0] != fingerprints[1] {
+		t.Errorf("start records' fingerprints: %q", fingerprints)
+	}
+}

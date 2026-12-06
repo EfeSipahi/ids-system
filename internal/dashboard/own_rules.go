@@ -392,7 +392,7 @@ func ownPath(config string) string {
 // that name already there, left by a change that was undone, is not its
 // rules, so it starts again (the version keeps it).
 func (w *work) ownFile() (*workFile, error) {
-	cfg, err := w.config.current()
+	cfg, err := w.policy.current()
 	if err != nil {
 		return nil, err
 	}
@@ -400,14 +400,14 @@ func (w *work) ownFile() (*workFile, error) {
 	set := cfg.Get("own_rules") != nil && cfg.Get("own_rules").Decode(&rel) == nil && rel != ""
 	path := rel
 	if !set {
-		path = ownPath(w.c.path)
-		r, err := filepath.Rel(filepath.Dir(w.c.path), path)
+		path = ownPath(w.policy.path)
+		r, err := filepath.Rel(w.dir(), path)
 		if err != nil {
 			r = path
 		}
-		cfg.SetAfter("own_rules", jsonedit.Must(filepath.ToSlash(r)), "exclude", "files")
+		cfg.SetAfter("own_rules", jsonedit.Must(filepath.ToSlash(r)), w.after()...)
 	} else if !filepath.IsAbs(path) {
-		path = filepath.Join(filepath.Dir(w.c.path), path)
+		path = filepath.Join(w.dir(), path)
 	}
 	if f := w.files[path]; f != nil {
 		if !set {

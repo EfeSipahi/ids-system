@@ -13,7 +13,7 @@ import (
 // written back. A file laid out by hand keeps its content, keys and order,
 // not its layout.
 func TestRoundTrip(t *testing.T) {
-	for path, same := range map[string]bool{"../../configs/csic-shop.json": true, "../../profiles/csic-shop.json": true, "../../configs/crs-first-engine.json": false, "../../testdata/crs-tests.json": false} {
+	for path, same := range map[string]bool{"../../configs/csic-shop.json": true, "../../profiles/csic-shop.json": true, "../../testdata/format0/crs-first-engine.json": false, "../../testdata/format0/crs-tests.json": false} {
 		data, err := os.ReadFile(path)
 		if err != nil {
 			t.Fatal(err)

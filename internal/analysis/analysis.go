@@ -23,7 +23,9 @@ import (
 func Run(rules *engine.RuleSet, apps *profile.Set, req *httpmodel.Request, app *profile.App) (*engine.Result, *profile.Result) {
 	var tuning *engine.Tuning
 	if app != nil {
-		tuning = app.Tuning
+		// With the exceptions whose paths fit the request (Q4 of
+		// docs/engine/development-plan-config-format.md).
+		tuning = app.TuningFor(req.Parsed.DecodedPath)
 	} else if apps != nil {
 		tuning = apps.NoApplicationTuning()
 	}

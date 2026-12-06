@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -1029,4 +1030,301 @@ SecRule ARGS|REQUEST_FILENAME "@rx admin" "id:3,phase:2,log,pass,tag:'group-a'"
 	if got, want := locations("/admin/<list>?q=admin"), []string{"2 ARGS:q", "2 REQUEST_FILENAME", "3 ARGS:q", "3 REQUEST_FILENAME"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("other path: %q, want %q", got, want)
 	}
+}
+
+// A policy's skips (Config.Skips) change a rule when it is loaded, as
+// SecRuleUpdateTargetById does, for every request without a tuning; an
+// application's skips add to them (Q4 of
+// docs/engine/development-plan-config-format.md).
+func TestConfigSkips(t *testing.T) {
+	cfg := rulesConfig(t, `
+SecRule REQUEST_COOKIES|ARGS "@rx evil" "id:1,phase:2,log,pass"
+SecRule ARGS "@rx evil" "id:2,phase:2,log,pass"
+SecRule ARGS "@rx evil" "id:3,phase:2,log,pass"
+`)
+	cfg.Skips = map[int][]string{1: {"ARGS:q", "REQUEST_HEADERS:x"}}
+	rs, err := Load(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	matches := func(res *Result) []string {
+		var got []string
+		for _, m := range res.Matches {
+			got = append(got, fmt.Sprintf("%d %s", m.RuleID, m.VarName))
+		}
+		return got
+	}
+	req := get("/?q=evil&r=evil", httpmodel.Header{Name: "Cookie", Value: "c=evil"})
+	want := []string{"1 REQUEST_COOKIES:c", "1 ARGS:r", "2 ARGS:q", "2 ARGS:r", "3 ARGS:q", "3 ARGS:r"}
+	if got := matches(rs.Evaluate(req)); !reflect.DeepEqual(got, want) {
+		t.Errorf("matches = %q\nwant      %q", got, want)
+	}
+	// Rule 1 never looks at headers: a note, not an error.
+	if got := rs.Notes(); len(got) != 1 || !strings.Contains(got[0], "rule 1 does not look at REQUEST_HEADERS") {
+		t.Errorf("notes = %q", got)
+	}
+	// An application's skip of the same rule keeps the policy's.
+	tuning, _, err := rs.NewTuning(TuningSpec{Skips: map[int][]string{1: {"ARGS:r"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want = []string{"1 REQUEST_COOKIES:c", "2 ARGS:q", "2 ARGS:r", "3 ARGS:q", "3 ARGS:r"}
+	if got := matches(rs.EvaluateWith(req, tuning)); !reflect.DeepEqual(got, want) {
+		t.Errorf("with the application's tuning: matches = %q\nwant      %q", got, want)
+	}
+
+	for _, tt := range []struct {
+		skips   map[int][]string
+		exclude []Exclusion
+		want    string
+	}{
+		{map[int][]string{9: {"ARGS:q"}}, nil, "rule 9, which should skip variables, is in none of the loaded files"},
+		{map[int][]string{2: {"ARGS:q"}}, []Exclusion{{ID: 2, Reason: "off"}}, "rule 2 is excluded, so it has no variables to skip"},
+		{map[int][]string{2: {"!ARGS:q"}}, nil, "write the variable without !"},
+	} {
+		c := cfg
+		c.Skips, c.Exclude = tt.skips, tt.exclude
+		if _, err := Load(c); err == nil || !strings.Contains(err.Error(), tt.want) {
+			t.Errorf("skips %v: error %v; want %q", tt.skips, err, tt.want)
+		}
+	}
+}
+
+// A policy that names its rule set by version doesn't load files that
+// declare another one (Q2).
+func TestConfigSignature(t *testing.T) {
+	cfg := rulesConfig(t, `SecComponentSignature "OWASP_CRS/4.30.0"`+"\n"+`SecAction "id:1,phase:1,nolog,pass"`)
+	cfg.Signature = "OWASP_CRS/4.30.0"
+	if _, err := Load(cfg); err != nil {
+		t.Fatal(err)
+	}
+	cfg.Signature = "OWASP_CRS/4.31.0"
+	if _, err := Load(cfg); err == nil || !strings.Contains(err.Error(), "the rule set should be OWASP_CRS/4.31.0, but its files declare OWASP_CRS/4.30.0") {
+		t.Errorf("error = %v", err)
+	}
+	none := rulesConfig(t, `SecAction "id:1,phase:1,nolog,pass"`)
+	none.Signature = "OWASP_CRS/4.30.0"
+	if _, err := Load(none); err == nil || !strings.Contains(err.Error(), "declare no SecComponentSignature") {
+		t.Errorf("error = %v", err)
+	}
+}
+
+// namedConfig writes the files under their names, in order.
+func namedConfig(t *testing.T, files ...[2]string) Config {
+	t.Helper()
+	dir := t.TempDir()
+	var cfg Config
+	for _, f := range files {
+		path := filepath.Join(dir, f[0])
+		if err := os.WriteFile(path, []byte(f[1]), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		cfg.Files = append(cfg.Files, path)
+	}
+	return cfg
+}
+
+// A policy's exceptions for a CRS file or a tag leave its rules out when
+// they are loaded, never those of files 901 and 949 or of a setup file
+// (Q4 of docs/engine/development-plan-config-format.md).
+func TestScopes(t *testing.T) {
+	cfg := namedConfig(t,
+		[2]string{"crs-setup.conf.example", `SecAction "id:900100,phase:1,nolog,pass,tag:'shared'"`},
+		[2]string{"REQUEST-901-INITIALIZATION.conf", `SecAction "id:901100,phase:1,nolog,pass,tag:'shared'"`},
+		[2]string{"REQUEST-933-APPLICATION-ATTACK-PHP.conf", `SecRule ARGS "@rx php" "id:933100,phase:2,log,pass,tag:'attack-php'"` + "\n" + `SecRule ARGS "@rx shell" "id:933200,phase:2,log,pass,tag:'shared'"`},
+		[2]string{"REQUEST-942-APPLICATION-ATTACK-SQLI.conf", `SecRule ARGS "@rx select" "id:942100,phase:2,log,pass,tag:'attack-sqli',tag:'shared'"` + "\n" + `SecRule ARGS "@rx union" "id:942200,phase:2,log,pass,tag:'attack-sqli'"`},
+		[2]string{"REQUEST-949-BLOCKING-EVALUATION.conf", `SecAction "id:949100,phase:2,nolog,pass,tag:'shared'"`},
+	)
+	active := func(rs *RuleSet) map[int]string {
+		out := map[int]string{}
+		for _, st := range rs.Statuses() {
+			if st.Active {
+				out[st.ID] = "on"
+			} else {
+				out[st.ID] = st.By
+			}
+		}
+		return out
+	}
+	c := cfg
+	c.ExcludeScopes = []Scope{{File: 933, Reason: "no PHP"}, {Tag: "shared", Reason: "test"}}
+	rs, err := Load(c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[int]string{900100: "on", 901100: "on", 933100: "group 933", 933200: "group 933", 942100: "tag shared", 942200: "on", 949100: "on"}
+	if got := active(rs); !reflect.DeepEqual(got, want) {
+		t.Errorf("rules %v\nwant  %v", got, want)
+	}
+	for _, st := range rs.Statuses() {
+		if st.ID == 933100 && (st.Reason != "no PHP" || !slices.Equal(st.Tags, []string{"attack-php"})) {
+			t.Errorf("status %+v", st)
+		}
+	}
+
+	// Tag skips, and settings every request starts with.
+	c = cfg
+	c.TagSkips = map[string][]string{"attack-sqli": {"ARGS:q"}}
+	c.Settings = map[string]string{"max_num_args": "7"}
+	if rs, err = Load(c); err != nil {
+		t.Fatal(err)
+	}
+	res := rs.Evaluate(get("/?q=union+select&r=union"))
+	var got []string
+	for _, m := range res.Matches {
+		got = append(got, fmt.Sprintf("%d %s", m.RuleID, m.VarName))
+	}
+	if want := []string{"942200 ARGS:r"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("matches %q, want %q", got, want)
+	}
+	wantVars(t, res, map[string]string{"max_num_args": "7"})
+
+	for _, tt := range []struct {
+		change func(*Config)
+		want   string
+	}{
+		{func(c *Config) { c.ExcludeScopes = []Scope{{File: 944, Reason: "r"}} }, "group 944 leaves out no rule"},
+		{func(c *Config) { c.ExcludeScopes = []Scope{{Tag: "nothing", Reason: "r"}} }, "tag nothing leaves out no rule"},
+		{func(c *Config) { c.ExcludeScopes = []Scope{{File: 949, Reason: "r"}} }, "the rules of file 949 cannot be left out or tried as a group"},
+		{func(c *Config) { c.ExcludeScopes = []Scope{{File: 933}} }, "the exception of group 933 has no reason"},
+		{func(c *Config) { c.TagSkips = map[string][]string{"nothing": {"ARGS"}} }, "tag nothing, which should skip variables, is on no active CRS rule"},
+		{func(c *Config) { c.Settings = map[string]string{"blocking_paranoia_level": "2"} }, "give the paranoia level as the level"},
+		{func(c *Config) { c.Settings = map[string]string{"Bad": "1"} }, "a TX variable name has lower-case letters"},
+	} {
+		c := cfg
+		tt.change(&c)
+		if _, err := Load(c); err == nil || !strings.Contains(err.Error(), tt.want) {
+			t.Errorf("error %v; want %q", err, tt.want)
+		}
+	}
+	if FileNumber("/x/REQUEST-942-APPLICATION-ATTACK-SQLI.conf") != 942 || FileNumber("/x/crs-setup.conf.example") != 0 || FileNumber("/x/RESPONSE-950-DATA-LEAKAGES.conf") != 0 {
+		t.Error("FileNumber")
+	}
+}
+
+// A tried-out rule runs and its matches are kept, marked; everything it
+// changed is put back, so it adds nothing to any score and its ctl actions
+// change nothing (Q5 of docs/engine/development-plan-config-format.md).
+func TestTryOut(t *testing.T) {
+	cfg := namedConfig(t,
+		[2]string{"REQUEST-942-APPLICATION-ATTACK-SQLI.conf", `SecAction "id:942011,phase:2,nolog,pass,skipAfter:END-942"
+SecRule ARGS "@rx (sel)ect" "id:942100,phase:2,log,pass,capture,tag:'attack-sqli',tag:'new',setvar:'tx.inbound_anomaly_score_pl1=+5',setvar:'tx.sql_injection_score=+5',setvar:'tx.seen=1',ctl:ruleRemoveById=942200"
+SecRule ARGS "@rx union" "id:942200,phase:2,log,pass,tag:'attack-sqli',setvar:'tx.inbound_anomaly_score_pl1=+3',setvar:'tx.sql_injection_score=+3'"
+SecMarker "END-942"
+SecRule ARGS "@rx union" "id:942300,phase:2,log,pass,tag:'attack-sqli',setvar:'tx.inbound_anomaly_score_pl1=+1'"`},
+	)
+	req := get("/?q=union+select")
+	type got struct {
+		ids, tried []int
+		score, sql string
+	}
+	run := func(rs *RuleSet, tu *Tuning) got {
+		res := rs.EvaluateWith(req, tu)
+		var g got
+		for _, m := range res.Matches {
+			g.ids = append(g.ids, m.RuleID)
+			if m.TryOut {
+				g.tried = append(g.tried, m.RuleID)
+			}
+		}
+		g.score, g.sql = res.Variables["inbound_anomaly_score_pl1"], res.Variables["sql_injection_score"]
+		if _, ok := res.Variables["seen"]; ok && slices.Contains(g.tried, 942100) {
+			t.Error("tx.seen, set by tried rule 942100, was kept")
+		}
+		if _, ok := res.Variables["1"]; ok && slices.Contains(g.tried, 942100) {
+			t.Error("the capture of tried rule 942100 was kept")
+		}
+		return g
+	}
+
+	// The gate at the top skips past the marker; that it is in the same
+	// file and tried out does not change it, as it logs nothing.
+	c := cfg
+	c.TryOut = map[int]string{942011: "a gate"}
+	rs, err := Load(c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if g := run(rs, nil); !slices.Equal(g.ids, []int{942300}) {
+		t.Errorf("a tried gate: matches %v", g.ids)
+	}
+
+	if err := os.WriteFile(cfg.Files[0], []byte(strings.Replace(string(must(os.ReadFile(cfg.Files[0]))), `SecAction "id:942011,phase:2,nolog,pass,skipAfter:END-942"`, `SecAction "id:942011,phase:2,nolog,pass"`, 1)), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	plain, err := Load(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Without try-out, 942100 matches and its ctl takes 942200 out.
+	if g := run(plain, nil); !reflect.DeepEqual(g, got{ids: []int{942100, 942300}, score: "6", sql: "5"}) {
+		t.Errorf("plain: %+v", g)
+	}
+
+	c = cfg
+	c.TryOut = map[int]string{942100: "new in this version"}
+	rs, err = Load(c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if g := run(rs, nil); !reflect.DeepEqual(g, got{ids: []int{942100, 942200, 942300}, tried: []int{942100}, score: "4", sql: "3"}) {
+		t.Errorf("942100 tried: %+v", g)
+	}
+	for _, st := range rs.Statuses() {
+		if st.TryOut != (st.ID == 942100) || st.TryOut && st.TryOutReason != "new in this version" {
+			t.Errorf("status %+v", st)
+		}
+	}
+
+	// An application tries 942200 too; one that turns 942200 off wins
+	// over the policy trying it.
+	tu, _, err := rs.NewTuning(TuningSpec{TryOut: []int{942200}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if g := run(rs, tu); !reflect.DeepEqual(g, got{ids: []int{942100, 942200, 942300}, tried: []int{942100, 942200}, score: "1", sql: ""}) {
+		t.Errorf("both tried: %+v", g)
+	}
+	tu, _, err = rs.NewTuning(TuningSpec{TryOut: []int{942300}, Off: []int{942300}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if g := run(rs, tu); !reflect.DeepEqual(g, got{ids: []int{942100, 942200}, tried: []int{942100}, score: "3", sql: "3"}) {
+		t.Errorf("off and tried: %+v", g)
+	}
+
+	// By tag, and the errors.
+	c = cfg
+	c.TryOutScopes = []Scope{{Tag: "new", Reason: "new rules"}}
+	if rs, err = Load(c); err != nil {
+		t.Fatal(err)
+	}
+	if g := run(rs, nil); !reflect.DeepEqual(g, got{ids: []int{942100, 942200, 942300}, tried: []int{942100}, score: "4", sql: "3"}) {
+		t.Errorf("tag new tried: %+v", g)
+	}
+	for _, tt := range []struct {
+		change func(*Config)
+		want   string
+	}{
+		{func(c *Config) { c.TryOut = map[int]string{1: "r"} }, "rule 1, which should be tried out, is in none of the loaded files"},
+		{func(c *Config) {
+			c.Exclude = []Exclusion{{ID: 942100, Reason: "r"}}
+			c.TryOut = map[int]string{942100: "r"}
+		}, "rule 942100 is excluded, so it cannot be tried out"},
+		{func(c *Config) { c.TryOutScopes = []Scope{{Tag: "nothing", Reason: "r"}} }, "tag nothing tries out no rule"},
+		{func(c *Config) { c.TryOutScopes = []Scope{{File: 949, Reason: "r"}} }, "cannot be left out or tried as a group"},
+	} {
+		c := cfg
+		tt.change(&c)
+		if _, err := Load(c); err == nil || !strings.Contains(err.Error(), tt.want) {
+			t.Errorf("error %v; want %q", err, tt.want)
+		}
+	}
+}
+
+func must[T any](v T, err error) T {
+	if err != nil {
+		panic(err)
+	}
+	return v
 }

@@ -81,9 +81,9 @@ Planned product: a Go core, our own SecLang rule engine running CRS 4.30.0 at a 
 Run it:
 
 ```
-go run ./cmd/ids-offline -requests testdata/requests/path-traversal.json      # also writes records/ (gitignored)
+go run ./cmd/ids-offline -requests testdata/requests/path-traversal.json      # also writes records/ (gitignored), from the default configs/crs-first-engine.machine.json
 go run ./cmd/ids-offline -config testdata/crs-tests.json -requests testdata/requests/crs -summary
-go run ./cmd/ids-offline -config configs/csic-shop.json                     # the CSIC shop's applications and exceptions
+go run ./cmd/ids-offline -config configs/csic-shop.machine.json             # the CSIC shop's applications and exceptions
 go run ./cmd/ids-offline -endpoints -requests FILE                            # endpoints and parameters of a file, for writing a profile
 go run ./cmd/ids-offline -requests FILE -replay                               # records at the requests' own "time", in time order (a replay)
 go run ./cmd/ids-dashboard -add-user admin                                    # prints the password once; -role viewer|analyst|admin (default admin)
@@ -91,9 +91,12 @@ go run ./cmd/ids-dashboard                                                    # 
 go run ./cmd/ids-live -config FILE                                            # needs a live section, or -socket; see docs/live/copy-format.md, section 6; takes changed settings by itself
 IDS_LIVE_CONFIG=FILE scripts/ids-live-ctl start                               # ids-live in the background: start, stop, restart, status
 lab/lab.sh build && lab/lab.sh equality                                       # the lab: Caddy with ids_copy, ids-live, the CSIC requests; outputs in /tmp/ids-lab
+go run ./cmd/ids-config check FILE                                            # load a policy or machine file and say what it holds, or what is wrong
+go run ./cmd/ids-config convert FILE                                          # a file of format 0 as format 1: the policy, and its machine file beside it
+go run ./cmd/ids-config upgrade -to VERSION FILE                              # what another version of the rule set would change; changes nothing
 ```
 
-The dashboard makes its own certificate on first start and prints its SHA-256 fingerprint; the browser warns once until it is accepted. `testdata/crs-tests.json` has no `records` section, so CRS test runs write records only with `-records DIR`.
+The dashboard makes its own certificate on first start and prints its SHA-256 fingerprint; the browser warns once until it is accepted. The configurations are of format 1 since 6 December 2026: a policy (what is detected) and a machine file (`records`, `live`), [docs/engine/policy-format.md](docs/engine/policy-format.md). `testdata/crs-tests.json` is a policy without a machine file, so CRS test runs write records only with `-records DIR`.
 
 ### 2.1. Code
 
@@ -110,14 +113,16 @@ Go module `github.com/EfeSipahi/ids-system`. One dependency: `github.com/corazaw
 | `internal/engine` | `Load` prepares a read-only rule set and refuses to start on anything unsupported (M15). `Evaluate` runs phases 1 and 2 for one request with its own state (M21). `NewTuning` and `EvaluateWith` apply one application's exceptions and level per request (`tuning.go`). `EvaluateTraced` also says why each rule matched or did not, for the sandbox (`trace.go`, off unless asked). Own rules (`own_rules`, `own.go`, since 23 November 2026): a file of rules people write, checked to detect only and loaded right before CRS's 949 file ([docs/engine/development-plan-own-rules.md](docs/engine/development-plan-own-rules.md)) |
 | `internal/profile` | Application profiles: strict reading, the choice of application, the allow-list checks, secrets, the exception policy, and the `-endpoints` survey |
 | `internal/result` | Output records: analysis status, findings, score, and `Analysed` (with the application and profile result). Request content is left out of the terminal output by default (M11). The startup report's text, shared by `ids-offline` and `ids-live` |
-| `internal/config` | The product configuration: engine settings plus the optional `request_body_limit` (default 13,107,200 bytes, as Coraza), `records`, `applications`, `require_profile` and `live` sections, the `own_rules` file, and the configuration fingerprint (R7), which covers the profiles and the own rules |
+| `internal/config` | The product configuration: format 1, a policy and its machine file, and format 0, the single file before it ([docs/engine/policy-format.md](docs/engine/policy-format.md)); the rule set found by version; the policy's exceptions turned into engine settings; engine settings plus the optional `request_body_limit` (default 13,107,200 bytes, as Coraza), `records`, `applications`, `require_profile` and `live` sections, the `own_rules` file, and the configuration fingerprint (R7), which covers the profiles and the own rules but not the machine file. `Convert` writes format 0 as format 1; `WithVersion` is the policy with another version of its rule set |
+| `internal/upgrade` | The upgrade report: what another version of the rule set would change, for `ids-config upgrade` and the dashboard's preview |
 | `internal/record` | Record files (R1–R7): building and masking request records, `start`, `counts` and `gap` records, the live fields (proxy, connection, TLS, response), rotation, file permissions, cookie hashes, the folder's lock |
 | `internal/copyframe` | The copy frames between a proxy's copier and `ids-live` (`docs/live/copy-format.md`) |
 | `internal/live` | The live input (A01): the Unix socket, hello frames, a queue with limits, workers, gap counts, the stop; turns a copy into the common request and analyses it as `ids-offline` does |
 | `internal/dashboard` | The dashboard: reader of the record files (also gaps and the live fields), JSON API, pages (embedded HTML, CSS, JS) built with IBM Carbon's web components, themes and icons (`web/static/carbon/`, Apache-2.0, made by `tools/carbon-fetch.sh`) and IBM Plex fonts (`web/static/fonts/`, OFL-1.1), users with roles, login, sessions, its own certificate, the test tab (`tester.go`, built-in examples in `web/examples.json`), the rule sandbox (`sandbox.go`: mixes; `sandbox_run.go`: runs and traces; `sandbox_draft.go`: draft rules; `sandbox_propose.go`: a mix as changes), own rules (`own_rules.go`: the form, the rule text, the changes), marks (`marks.go`), the Users, Account and Log pages and the change log (`admin.go`), and the lock of its state folder |
 | `internal/version` | The program version `0.1.0-dev` and the Git revision of the build |
-| `cmd/ids-offline` | Command-line tool: `-config`, `-requests` (file or directory), `-summary`, `-json`, `-show-values`, `-paranoia-level`, `-records DIR`, `-application NAME`, `-endpoints`, `-replay` (records at each request's own `time`, decided 20 November 2026, main plan 11.33) |
-| `cmd/ids-live` | The live input as a service: `-config`, `-socket`, `-records`; stops on SIGTERM. Needs a `live` and a `records` section, or the flags |
+| `cmd/ids-offline` | Command-line tool: `-config` (default `configs/crs-first-engine.machine.json`), `-requests` (file or directory), `-summary`, `-json`, `-show-values`, `-paranoia-level`, `-records DIR`, `-application NAME`, `-endpoints`, `-replay` (records at each request's own `time`, decided 20 November 2026, main plan 11.33) |
+| `cmd/ids-live` | The live input as a service: `-config` (default `configs/crs-first-engine.machine.json`), `-socket`, `-records`; stops on SIGTERM. Needs a `live` and a `records` section, or the flags; watches the policy and the machine file |
+| `cmd/ids-config` | `check`, `convert` and `upgrade` of a configuration (docs/engine/policy-format.md, section 7) |
 | `caddy-module/` | The Caddy module `ids_copy` (its own `go.mod`, Caddy v2.11.9): copies each request and response while they pass, and sends the copies to `ids-live`; counts what it can't send. Build: `xcaddy build v2.11.9 --with github.com/EfeSipahi/ids-system/caddy-module=./caddy-module --replace github.com/EfeSipahi/ids-system=.` (xcaddy v0.4.7) |
 | `cmd/ids-dashboard` | The dashboard: `-config` (default `configs/dashboard.json`), `-add-user` with `-role`, `-reset-password`, `-remove-user` |
 
@@ -125,8 +130,9 @@ Other files:
 
 | Path | Content |
 | --- | --- |
-| `configs/crs-first-engine.json` | The product configuration. Loads nineteen CRS files; 456 of 460 rules active, 4 excluded with a written reason each (all in file 901). Optional `paranoia_level`, 1 to 4, default 1. Its `records` section writes records to `records/` |
-| `configs/csic-shop.json`, `profiles/csic-shop.json` | The product configuration with the CSIC shop as an application, and its profile |
+| `configs/crs-first-engine.json`, `configs/crs-first-engine.machine.json` | The product configuration, a policy of format 1 and its machine file. CRS 4.30.0 by version, nineteen files; 456 of 460 rules active, 4 off with a written reason each (all in file 901). Optional `paranoia_level`, 1 to 4, default 1. The machine file writes records to `records/` |
+| `configs/csic-shop.json`, `configs/csic-shop.machine.json`, `profiles/csic-shop.json` | The product configuration with the CSIC shop as an application, its machine file, and its profile |
+| `testdata/format0/` | The three tracked configurations as they were in format 0, for the tests that read or convert such a file; never loaded where they are |
 | `configs/dashboard.json` | The dashboard configuration: listen address `127.0.0.1:8443`, records folder, state folder `dashboard-state/` (users, certificate, login log), optional certificate files, idle limit, and the test tab's configurations and CRS test folder |
 | `docs/records/records-format.md` | The record format: the contract between the IDS and its readers, masking rules, known limits |
 | `docs/live/copy-format.md` | The copy frames between a proxy's copier and `ids-live`, and how to set up both (section 6) |
@@ -314,6 +320,8 @@ Response rules (CRS files 950–980) are not part of this; they wait for the pro
    **Done 28 November 2026:** a rule sandbox, decisions X1–X16 (main plan sections 11.43 and 11.44), following [docs/dashboard/development-plan-rule-sandbox.md](docs/dashboard/development-plan-rule-sandbox.md); seven stages, each committed and pushed. The 17 choices the decisions did not settle were approved by the user on 4 December 2026 (main plan section 11.44).
 
    **Done 5 December 2026:** the dashboard's look (UI plan, section "Contrast, short texts and card hover", decisions H1–H3): a line on the side navigation's edge and a clearer current page, long explanations shortened to one line with the rest behind an ⓘ, a line around a card under the mouse; also the tab rows' stray scrollbar and the cut alerts table in the preview of pending changes.
+
+   **Done 6 December 2026, not committed:** a standard configuration format, decisions Q1–Q6 approved by the user (main plan section 11.46), following [docs/engine/development-plan-config-format.md](docs/engine/development-plan-config-format.md), all seven stages: the policy apart from the machine's settings, the rule set named with its version, a format version and `ids-config convert`, exceptions for groups, tags and paths, rules tried before they count, and an upgrade report. The contract is [docs/engine/policy-format.md](docs/engine/policy-format.md). The repository's three configurations are converted, and, as the user asked the same day, the user's own `configs/lab-site.json` (untracked), with the dashboard's `ids_config` moved to `configs/lab-site.machine.json`.
 
    **Next:** the dashboard's further parts, listed with their dependencies and a suggested order in [docs/dashboard/dashboard-roadmap.md](docs/dashboard/dashboard-roadmap.md) (21 November 2026): an application selector that every page follows (the user's idea), a safe change path with a preview and undo, a reload of `ids-live`, exceptions from false positives, application settings and a profile editor, a page per rule, more views, and system control last. Each part needs its own decisions first; then the response rules (K8) and alerts by webhook and syslog. Then response rules, and alerts sent by webhook and syslog (decided 23 October 2026). Each needs its own decisions first.
 4. Transfer of the ML model, which the user improves in the separate project, and the decision mechanism (A10, A05, A07, A06).

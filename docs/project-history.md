@@ -82,6 +82,7 @@ What exists on 19 November 2026:
 | 23 November | Spacing in the dashboard measured, then made one set of values (L1–L3) with a check for every browser round | No finding on 25 pages at 1366 and 1920 px, light and dark |
 | 24 November | Own rules on the Test tab (N9): choosing a rule writes a request from its conditions and expects the rule | Each written request checked to match its rule, for eleven rules of the form |
 | 24 November | The Test tab's CRS rule picker (S5): a rule's tests listed, none loaded by itself; all of them run on Analyse files from a link | A rule's 17 tests run from the link with 0 expectations not met |
+| 6 December | A standard configuration format (Q1–Q6): a policy and a machine file, the rule set by version, exceptions for groups, tags and paths, rules tried out, an upgrade report | Old files give the same results and fingerprints; converted files the same results; with the SQL rules tried, the same 279 findings and 101 fewer flagged lab requests |
 
 ## 4. What was done, step by step
 
@@ -388,6 +389,16 @@ The user found the Test tab "so pale" and asked for "a little trying sandbox": r
 4. What a mix shows can become real: its differences from the IDS are proposed as changes, through the same path, preview and approval as any change. Analyse files runs whole request files with a mix's rules.
 
 
+
+### 4.19. A standard configuration format (6 December)
+
+The user asked how the configuration should look "if we use this waf on real life", and how other WAF products do it. AWS WAF, Azure WAF, Cloudflare, NGINX App Protect, open-appsec and CRS's own documents share one shape, though no file: a policy apart from the machine, a rule set named with a version, changes on top of it with scopes, a rule tried before it counts. The user approved six decisions (Q1–Q6, main plan section 11.46) and thirteen choices of how, and asked for the stages one after another with a notification after each.
+
+1. Format 1 has two files: the policy, which says what is detected and names CRS by version, and the machine file, with where records go and how `ids-live` runs. The CRS files are not changed. Old files are still read, with the same results and fingerprints, and `ids-config convert` turns one into the other, saying what moved where.
+2. An exception may name a rule, a CRS file's group or a tag, for every application, for one, or on some paths. A path the application could resolve elsewhere, such as `/search/../admin`, gets no path exception; reading the profile's path patterns showed it would otherwise.
+3. A rule can be tried out: it finds, its findings are marked, and everything it changes is put back, so it never makes an alert. With the SQL rules tried on the lab's 1,300 requests, the same 279 SQL findings were recorded and 101 fewer requests were flagged.
+4. The dashboard writes the new format, makes the new exceptions with forms, keeps tried findings apart, and its preview works out from the records what ending a try-out would add.
+5. Before a new CRS version is used, a report lists the rules new, gone and changed, what the engine can't run, and the exceptions and settings to look at. It is tested with a made-up next version built in each test from 4.30.0.
 
 ### 5.1. Decisions before code
 

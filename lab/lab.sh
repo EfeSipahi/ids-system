@@ -57,20 +57,16 @@ build() {
 			cp "$LAB/csic/csic-$f.json" "$CSIC/"
 		done
 	fi
-	# The CSIC configuration with absolute paths, so that a copy with other
-	# live settings can sit in the lab folder.
+	# Machine files in the lab folder for the CSIC shop's policy, by absolute
+	# paths (docs/engine/policy-format.md): one without records or live
+	# settings, given as flags, and one with other live settings.
 	python3 - "$REPO" "$LAB" <<'PY'
 import json, sys, os
 repo, lab = sys.argv[1], sys.argv[2]
-cfg = json.load(open(os.path.join(repo, "configs/csic-shop.json")))
-fix = lambda p: os.path.normpath(os.path.join(repo, "configs", p))
-cfg["files"] = [fix(f) for f in cfg["files"]]
-for a in cfg.get("applications", []):
-    a["profile"] = fix(a["profile"])
-cfg.pop("records", None)
-json.dump(cfg, open(os.path.join(lab, "csic-live.json"), "w"), indent=2)
-cfg["live"] = {"socket": "unused", "workers": 1, "queue_copies": 5}
-json.dump(cfg, open(os.path.join(lab, "csic-overload.json"), "w"), indent=2)
+m = {"format": 1, "policy": os.path.join(repo, "configs", "csic-shop.json"), "rule_sets": repo}
+json.dump(m, open(os.path.join(lab, "csic-live.json"), "w"), indent=2)
+m["live"] = {"socket": "unused", "workers": 1, "queue_copies": 5}
+json.dump(m, open(os.path.join(lab, "csic-overload.json"), "w"), indent=2)
 PY
 	say "built: $(ls "$BIN" | tr '\n' ' ')"
 }

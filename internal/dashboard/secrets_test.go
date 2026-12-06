@@ -60,7 +60,7 @@ func writeRecords(t *testing.T, rules *engine.RuleSet, cfg *config.Product, requ
 
 func loadProduct(t *testing.T) (*engine.RuleSet, *config.Product) {
 	t.Helper()
-	cfg, err := config.Load("../../configs/crs-first-engine.json")
+	cfg, err := config.Load("../../configs/crs-first-engine.machine.json")
 	if err != nil {
 		t.Fatal(err)
 	}

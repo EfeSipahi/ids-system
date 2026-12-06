@@ -187,6 +187,8 @@ func (r *Recorder) prepare(cfg Config, eng Engine, statuses []engine.RuleStatus,
 			Reason:        rs.Reason,
 			Own:           rs.Own,
 			Applications:  rs.Applications,
+			TryOut:        rs.TryOut,
+			TryOutReason:  rs.TryOutReason,
 		})
 	}
 	return st, start

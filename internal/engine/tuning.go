@@ -36,6 +36,10 @@ type TuningSpec struct {
 
 	// Off lists rules that do not run for the application.
 	Off []int
+
+	// TryOut lists rules that are tried out for the application, besides
+	// the RuleSet's own (Config.TryOut). A rule both off and tried is off.
+	TryOut []int
 }
 
 // Tuning is a TuningSpec prepared for one RuleSet. It is read-only, so one
@@ -50,6 +54,9 @@ type Tuning struct {
 	// Each table is nil when the application has no entry of its kind.
 	excludes [][]target
 	off      []bool
+	// tried[i] is true when the rule is tried out: the RuleSet's tried
+	// rules and the application's. nil when no rule is.
+	tried []bool
 }
 
 // ParanoiaLevel returns the level the application's requests run at.
@@ -96,14 +103,8 @@ func (rs *RuleSet) NewTuning(spec TuningSpec) (*Tuning, []string, error) {
 		t.initial[name] = value
 	}
 	for name, value := range spec.Settings {
-		if !isSettingName(name) {
-			return nil, nil, fmt.Errorf("setting %q: a TX variable name has lower-case letters, digits and _ only", name)
-		}
-		if name == "blocking_paranoia_level" || name == "detection_paranoia_level" {
-			return nil, nil, fmt.Errorf("setting %s: give the paranoia level as the level, not as a setting", name)
-		}
-		if r := rs.overwriter(name); r != nil {
-			return nil, nil, fmt.Errorf("setting %s: rule %d (%s:%d) also sets it while a request runs, so the application's value would be overwritten; remove the setting from that rule, or from the application", name, r.id, filepath.Base(r.pos.File), r.pos.Line)
+		if err := rs.checkSetting(name); err != nil {
+			return nil, nil, err
 		}
 		t.initial[name] = value
 	}
@@ -149,7 +150,48 @@ func (rs *RuleSet) NewTuning(spec TuningSpec) (*Tuning, []string, error) {
 		}
 		t.off[r.index] = true
 	}
+	if rs.tried != nil || len(spec.TryOut) > 0 {
+		t.tried = make([]bool, rs.chains)
+		copy(t.tried, rs.tried)
+	}
+	for _, id := range spec.TryOut {
+		r, ok := rs.byID[id]
+		if !ok {
+			return nil, nil, fmt.Errorf("rule %d is not an active rule", id)
+		}
+		t.tried[r.index] = true
+	}
 	return t, notes, nil
+}
+
+// LooksAt reports whether the active rule id looks at the collection of
+// the variable, as a skip of it needs to change anything; false for a
+// rule that is not active or a variable that is not one.
+func (rs *RuleSet) LooksAt(id int, variable string) bool {
+	r, ok := rs.byID[id]
+	if !ok {
+		return false
+	}
+	tg, err := skipTarget(variable)
+	if err != nil {
+		return false
+	}
+	return slices.ContainsFunc(r.targets, func(own target) bool { return own.col == tg.col })
+}
+
+// checkSetting checks that a setting can start a request with its value:
+// a TX name, not the paranoia level, and no rule that overwrites it.
+func (rs *RuleSet) checkSetting(name string) error {
+	if !isSettingName(name) {
+		return fmt.Errorf("setting %q: a TX variable name has lower-case letters, digits and _ only", name)
+	}
+	if name == "blocking_paranoia_level" || name == "detection_paranoia_level" {
+		return fmt.Errorf("setting %s: give the paranoia level as the level, not as a setting", name)
+	}
+	if r := rs.overwriter(name); r != nil {
+		return fmt.Errorf("setting %s: rule %d (%s:%d) also sets it while a request runs, so the application's value would be overwritten; remove the setting from that rule, or from the application", name, r.id, filepath.Base(r.pos.File), r.pos.Line)
+	}
+	return nil
 }
 
 // overwriter returns the first rule that sets the TX variable name while a

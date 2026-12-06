@@ -151,7 +151,7 @@ func TestPreviewOfOwnRules(t *testing.T) {
 		return p
 	}
 
-	if p := s.previewChanges(objectGlobal, before, before); p.Error != "" || p.Alerts != 1 || p.AlertsRemoved != 0 || p.RecordsRemoved != 0 {
+	if p := s.previewChanges(objectGlobal, before, before, nil, nil); p.Error != "" || p.Alerts != 1 || p.AlertsRemoved != 0 || p.RecordsRemoved != 0 {
 		t.Errorf("no change: %+v", p)
 	}
 	change := func(old, new string) string {
@@ -162,18 +162,18 @@ func TestPreviewOfOwnRules(t *testing.T) {
 		return strings.Replace(string(text), old, new, 1)
 	}
 	removed := change("id:1000,", "id:1003,")
-	if p := s.previewChanges(objectGlobal, before, after(removed)); p.AlertsRemoved != 1 || p.RecordsRemoved != 1 || len(p.ByRule) != 1 || p.ByRule[0].Key != "1000" {
+	if p := s.previewChanges(objectGlobal, before, after(removed), nil, nil); p.AlertsRemoved != 1 || p.RecordsRemoved != 1 || len(p.ByRule) != 1 || p.ByRule[0].Key != "1000" {
 		t.Errorf("1000 removed: %+v", p)
 	}
 	toBlog := change("tag:'application/shop'", "tag:'application/blog'")
-	if p := s.previewChanges(objectGlobal, before, after(toBlog)); p.AlertsRemoved != 1 {
+	if p := s.previewChanges(objectGlobal, before, after(toBlog), nil, nil); p.AlertsRemoved != 1 {
 		t.Errorf("1000 for the blog: %+v", p)
 	}
 	noScope := change("    tag:'application/shop',\\\n", "")
-	if p := s.previewChanges(objectGlobal, before, after(noScope)); p.AlertsRemoved != 0 || p.Alerts != 1 {
+	if p := s.previewChanges(objectGlobal, before, after(noScope), nil, nil); p.AlertsRemoved != 0 || p.Alerts != 1 {
 		t.Errorf("1000 for every request: %+v", p)
 	}
-	if p := s.previewChanges(objectGlobal, before, after(`SecRule ARGS "@rx (" "id:1`)); p.Error == "" {
+	if p := s.previewChanges(objectGlobal, before, after(`SecRule ARGS "@rx (" "id:1`), nil, nil); p.Error == "" {
 		t.Errorf("unreadable own rules: %+v", p)
 	}
 }

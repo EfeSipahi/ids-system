@@ -31,6 +31,42 @@ type Config struct {
 	// rule in it must pass the check of own.go.
 	OwnRules string `json:"own_rules,omitempty"`
 
+	// Signature, when set, is the SecComponentSignature the files must
+	// declare, such as "OWASP_CRS/4.30.0": a policy that names its rule set
+	// by version (Q2 of docs/engine/development-plan-config-format.md)
+	// doesn't load from a folder of another version.
+	Signature string `json:"-"`
+
+	// Skips names, for a rule id, variables the rule stops looking at for
+	// every request, written as TuningSpec.Skips writes them. They are a
+	// policy's own exceptions (Q4), applied when the rules are loaded, as
+	// SecRuleUpdateTargetById does: only the first rule of a chain changes.
+	Skips map[int][]string `json:"-"`
+
+	// ExcludeScopes leave out, when the rules are loaded, every rule of a
+	// CRS file or with a tag (Q4). Rules of files 901 and 949, setup files
+	// and own rules are never touched.
+	ExcludeScopes []Scope `json:"-"`
+
+	// TryOut names rules, with the reason, that are tried out (Q5 of
+	// docs/engine/development-plan-config-format.md): such a rule runs and
+	// its findings are recorded, marked, but nothing it changes counts: its
+	// points and other TX changes are taken back after it runs. TryOutScopes
+	// try out every rule of a CRS file or with a tag, with the same limits
+	// as ExcludeScopes.
+	TryOut       map[int]string `json:"-"`
+	TryOutScopes []Scope        `json:"-"`
+
+	// TagSkips names, for a CRS tag, variables every rule with that tag
+	// stops looking at, as SecRuleUpdateTargetByTag does; the same rules
+	// as Scoped are touched.
+	TagSkips map[string][]string `json:"-"`
+
+	// Settings are TX variables every request starts with, such as
+	// max_num_args: a policy's settings for every application. An
+	// application's own setting wins (TuningSpec.Settings).
+	Settings map[string]string `json:"-"`
+
 	// ReadFile reads the own-rules file, and the configuration's
 	// fingerprint reads its files through it. Nil reads them from disk; a
 	// caller that checks a file before writing it gives its own (W12 of
@@ -58,6 +94,23 @@ const (
 type Exclusion struct {
 	ID     int    `json:"id"`
 	Reason string `json:"reason"`
+}
+
+// Scope names the rules of a CRS file, by its number (a group, as
+// exceptions name it), or with a tag, and says why; exactly one of File and
+// Tag is set.
+type Scope struct {
+	File   int
+	Tag    string
+	Reason string
+}
+
+// what names the exclusion as RuleStatus.By does.
+func (e Scope) what() string {
+	if e.Tag != "" {
+		return "tag " + e.Tag
+	}
+	return fmt.Sprintf("group %d", e.File)
 }
 
 // LoadConfig reads a JSON configuration file. Relative paths in Files are
@@ -108,6 +161,16 @@ func (c Config) validate() error {
 	}
 	if c.OwnRules != "" && slices.Contains(c.Files, c.OwnRules) {
 		return fmt.Errorf("own_rules %s is also in files; name it only as own_rules, which loads it in its place", c.OwnRules)
+	}
+	for _, ex := range slices.Concat(c.ExcludeScopes, c.TryOutScopes) {
+		switch {
+		case (ex.File == 0) == (ex.Tag == ""):
+			return errors.New("a scope names a file or a tag")
+		case Protected(ex.File):
+			return fmt.Errorf("the rules of file %d cannot be left out or tried as a group: 901 sets CRS up and 949 adds up the score", ex.File)
+		case ex.Reason == "":
+			return fmt.Errorf("the exception of %s has no reason", ex.what())
+		}
 	}
 	seen := map[int]bool{}
 	for _, ex := range c.Exclude {

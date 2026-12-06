@@ -26,7 +26,9 @@ var (
 func crsRules(t *testing.T) *engine.RuleSet {
 	t.Helper()
 	rulesOnce.Do(func() {
-		path := "../../configs/crs-first-engine.json"
+		// configs/crs-first-engine.json as it was in format 0, its paths
+		// relative to configs/ (testdata/format0/README.md).
+		path := "../../testdata/format0/crs-first-engine.json"
 		data, err := os.ReadFile(path)
 		if err != nil {
 			rulesErr = err
@@ -41,7 +43,7 @@ func crsRules(t *testing.T) *engine.RuleSet {
 		if rulesErr = dec.Decode(&file); rulesErr != nil {
 			return
 		}
-		if rulesErr = file.Config.Prepare(filepath.Dir(path)); rulesErr != nil {
+		if rulesErr = file.Config.Prepare("../../configs"); rulesErr != nil {
 			return
 		}
 		rules, rulesErr = engine.Load(file.Config)

@@ -34,6 +34,7 @@ import (
 	"github.com/EfeSipahi/ids-system/internal/httpmodel"
 	"github.com/EfeSipahi/ids-system/internal/jsonedit"
 	"github.com/EfeSipahi/ids-system/internal/profile"
+	"github.com/EfeSipahi/ids-system/internal/result"
 )
 
 // Files and folders of the state folder.
@@ -80,14 +81,26 @@ const (
 	kindOwnRuleRemove  = "own_rule_remove" // Rule
 	// For either: the files of a version as they were before it (undo).
 	kindRestore = "restore" // Version
+
+	// An exception of any scope (Q4, Q5 of
+	// docs/engine/development-plan-config-format.md): a rule, group or tag
+	// off, skipping places or tried out, perhaps on some paths only, or a
+	// setting. For an application it goes into its profile; for every
+	// application into a format-1 policy.
+	kindException       = "exception"        // Exception; Reason
+	kindExceptionRemove = "exception_remove" // Exception: what it names, and its paths
+
+	// kindRuleSet changes the version of a format-1 policy's rule set
+	// (Q6): its preview has the upgrade report.
+	kindRuleSet = "rule_set" // RuleSet: the version
 )
 
 // appKinds are the kinds of an application's change; analystKinds those an
 // analyst may propose (W9).
 var (
-	appKinds     = []string{kindRuleOff, kindRuleSkip, kindRuleOn, kindSetting, kindSettingRemove, kindMode, kindLevel, kindHosts, kindPaths, kindRemoveApp, kindProfile, kindRestore}
-	globalKinds  = []string{kindDefaultLevel, kindExclude, kindInclude, kindFiles, kindBodyLimit, kindRequireProfile, kindRecords, kindLive, kindAddApp, kindOwnRuleAdd, kindOwnRuleEdit, kindOwnRuleRemove, kindRestore}
-	analystKinds = []string{kindRuleOff, kindRuleSkip, kindRuleOn, kindSetting}
+	appKinds     = []string{kindRuleOff, kindRuleSkip, kindRuleOn, kindSetting, kindSettingRemove, kindException, kindExceptionRemove, kindMode, kindLevel, kindHosts, kindPaths, kindRemoveApp, kindProfile, kindRestore}
+	globalKinds  = []string{kindDefaultLevel, kindExclude, kindInclude, kindException, kindExceptionRemove, kindRuleSet, kindFiles, kindBodyLimit, kindRequireProfile, kindRecords, kindLive, kindAddApp, kindOwnRuleAdd, kindOwnRuleEdit, kindOwnRuleRemove, kindRestore}
+	analystKinds = []string{kindRuleOff, kindRuleSkip, kindRuleOn, kindSetting, kindException}
 	ownKinds     = []string{kindOwnRuleAdd, kindOwnRuleEdit, kindOwnRuleRemove}
 )
 
@@ -129,29 +142,34 @@ type liveSettings struct {
 
 // pendingChange is one change that waits to be applied (W7).
 type pendingChange struct {
-	ID       string          `json:"id"`
-	Kind     string          `json:"kind"`
-	Rule     int             `json:"rule,omitempty"`
-	Targets  []string        `json:"targets,omitempty"`
-	Setting  string          `json:"setting,omitempty"`
-	Value    *string         `json:"value,omitempty"`
-	Mode     string          `json:"mode,omitempty"`
-	Level    *int            `json:"level,omitempty"`
-	Hosts    []string        `json:"hosts,omitempty"`
-	Paths    []string        `json:"paths,omitempty"`
-	Text     string          `json:"text,omitempty"`
-	Number   *int            `json:"number,omitempty"`
-	On       *bool           `json:"on,omitempty"`
-	Files    []string        `json:"files,omitempty"`
-	Records  *recordSettings `json:"records,omitempty"`
-	Live     *liveSettings   `json:"live,omitempty"`
-	Own      *ownForm        `json:"own,omitempty"`
-	Name     string          `json:"name,omitempty"`
-	Version  string          `json:"version,omitempty"`
-	Reason   string          `json:"reason,omitempty"`
-	User     string          `json:"user"`
-	Time     time.Time       `json:"time"`
-	Proposal bool            `json:"proposal,omitempty"`
+	ID      string          `json:"id"`
+	Kind    string          `json:"kind"`
+	Rule    int             `json:"rule,omitempty"`
+	Targets []string        `json:"targets,omitempty"`
+	Setting string          `json:"setting,omitempty"`
+	Value   *string         `json:"value,omitempty"`
+	Mode    string          `json:"mode,omitempty"`
+	Level   *int            `json:"level,omitempty"`
+	Hosts   []string        `json:"hosts,omitempty"`
+	Paths   []string        `json:"paths,omitempty"`
+	Text    string          `json:"text,omitempty"`
+	Number  *int            `json:"number,omitempty"`
+	On      *bool           `json:"on,omitempty"`
+	Files   []string        `json:"files,omitempty"`
+	Records *recordSettings `json:"records,omitempty"`
+	Live    *liveSettings   `json:"live,omitempty"`
+	Own     *ownForm        `json:"own,omitempty"`
+	// Exception is the exception of kindException, its reason taken
+	// from Reason, and what kindExceptionRemove takes back.
+	Exception *profile.Exception `json:"exception,omitempty"`
+	// RuleSet is the version of kindRuleSet.
+	RuleSet  string    `json:"rule_set,omitempty"`
+	Name     string    `json:"name,omitempty"`
+	Version  string    `json:"version,omitempty"`
+	Reason   string    `json:"reason,omitempty"`
+	User     string    `json:"user"`
+	Time     time.Time `json:"time"`
+	Proposal bool      `json:"proposal,omitempty"`
 	// What is a sentence that says what the change does, with its reach
 	// (W5): "Rule 942100 off for csic-shop".
 	What string `json:"what"`
@@ -204,6 +222,10 @@ type control struct {
 	mu sync.Mutex
 	// loadRules prepares the rules of a configuration; a test may swap it.
 	loadRules func(engine.Config) (*engine.RuleSet, error)
+	// previewed keeps the rules the preview loaded, by fingerprint: the
+	// changes panel asks for a preview every few seconds.
+	previewMu sync.Mutex
+	previewed map[string]*engine.RuleSet
 	// ownUsed returns the own rules' numbers the records know, which a
 	// new rule does not take again (N3); nil for none.
 	ownUsed func() []int
@@ -346,8 +368,13 @@ func (c *control) addOrTry(object string, ch pendingChange, write bool) (pending
 	if err != nil {
 		return ch, err
 	}
-	if err := c.check(b); err != nil {
-		return ch, err
+	// A change of the rule set's version is added even when the rules would
+	// not load with it: its preview's upgrade report says why. Applying
+	// checks it, as every change.
+	if !slices.ContainsFunc(list, func(x pendingChange) bool { return x.Kind == kindRuleSet }) {
+		if err := c.check(b); err != nil {
+			return ch, err
+		}
 	}
 	if !write {
 		return ch, nil
@@ -443,6 +470,15 @@ func checkChange(object string, ch *pendingChange) error {
 			return errors.New("give the setting")
 		}
 		ch.What = fmt.Sprintf("CRS setting %s as the default for %s", ch.Setting, app)
+	case kindException, kindExceptionRemove:
+		if err := checkException(object, ch); err != nil {
+			return err
+		}
+	case kindRuleSet:
+		if !config.ValidVersion(ch.RuleSet) {
+			return fmt.Errorf("%q is not a version such as 4.30.0", ch.RuleSet)
+		}
+		ch.What = fmt.Sprintf("Rule set version %s for every application", ch.RuleSet)
 	case kindMode:
 		if ch.Mode != profile.ModeMonitor && ch.Mode != profile.ModeAlert {
 			return fmt.Errorf("mode %q is not monitor or alert", ch.Mode)
@@ -724,8 +760,15 @@ func (f *workFile) changed() bool {
 // work is a change being built: the configuration and the profiles it
 // touches.
 type work struct {
-	c       *control
-	config  *workFile
+	c *control
+	// policy is the configuration's policy: in format 0 the one file,
+	// which has the records and live settings too (machine is the same
+	// file). In format 1 machine is the machine file the dashboard's
+	// ids_config names, or nil when it names the policy alone
+	// (docs/engine/development-plan-config-format.md, Q1).
+	policy  *workFile
+	machine *workFile
+	format  int
 	files   map[string]*workFile // by path
 	order   []string
 	undoing string
@@ -740,8 +783,46 @@ func (c *control) newWork() (*work, error) {
 	if err != nil {
 		return nil, err
 	}
-	w.config = f
+	w.policy, w.machine = f, f
+	if config.IsMachine(f.before) {
+		var m struct {
+			Policy string `json:"policy"`
+		}
+		if f.value.Decode(&m) != nil || m.Policy == "" {
+			return nil, fmt.Errorf("%s names no policy", filepath.Base(c.path))
+		}
+		path := m.Policy
+		if !filepath.IsAbs(path) {
+			path = filepath.Join(filepath.Dir(c.path), path)
+		}
+		if w.policy, err = w.file(path); err != nil {
+			return nil, err
+		}
+	}
+	var format struct {
+		Format int `json:"format"`
+	}
+	w.policy.value.Decode(&format)
+	w.format = format.Format
+	if w.format >= 1 && w.machine == w.policy {
+		w.machine = nil
+	}
 	return w, nil
+}
+
+// dir is the policy's folder, which its paths are relative to.
+func (w *work) dir() string {
+	return filepath.Dir(w.policy.path)
+}
+
+// after lists the policy's keys after which one goes that has no place
+// of its own: in format 1 its exceptions and rule set, in format 0 the
+// rules left out and the files.
+func (w *work) after(keys ...string) []string {
+	if w.format >= 1 {
+		return append(keys, "exceptions", "rule_set", "format")
+	}
+	return append(keys, "exclude", "files")
 }
 
 // file reads a file once.
@@ -778,7 +859,7 @@ func (f *workFile) current() (*jsonedit.Value, error) {
 
 // apps returns the configuration's application entries.
 func (w *work) apps() (*jsonedit.Value, error) {
-	cfg, err := w.config.current()
+	cfg, err := w.policy.current()
 	if err != nil {
 		return nil, err
 	}
@@ -818,7 +899,7 @@ func (w *work) profilePath(name string) (string, error) {
 		return "", fmt.Errorf("application %s has no profile file", name)
 	}
 	if !filepath.IsAbs(p) {
-		p = filepath.Join(filepath.Dir(w.c.path), p)
+		p = filepath.Join(w.dir(), p)
 	}
 	return p, nil
 }
@@ -838,7 +919,10 @@ func (w *work) apply(object string, ch pendingChange) error {
 	switch ch.Kind {
 	case kindRestore:
 		return w.restore(ch.Version)
-	case kindRuleOff, kindRuleSkip, kindRuleOn, kindSetting, kindSettingRemove:
+	case kindRuleOff, kindRuleSkip, kindRuleOn, kindSetting, kindSettingRemove, kindException, kindExceptionRemove:
+		if object == objectGlobal {
+			return w.applyGlobal(ch)
+		}
 		f, err := w.profile(app)
 		if err != nil {
 			return err
@@ -847,7 +931,7 @@ func (w *work) apply(object string, ch pendingChange) error {
 		if err != nil {
 			return err
 		}
-		return editExceptions(p, ch)
+		return editExceptions(p, ch, "headers", "cookies", "endpoints", "paranoia_level", "mode", "note")
 	case kindMode:
 		f, err := w.profile(app)
 		if err != nil {
@@ -901,7 +985,7 @@ func (w *work) apply(object string, ch pendingChange) error {
 			return err
 		}
 		apps, _ := w.apps()
-		cfg, _ := w.config.current()
+		cfg, _ := w.policy.current()
 		apps.Items = slices.DeleteFunc(apps.Items, func(a *jsonedit.Value) bool {
 			var n string
 			return a.Get("name").Decode(&n) == nil && n == app
@@ -915,37 +999,33 @@ func (w *work) apply(object string, ch pendingChange) error {
 	return nil
 }
 
-// editExceptions changes a profile's rule exceptions (F5): one exception
-// per rule, and one per CRS setting.
-func editExceptions(p *jsonedit.Value, ch pendingChange) error {
+// editExceptions changes the exceptions of a profile (F5), or of a
+// format-1 policy: one exception for each rule, group, tag or setting and
+// set of paths (exceptionKey). The changes of one rule (rule_off,
+// rule_skip, rule_on) are those of its exception without paths. A new list
+// goes after the keys named.
+func editExceptions(p *jsonedit.Value, ch pendingChange, after ...string) error {
 	list := p.Get("exceptions")
 	if list == nil {
 		list = &jsonedit.Value{Kind: jsonedit.Array, Items: []*jsonedit.Value{}}
-		p.SetAfter("exceptions", list, "headers", "cookies", "endpoints", "paranoia_level", "mode", "note")
+		p.SetAfter("exceptions", list, after...)
 	}
 	if list.Kind != jsonedit.Array {
-		return errors.New("the profile's exceptions is not a list")
+		return errors.New("the exceptions are not a list")
 	}
-	ruleOf := func(e *jsonedit.Value) int {
-		var n int
-		if v := e.Get("rule"); v != nil {
-			v.Decode(&n)
-		}
-		return n
+	var key string
+	switch {
+	case ch.Exception != nil:
+		key = exceptionKey(*ch.Exception)
+	case ch.Setting != "":
+		key = exceptionKey(profile.Exception{Setting: ch.Setting})
+	default:
+		key = exceptionKey(profile.Exception{Rule: ch.Rule})
 	}
-	settingOf := func(e *jsonedit.Value) string {
-		var s string
-		if v := e.Get("setting"); v != nil {
-			v.Decode(&s)
-		}
-		return s
-	}
-	i := -1
-	for j, e := range list.Items {
-		if ch.Setting != "" && settingOf(e) == ch.Setting || ch.Setting == "" && ch.Rule != 0 && ruleOf(e) == ch.Rule {
-			i = j
-		}
-	}
+	i := slices.IndexFunc(list.Items, func(e *jsonedit.Value) bool {
+		var ex profile.Exception
+		return e.Decode(&ex) == nil && exceptionKey(ex) == key
+	})
 	put := func(e *jsonedit.Value) {
 		if i >= 0 {
 			list.Items[i] = e
@@ -955,11 +1035,7 @@ func editExceptions(p *jsonedit.Value, ch pendingChange) error {
 	}
 	switch ch.Kind {
 	case kindRuleOff:
-		e := &jsonedit.Value{Kind: jsonedit.Object}
-		e.Set("rule", jsonedit.Must(ch.Rule))
-		e.Set("off", jsonedit.Must(true))
-		e.Set("reason", jsonedit.Must(ch.Reason))
-		put(e)
+		put(exceptionValue(profile.Exception{Rule: ch.Rule, Off: true, Reason: ch.Reason}))
 	case kindRuleSkip:
 		targets := slices.Clone(ch.Targets)
 		if i >= 0 && list.Items[i].Get("skip") != nil {
@@ -969,23 +1045,26 @@ func editExceptions(p *jsonedit.Value, ch pendingChange) error {
 		}
 		slices.Sort(targets)
 		targets = slices.Compact(targets)
-		e := &jsonedit.Value{Kind: jsonedit.Object}
-		e.Set("rule", jsonedit.Must(ch.Rule))
-		e.Set("skip", jsonedit.Must(targets))
-		e.Set("reason", jsonedit.Must(ch.Reason))
-		put(e)
+		put(exceptionValue(profile.Exception{Rule: ch.Rule, Skip: targets, Reason: ch.Reason}))
 	case kindSetting:
-		e := &jsonedit.Value{Kind: jsonedit.Object}
-		e.Set("setting", jsonedit.Must(ch.Setting))
-		e.Set("value", jsonedit.Must(*ch.Value))
-		e.Set("reason", jsonedit.Must(ch.Reason))
-		put(e)
-	case kindRuleOn, kindSettingRemove:
+		put(exceptionValue(profile.Exception{Setting: ch.Setting, Value: ch.Value, Reason: ch.Reason}))
+	case kindException:
+		ex := *ch.Exception
+		ex.Reason = ch.Reason
+		if i >= 0 {
+			// The author's note stays with the exception it was written for.
+			list.Items[i].Get("note").Decode(&ex.Note)
+		}
+		put(exceptionValue(ex))
+	case kindRuleOn, kindSettingRemove, kindExceptionRemove:
 		if i < 0 {
-			if ch.Kind == kindRuleOn {
+			switch ch.Kind {
+			case kindRuleOn:
 				return fmt.Errorf("rule %d has no exception to take back", ch.Rule)
+			case kindSettingRemove:
+				return fmt.Errorf("the setting %s has no exception to take back", ch.Setting)
 			}
-			return fmt.Errorf("the setting %s has no exception to take back", ch.Setting)
+			return fmt.Errorf("%s has no exception to take back", exceptionName(*ch.Exception))
 		}
 		list.Items = slices.Delete(list.Items, i, i+1)
 	}
@@ -995,16 +1074,140 @@ func editExceptions(p *jsonedit.Value, ch pendingChange) error {
 	return nil
 }
 
+// exceptionKey is what makes exceptions the same one: what they name and
+// their paths, as the profile layer refuses two of these.
+func exceptionKey(ex profile.Exception) string {
+	return profile.Target(ex) + "\x00" + strings.Join(ex.Paths, "\x00")
+}
+
+// exceptionName names an exception for a sentence: "rule 942100",
+// "tag attack-sqli on /search".
+func exceptionName(ex profile.Exception) string {
+	if len(ex.Paths) > 0 {
+		return profile.Target(ex) + " on " + strings.Join(ex.Paths, ", ")
+	}
+	return profile.Target(ex)
+}
+
+// exceptionValue writes an exception with its keys in the order of the
+// format documents: what it names, the change, the paths, the reason.
+func exceptionValue(ex profile.Exception) *jsonedit.Value {
+	e := &jsonedit.Value{Kind: jsonedit.Object}
+	if ex.Note != "" {
+		e.Set("note", jsonedit.Must(ex.Note))
+	}
+	switch {
+	case ex.Setting != "":
+		e.Set("setting", jsonedit.Must(ex.Setting))
+		e.Set("value", jsonedit.Must(*ex.Value))
+	case ex.Group != 0:
+		e.Set("group", jsonedit.Must(ex.Group))
+	case ex.Tag != "":
+		e.Set("tag", jsonedit.Must(ex.Tag))
+	default:
+		e.Set("rule", jsonedit.Must(ex.Rule))
+	}
+	switch {
+	case ex.Off:
+		e.Set("off", jsonedit.Must(true))
+	case ex.TryOut:
+		e.Set("try_out", jsonedit.Must(true))
+	case len(ex.Skip) > 0:
+		e.Set("skip", jsonedit.Must(ex.Skip))
+	}
+	if len(ex.Paths) > 0 {
+		e.Set("paths", jsonedit.Must(ex.Paths))
+	}
+	e.Set("reason", jsonedit.Must(ex.Reason))
+	return e
+}
+
+// checkException checks a change of kind exception or exception_remove,
+// and says what it does.
+func checkException(object string, ch *pendingChange) error {
+	if ch.Exception == nil {
+		return errors.New("give the exception")
+	}
+	ex := ch.Exception
+	ex.Reason, ex.Note = "", ""
+	ex.Tag = strings.TrimSpace(ex.Tag)
+	for i := range ex.Skip {
+		ex.Skip[i] = strings.TrimSpace(ex.Skip[i])
+	}
+	for i := range ex.Paths {
+		ex.Paths[i] = strings.TrimSpace(ex.Paths[i])
+	}
+	switch {
+	case len(ex.Skip) > 20:
+		return errors.New("give at most 20 places to skip")
+	case len(ex.Paths) > 20:
+		return errors.New("give at most 20 paths")
+	case object == objectGlobal && len(ex.Paths) > 0:
+		return errors.New("paths are for an application's exceptions; an exception for every application applies to every request")
+	}
+	who := "every application"
+	if object != objectGlobal {
+		who = objectApp(object)
+	}
+	if ch.Kind == kindExceptionRemove {
+		if profile.Target(*ex) == "rule 0" {
+			return errors.New("name the rule, group, tag or setting whose exception goes")
+		}
+		ch.What = fmt.Sprintf("%s: its exception taken back for %s", exceptionName(*ex), who)
+		return nil
+	}
+	if ch.Reason == "" {
+		return errors.New("give a reason: the IDS shows it next to the exception")
+	}
+	check := *ex
+	check.Reason = ch.Reason
+	if err := profile.CheckException(check); err != nil {
+		return err
+	}
+	if ex.Setting != "" {
+		if err := profile.CheckSetting(ex.Setting, *ex.Value); err != nil {
+			return err
+		}
+	}
+	ch.What = fmt.Sprintf("%s for %s", strings.ToUpper(result.ExceptionText(check)[:1])+result.ExceptionText(check)[1:], who)
+	return nil
+}
+
 // applyGlobal makes a change for every application.
 func (w *work) applyGlobal(ch pendingChange) error {
-	cfg, err := w.config.current()
+	cfg, err := w.policy.current()
 	if err != nil {
 		return err
 	}
 	switch ch.Kind {
 	case kindDefaultLevel:
-		cfg.SetAfter("paranoia_level", jsonedit.Must(*ch.Level), "exclude", "files")
+		cfg.SetAfter("paranoia_level", jsonedit.Must(*ch.Level), w.after()...)
+	case kindException, kindExceptionRemove:
+		if w.format < 1 {
+			return errors.New("a configuration of format 0 has only rules off for every application; other exceptions for every application need format 1 (ids-config convert)")
+		}
+		return editExceptions(cfg, ch, w.after("paranoia_level")...)
 	case kindExclude, kindInclude:
+		if w.format >= 1 {
+			// In format 1 a rule off for every application is an
+			// exception of the policy.
+			if ch.Kind == kindExclude {
+				ch.Kind = kindRuleOff
+			} else {
+				ch.Kind = kindRuleOn
+				var off bool
+				for _, e := range listItems(cfg.Get("exceptions")) {
+					var ex profile.Exception
+					if e.Decode(&ex) == nil && ex.Rule == ch.Rule && len(ex.Paths) == 0 {
+						off = ex.Off
+					}
+				}
+				if !off {
+					return fmt.Errorf("rule %d is not off for every application", ch.Rule)
+				}
+			}
+			return editExceptions(cfg, ch, w.after("paranoia_level")...)
+		}
 		list := cfg.Get("exclude")
 		if list == nil {
 			list = &jsonedit.Value{Kind: jsonedit.Array, Items: []*jsonedit.Value{}}
@@ -1032,13 +1235,22 @@ func (w *work) applyGlobal(ch pendingChange) error {
 		} else {
 			list.Items = append(list.Items, e)
 		}
+	case kindRuleSet:
+		rs := cfg.Get("rule_set")
+		if w.format < 1 || rs == nil {
+			return errors.New("only a policy of format 1 names its rule set by version (ids-config convert)")
+		}
+		rs.Set("version", jsonedit.Must(ch.RuleSet))
 	case kindFiles:
+		if w.format >= 1 {
+			return errors.New("a policy of format 1 names its rule set by version (rule_set), not by files")
+		}
 		cfg.Set("files", jsonedit.Must(ch.Files))
 	case kindBodyLimit:
 		if *ch.Number == 0 {
 			cfg.Delete("request_body_limit")
 		} else {
-			cfg.SetAfter("request_body_limit", jsonedit.Must(*ch.Number), "paranoia_level", "exclude", "files")
+			cfg.SetAfter("request_body_limit", jsonedit.Must(*ch.Number), w.after("paranoia_level")...)
 		}
 	case kindRequireProfile:
 		if *ch.On {
@@ -1047,7 +1259,14 @@ func (w *work) applyGlobal(ch pendingChange) error {
 			cfg.Delete("require_profile")
 		}
 	case kindRecords:
-		rec := cfg.Get("records")
+		if w.machine == nil {
+			return errNoMachine
+		}
+		m, err := w.machine.current()
+		if err != nil {
+			return err
+		}
+		rec := m.Get("records")
 		if rec == nil {
 			return errors.New("the configuration has no records section, so it has no records folder; add one by hand first")
 		}
@@ -1065,10 +1284,17 @@ func (w *work) applyGlobal(ch pendingChange) error {
 			rec.Delete("max_age_days")
 		}
 	case kindLive:
-		live := cfg.Get("live")
+		if w.machine == nil {
+			return errNoMachine
+		}
+		m, err := w.machine.current()
+		if err != nil {
+			return err
+		}
+		live := m.Get("live")
 		if live == nil {
 			live = &jsonedit.Value{Kind: jsonedit.Object}
-			cfg.Set("live", live)
+			m.Set("live", live)
 		}
 		live.Set("workers", jsonedit.Must(ch.Live.Workers))
 		live.Set("queue_copies", jsonedit.Must(ch.Live.QueueCopies))
@@ -1082,6 +1308,18 @@ func (w *work) applyGlobal(ch pendingChange) error {
 		return fmt.Errorf("kind %q is not a change for every application", ch.Kind)
 	}
 	return nil
+}
+
+// errNoMachine is the answer to a change of the records or live settings
+// when the dashboard's ids_config names a format-1 policy alone.
+var errNoMachine = errors.New("the dashboard's ids_config names a policy of format 1, which has no records or live settings; name its machine file instead (docs/engine/development-plan-config-format.md)")
+
+// listItems returns the items of a list, or none.
+func listItems(v *jsonedit.Value) []*jsonedit.Value {
+	if v == nil || v.Kind != jsonedit.Array {
+		return nil
+	}
+	return v.Items
 }
 
 // newProfile is the profile of an application added in the dashboard: it
@@ -1109,7 +1347,7 @@ func (w *work) addApp(ch pendingChange) error {
 	if err != nil {
 		return err
 	}
-	dir := filepath.Join(filepath.Dir(filepath.Dir(w.c.path)), "profiles")
+	dir := filepath.Join(filepath.Dir(w.dir()), "profiles")
 	for _, a := range apps.Items {
 		var n string
 		if a.Get("name").Decode(&n) == nil {
@@ -1120,7 +1358,7 @@ func (w *work) addApp(ch pendingChange) error {
 		}
 	}
 	path := filepath.Join(dir, ch.Name+".json")
-	rel, err := filepath.Rel(filepath.Dir(w.c.path), path)
+	rel, err := filepath.Rel(w.dir(), path)
 	if err != nil {
 		rel = path
 	}
@@ -1142,10 +1380,10 @@ func (w *work) addApp(ch pendingChange) error {
 		e.Set("paths", jsonedit.Must(ch.Paths))
 	}
 	e.Set("profile", jsonedit.Must(filepath.ToSlash(rel)))
-	cfg, _ := w.config.current()
+	cfg, _ := w.policy.current()
 	if cfg.Get("applications") == nil {
 		apps = &jsonedit.Value{Kind: jsonedit.Array, Items: []*jsonedit.Value{}}
-		cfg.SetAfter("applications", apps, "records", "request_body_limit", "paranoia_level", "exclude", "files")
+		cfg.SetAfter("applications", apps, w.after("records", "request_body_limit", "paranoia_level")...)
 	}
 	apps.Items = append(apps.Items, e)
 	return nil
@@ -1307,6 +1545,32 @@ func (c *control) apply(object, user, reason string) (applied, error) {
 	}
 	delete(p.Objects, object)
 	return applied{Version: v}, c.writePending(p)
+}
+
+// previewRules returns a configuration's rules for the preview when it
+// needs them (needsRules), or nil. The last few are kept.
+func (c *control) previewRules(p *config.Product) (*engine.RuleSet, error) {
+	if !needsRules(p) {
+		return nil, nil
+	}
+	fp, err := p.Fingerprint(p.Level())
+	if err != nil {
+		return nil, err
+	}
+	c.previewMu.Lock()
+	defer c.previewMu.Unlock()
+	if rs := c.previewed[fp]; rs != nil {
+		return rs, nil
+	}
+	rs, err := c.loadRules(p.Config)
+	if err != nil {
+		return nil, err
+	}
+	if c.previewed == nil || len(c.previewed) >= 4 {
+		c.previewed = map[string]*engine.RuleSet{}
+	}
+	c.previewed[fp] = rs
+	return rs, nil
 }
 
 // lockPath is the file locked while the configuration is written, beside

@@ -39,6 +39,11 @@ type Match struct {
 	// matched value or a capture.
 	MessageSensitive bool
 	DataSensitive    bool
+
+	// TryOut is true for a match of a rule that is tried out (Q5 of
+	// docs/engine/development-plan-config-format.md): it is recorded, but
+	// nothing the rule changed counts, so it adds nothing to the score.
+	TryOut bool
 }
 
 // Result is what the rules produced for one request.
@@ -135,6 +140,17 @@ type transaction struct {
 
 	// tuning holds the exceptions of the request's application, or nil.
 	tuning *Tuning
+
+	// trying is true while a tried-out chain runs; saved then holds the
+	// value each TX variable it changed had before, to be put back.
+	trying bool
+	saved  map[string]savedVar
+}
+
+// savedVar is a TX variable's value before a tried-out rule changed it.
+type savedVar struct {
+	value string
+	had   bool
 }
 
 // Evaluate runs the rules on one request. It does not change the RuleSet or
@@ -198,8 +214,61 @@ func (tx *transaction) runPhase(phase int) {
 }
 
 // runChain runs a rule and, while each one matches, the rules chained to
-// it. It reports whether the whole chain matched.
+// it. It reports whether the whole chain matched. A tried-out chain is
+// run with everything it changes put back afterwards: its matches stay,
+// marked, and it reports no match, so its skipAfter is not followed.
 func (tx *transaction) runChain(first *rule) bool {
+	if !tx.isTried(first) {
+		return tx.runRules(first)
+	}
+	start, matchedVar, matchedVarName := len(tx.matches), tx.matchedVar, tx.matchedVarName
+	tx.trying = true
+	tx.runRules(first)
+	tx.trying = false
+	for key, sv := range tx.saved {
+		if sv.had {
+			tx.vars[key] = sv.value
+		} else {
+			delete(tx.vars, key)
+		}
+	}
+	clear(tx.saved)
+	tx.matchedVar, tx.matchedVarName = matchedVar, matchedVarName
+	for i := start; i < len(tx.matches); i++ {
+		tx.matches[i].TryOut = true
+	}
+	return false
+}
+
+// isTried reports whether the chain is tried out for this request. Only a
+// rule that logs is: one that does not, such as a paranoia level's gate,
+// finds nothing to record and runs as usual.
+func (tx *transaction) isTried(first *rule) bool {
+	tried := tx.rs.tried
+	if tx.tuning != nil {
+		tried = tx.tuning.tried
+	}
+	return tried != nil && first.log && tried[first.index]
+}
+
+// remember keeps the value of a TX variable before a tried-out chain
+// changes it for the first time.
+func (tx *transaction) remember(key string) {
+	if !tx.trying {
+		return
+	}
+	if _, ok := tx.saved[key]; ok {
+		return
+	}
+	if tx.saved == nil {
+		tx.saved = map[string]savedVar{}
+	}
+	value, had := tx.vars[key]
+	tx.saved[key] = savedVar{value: value, had: had}
+}
+
+// runRules runs a chain's rules for runChain.
+func (tx *transaction) runRules(first *rule) bool {
 	tx.matchedVars = tx.matchedVars[:0]
 	var rt *RuleTrace
 	before := 0
@@ -289,6 +358,7 @@ func (tx *transaction) onMatch(r, first *rule, captures []string) {
 	if r.capture && captures != nil {
 		for i := 0; i < 10; i++ {
 			key := strconv.Itoa(i)
+			tx.remember(key)
 			if i < len(captures) {
 				tx.vars[key] = captures[i]
 			} else {
@@ -300,15 +370,18 @@ func (tx *transaction) onMatch(r, first *rule, captures []string) {
 	for _, sv := range r.setvars {
 		tx.setvar(sv)
 	}
-	tx.removedTargets = append(tx.removedTargets, r.removals...)
-	tx.removedRules = append(tx.removedRules, r.ruleRemovals...)
-	if tx.trace != nil {
-		for range r.ruleRemovals {
-			tx.removedBy = append(tx.removedBy, first.id)
+	// A tried-out rule's ctl actions change nothing for the rules after it.
+	if !tx.trying {
+		tx.removedTargets = append(tx.removedTargets, r.removals...)
+		tx.removedRules = append(tx.removedRules, r.ruleRemovals...)
+		if tx.trace != nil {
+			for range r.ruleRemovals {
+				tx.removedBy = append(tx.removedBy, first.id)
+			}
 		}
-	}
-	if r.bodyFormat != "" {
-		tx.bodyFormat = r.bodyFormat
+		if r.bodyFormat != "" {
+			tx.bodyFormat = r.bodyFormat
+		}
 	}
 
 	if r.next != nil || !first.log {
@@ -350,6 +423,7 @@ func (tx *transaction) setvar(sv setvar) {
 	if sv.keyParts.macro {
 		key = strings.ToLower(sv.keyParts.expand(tx))
 	}
+	tx.remember(key)
 	if sv.unset {
 		delete(tx.vars, key)
 		return

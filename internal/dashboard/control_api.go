@@ -17,6 +17,7 @@ import (
 
 	"github.com/EfeSipahi/ids-system/internal/config"
 	"github.com/EfeSipahi/ids-system/internal/record"
+	"github.com/EfeSipahi/ids-system/internal/upgrade"
 )
 
 // The change log's actions of changes to the IDS.
@@ -264,7 +265,25 @@ func (s *Server) preview(object string) preview {
 		p.Error = err.Error()
 		return p
 	}
-	out := s.store.previewChanges(object, before, b.product)
+	beforeRules, err := s.control.previewRules(before)
+	if err != nil {
+		p.Error = "the rules of the configuration on disk do not load: " + err.Error()
+		return p
+	}
+	afterRules, err := s.control.previewRules(b.product)
+	if err != nil {
+		// Another version of the rule set that does not load: its report
+		// says why, and nothing is worked out from the records.
+		if before.RuleSet != nil && b.product.RuleSet != nil && before.RuleSet.Version != b.product.RuleSet.Version {
+			if r, rerr := upgrade.Make(before, b.product.RuleSet.Version); rerr == nil {
+				p.Upgrade = r
+				return p
+			}
+		}
+		p.Error = "the rules would not load: " + err.Error()
+		return p
+	}
+	out := s.store.previewChanges(object, before, b.product, beforeRules, afterRules)
 	out.Changes = len(list)
 	return out
 }

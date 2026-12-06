@@ -10,8 +10,9 @@ import (
 	"github.com/EfeSipahi/ids-system/internal/config"
 )
 
-// idsCopy copies the shop's configuration and profile into a new folder,
-// beside a link to CRS, and returns the configuration's path.
+// idsCopy copies the shop's configuration, as it was in format 0
+// (testdata/format0/README.md), and its profile into a new folder, beside a
+// link to CRS, and returns the configuration's path.
 func idsCopy(t *testing.T) string {
 	t.Helper()
 	dir := t.TempDir()
@@ -22,8 +23,8 @@ func idsCopy(t *testing.T) string {
 	if err := os.Symlink(filepath.Join(repo, "coreruleset-4.30.0"), filepath.Join(dir, "coreruleset-4.30.0")); err != nil {
 		t.Fatal(err)
 	}
-	for _, f := range []string{"configs/csic-shop.json", "profiles/csic-shop.json"} {
-		data, err := os.ReadFile(filepath.Join(repo, f))
+	for f, from := range map[string]string{"configs/csic-shop.json": "testdata/format0/csic-shop.json", "profiles/csic-shop.json": "profiles/csic-shop.json"} {
+		data, err := os.ReadFile(filepath.Join(repo, from))
 		if err != nil {
 			t.Fatal(err)
 		}

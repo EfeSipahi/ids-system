@@ -66,16 +66,24 @@ func writeApplications(w io.Writer, s Startup, brief bool, hint string) {
 }
 
 // ExceptionText says what an exception changes, such as "rule 932350
-// skips ARGS_NAMES:pwd".
+// skips ARGS_NAMES:pwd", "group 933 off" or "tag attack-rce off on
+// /upload/*".
 func ExceptionText(ex profile.Exception) string {
+	var s string
 	switch {
 	case ex.Setting != "":
 		return fmt.Sprintf("setting %s = %q", ex.Setting, *ex.Value)
 	case ex.Off:
-		return fmt.Sprintf("rule %d off", ex.Rule)
+		s = profile.Target(ex) + " off"
+	case ex.TryOut:
+		s = profile.Target(ex) + " tried out"
 	default:
-		return fmt.Sprintf("rule %d skips %s", ex.Rule, strings.Join(ex.Skip, ", "))
+		s = fmt.Sprintf("%s skips %s", profile.Target(ex), strings.Join(ex.Skip, ", "))
 	}
+	if len(ex.Paths) > 0 {
+		s += " on " + strings.Join(ex.Paths, ", ")
+	}
+	return s
 }
 
 // count writes n with the word, as "1 exception" or "2 exceptions".

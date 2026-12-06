@@ -62,7 +62,7 @@ func main() {
 func run(args []string, stdout, stderr io.Writer, signals <-chan os.Signal) int {
 	flags := flag.NewFlagSet("ids-live", flag.ContinueOnError)
 	flags.SetOutput(stderr)
-	configPath := flags.String("config", "configs/crs-first-engine.json", "product configuration `file`")
+	configPath := flags.String("config", "configs/crs-first-engine.machine.json", "configuration `file`: a machine file or a policy (docs/engine/policy-format.md)")
 	socket := flags.String("socket", "", "listen on this Unix socket `path`, in place of the one in the configuration")
 	recordsDir := flags.String("records", "", "write records to this `directory`, in place of the one in the configuration")
 	watchEvery := flags.Duration("watch", 3*time.Second, "read the configuration again this often and take a change without stopping; 0 turns it off")
@@ -81,6 +81,9 @@ func run(args []string, stdout, stderr io.Writer, signals <-chan os.Signal) int 
 	cfg, err := config.Load(*configPath)
 	if err != nil {
 		return fail("%v", err)
+	}
+	if cfg.Format >= 1 && cfg.MachinePath == "" && (*socket == "" || *recordsDir == "") {
+		return fail("%s is a policy, which holds no live or records settings; start ids-live with its machine file (%s), or give -socket and -records", *configPath, config.MachinePathFor(*configPath))
 	}
 	lc := live.Config{}
 	if cfg.Live != nil {
@@ -144,7 +147,7 @@ func run(args []string, stdout, stderr io.Writer, signals <-chan os.Signal) int 
 	watchCtx, stopWatching := context.WithCancel(context.Background())
 	defer stopWatching()
 	if *watchEvery > 0 {
-		w := &watcher{path: *configPath, current: fingerprint, live: lc, socket: *socket, recordsDir: rc.Dir, recordsFlag: *recordsDir != "",
+		w := &watcher{path: *configPath, current: fingerprint, machine: cfg.MachineState(), live: lc, socket: *socket, recordsDir: rc.Dir, recordsFlag: *recordsDir != "",
 			analyzer: analyzer, recorder: recorder, log: logger, out: stdout}
 		go w.run(watchCtx, *watchEvery)
 	}
@@ -173,6 +176,11 @@ func run(args []string, stdout, stderr io.Writer, signals <-chan os.Signal) int 
 type watcher struct {
 	path    string
 	current string // the fingerprint ids-live runs
+	// machine is the machine file's state (config.Product.MachineState),
+	// which the fingerprint leaves out: a change of the records settings
+	// there is taken with a new run (choice 4 of
+	// docs/engine/development-plan-config-format.md).
+	machine string
 	live    live.Config
 	socket  string // -socket, which wins over the configuration
 	// recordsDir is the folder the recorder locked; recordsFlag is true
@@ -221,7 +229,7 @@ func (w *watcher) check() {
 		w.problem("the configuration on disk can't be read, so ids-live keeps the one it runs: %v", err)
 		return
 	}
-	if fp == w.current {
+	if fp == w.current && cfg.MachineState() == w.machine {
 		w.said = ""
 		return
 	}
@@ -261,6 +269,6 @@ func (w *watcher) check() {
 		return
 	}
 	w.analyzer.Use(rules, apps, cfg.Parsing())
-	w.current, w.said = fp, ""
+	w.current, w.machine, w.said = fp, cfg.MachineState(), ""
 	fmt.Fprintf(w.out, "Took the changed configuration: run %s, fingerprint %s\n", w.recorder.Run(), fp)
 }

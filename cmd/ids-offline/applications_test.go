@@ -15,7 +15,9 @@ import (
 // its text; the applications name their profile by that file name.
 func appConfig(t *testing.T, applications string, profiles map[string]string) string {
 	t.Helper()
-	data, err := os.ReadFile(productConfig)
+	// configs/crs-first-engine.json as it was in format 0, its paths
+	// relative to configs/ (testdata/format0/README.md).
+	data, err := os.ReadFile("../../testdata/format0/crs-first-engine.json")
 	if err != nil {
 		t.Fatal(err)
 	}

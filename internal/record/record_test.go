@@ -587,3 +587,51 @@ func TestShortSecretsInWholeTexts(t *testing.T) {
 		})
 	}
 }
+
+// A tried-out rule's finding is recorded, marked, and is no alert; the
+// start record names the rule and the reason (Q5 of
+// docs/engine/development-plan-config-format.md).
+func TestTryOutRecord(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "rules.conf")
+	if err := os.WriteFile(path, []byte(testRules), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	rs, err := engine.Load(engine.Config{Files: []string{path}, TryOut: map[int]string{2: "a new rule, watched first"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := filepath.Join(t.TempDir(), "records")
+	c := &clock{t: time.Date(2026, 12, 6, 10, 0, 0, 0, time.UTC)}
+	r, err := open(Config{Dir: dir}, testEngine, rs.Statuses(), nil, nil, c.now, c.now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	res := rs.Evaluate(httpmodel.New(httpmodel.Received{Method: "GET", Target: "/?q=1+union+select+2"}))
+	if err := r.Add(res.Request, res, nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.Close(); err != nil {
+		t.Fatal(err)
+	}
+	lines := readLines(t, filepath.Join(dir, CurrentFile))
+	rule := lines[0]["rules"].([]any)[1].(map[string]any)
+	if rule["id"] != float64(2) || rule["try_out"] != true || rule["try_out_reason"] != "a new rule, watched first" {
+		t.Errorf("start record's rule 2: %v", rule)
+	}
+	if other := lines[0]["rules"].([]any)[2].(map[string]any); other["try_out"] != nil {
+		t.Errorf("rule 3 is not tried out: %v", other)
+	}
+	req := lines[1]
+	if req["type"] != "request" || req["alert"] != false {
+		t.Fatalf("request record: %v", req)
+	}
+	var tried []any
+	for _, f := range req["findings"].([]any) {
+		if f.(map[string]any)["try_out"] == true {
+			tried = append(tried, f.(map[string]any)["rule_id"])
+		}
+	}
+	if !reflect.DeepEqual(tried, []any{float64(2)}) {
+		t.Errorf("tried findings: %v of %v", tried, req["findings"])
+	}
+}

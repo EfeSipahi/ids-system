@@ -109,7 +109,7 @@ type (
 func run(args []string, stdout, stderr io.Writer) int {
 	flags := flag.NewFlagSet("ids-offline", flag.ContinueOnError)
 	flags.SetOutput(stderr)
-	configPath := flags.String("config", "configs/crs-first-engine.json", "engine configuration `file`")
+	configPath := flags.String("config", "configs/crs-first-engine.machine.json", "configuration `file`: a machine file or a policy (docs/engine/policy-format.md)")
 	requestsPath := flags.String("requests", "", "JSON `file` with example requests, or a directory of such files")
 	summary := flags.Bool("summary", false, "print one line per file instead of every request")
 	asJSON := flags.Bool("json", false, "print JSON instead of text")
@@ -548,7 +548,11 @@ func writeText(w io.Writer, out output) {
 			fmt.Fprintln(w, "    no findings")
 		}
 		for _, f := range r.Findings {
-			fmt.Fprintf(w, "    %d  %-8s  %-34s  %s\n", f.RuleID, orDash(f.Severity), orDash(f.Location), f.Message)
+			msg := f.Message
+			if f.TryOut {
+				msg = "(tried out, not counted) " + msg
+			}
+			fmt.Fprintf(w, "    %d  %-8s  %-34s  %s\n", f.RuleID, orDash(f.Severity), orDash(f.Location), msg)
 			if f.Value != nil {
 				fmt.Fprintf(w, "            value: %s\n", *f.Value)
 			}

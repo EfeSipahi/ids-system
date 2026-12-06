@@ -18,7 +18,9 @@ The documents of this repository, by section. Start with [context.md](../context
 | [crs-4.30.0-ruleset.md](engine/crs-4.30.0-ruleset.md) | A reference to the OWASP CRS 4.30.0 ruleset: its files and rules |
 | [development-plan-profiles.md](engine/development-plan-profiles.md) | The plan for application profiles (F1–F11) |
 | [profile-format.md](engine/profile-format.md) | The profile format |
+| [policy-format.md](engine/policy-format.md) | The configuration format: the policy and the machine file of format 1, format 0, and `ids-config` |
 | [development-plan-own-rules.md](engine/development-plan-own-rules.md) | The plan for own rules, written in the dashboard and checked by the engine (N1–N9) |
+| [development-plan-config-format.md](engine/development-plan-config-format.md) | The plan for a standard configuration format (finished 6 December 2026): policy and machine apart, the rule set by version, exception scopes, try-out, upgrade report (Q1–Q6), notes per stage |
 
 ## Live traffic: [live/](live/)
 

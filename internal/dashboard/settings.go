@@ -12,6 +12,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/EfeSipahi/ids-system/internal/config"
 	"github.com/EfeSipahi/ids-system/internal/engine"
 	"github.com/EfeSipahi/ids-system/internal/httpmodel"
 	"github.com/EfeSipahi/ids-system/internal/live"
@@ -49,6 +50,15 @@ type rawConfig struct {
 	} `json:"applications"`
 	RequireProfile bool         `json:"require_profile"`
 	Live           *live.Config `json:"live"`
+
+	// Format 1 (docs/engine/development-plan-config-format.md).
+	Format     int                 `json:"format"`
+	RuleSet    *config.RuleSetRef  `json:"rule_set"`
+	Exceptions []profile.Exception `json:"exceptions"`
+	// policyPath is the policy's file, and machine is true when the
+	// records and live settings have a file of their own or share it.
+	policyPath string
+	machine    bool
 }
 
 // excludedRow is a rule off for every application.
@@ -82,6 +92,22 @@ type settingsPage struct {
 	Live            live.Config    `json:"live"`
 	LiveDefaults    live.Config    `json:"live_defaults"`
 	Applications    []string       `json:"applications"`
+
+	// Format is the configuration's format. In format 1 the rule set is
+	// named by version (RuleSet, "owasp-crs 4.30.0") and its files can't
+	// be chosen one by one; Exceptions are the policy's exceptions other
+	// than a rule off, which Excluded lists; Machine is false when the
+	// dashboard's ids_config names the policy alone, which has no records
+	// or live settings (docs/engine/development-plan-config-format.md).
+	Format  int    `json:"format"`
+	Policy  string `json:"policy,omitempty"`
+	RuleSet string `json:"rule_set,omitempty"`
+	// Versions are the versions of the rule set on this machine.
+	Versions   []string            `json:"rule_set_versions,omitempty"`
+	Exceptions []profile.Exception `json:"exceptions"`
+	Machine    bool                `json:"machine"`
+	// Settings are the CRS settings an exception may change, by kind.
+	Settings []settingInfo `json:"settings"`
 }
 
 // neededFiles are the CRS files without which the rules don't work.
@@ -96,20 +122,38 @@ func isNeeded(name string) bool {
 	return false
 }
 
-// readRaw reads the configuration as written.
+// readRaw reads the configuration as written: in format 1 the policy,
+// with the records and live settings of its machine file.
 func (c *control) readRaw() (rawConfig, error) {
 	var raw rawConfig
 	w, err := c.newWork()
 	if err != nil {
 		return raw, err
 	}
-	return raw, w.config.value.Decode(&raw)
+	if err := w.policy.value.Decode(&raw); err != nil {
+		return raw, err
+	}
+	if w.format >= 1 {
+		raw.Records, raw.Live = nil, nil
+		if w.machine != nil {
+			var m struct {
+				Records *record.Config `json:"records"`
+				Live    *live.Config   `json:"live"`
+			}
+			if err := w.machine.value.Decode(&m); err != nil {
+				return raw, err
+			}
+			raw.Records, raw.Live = m.Records, m.Live
+		}
+	}
+	raw.policyPath, raw.machine = w.policy.path, w.machine != nil
+	return raw, nil
 }
 
 func (s *Server) apiSettings(w http.ResponseWriter, r *http.Request) {
 	p := settingsPage{Configured: s.control.path != "", RuleFiles: []ruleFileRow{}, RulesAtLevel: map[int]int{}, OwnLevels: map[string]int{}, Excluded: []excludedRow{},
 		BodyLimitDefault: httpmodel.DefaultBodyLimit, BodyLimitMax: httpmodel.MaxBodyLimit, Applications: []string{},
-		RecordsDefaults: record.Config{}.WithDefaults(), LiveDefaults: live.Config{}.WithDefaults()}
+		RecordsDefaults: record.Config{}.WithDefaults(), LiveDefaults: live.Config{}.WithDefaults(), Exceptions: []profile.Exception{}, Settings: settingInfos()}
 	if !p.Configured {
 		p.Error = errNoConfig.Error()
 		writeJSON(w, http.StatusOK, p)
@@ -129,11 +173,35 @@ func (s *Server) apiSettings(w http.ResponseWriter, r *http.Request) {
 		perFile[rule.File]++
 		p.RulesAtLevel[rule.ParanoiaLevel]++
 	}
-	p.RuleFiles = ruleFiles(s.control.path, raw.Files, perFile)
-	p.DefaultLevel = engine.Config{ParanoiaLevel: raw.ParanoiaLevel}.Level()
-	for _, ex := range raw.Exclude {
-		p.Excluded = append(p.Excluded, excludedRow{ID: ex.ID, Reason: ex.Reason, Msg: msgs[ex.ID]})
+	p.Format, p.Machine = raw.Format, raw.machine
+	if raw.Format >= 1 {
+		p.Policy = filepath.Base(raw.policyPath)
+		if raw.RuleSet != nil {
+			p.RuleSet = raw.RuleSet.Name + " " + raw.RuleSet.Version
+		}
+		// The files of the rule set, as the policy loads them; none can be
+		// left out one by one.
+		if prod, err := config.Load(s.control.path); err == nil {
+			p.Versions = prod.RuleSetVersions()
+			for _, f := range prod.Files {
+				name := filepath.Base(f)
+				p.RuleFiles = append(p.RuleFiles, ruleFileRow{Name: name, Path: f, On: true, Rules: perFile[name], Needed: isNeeded(name)})
+			}
+		}
+		for _, ex := range raw.Exceptions {
+			if ex.Rule != 0 && ex.Off && len(ex.Paths) == 0 {
+				p.Excluded = append(p.Excluded, excludedRow{ID: ex.Rule, Reason: ex.Reason, Msg: msgs[ex.Rule]})
+			} else {
+				p.Exceptions = append(p.Exceptions, ex)
+			}
+		}
+	} else {
+		p.RuleFiles = ruleFiles(s.control.path, raw.Files, perFile)
+		for _, ex := range raw.Exclude {
+			p.Excluded = append(p.Excluded, excludedRow{ID: ex.ID, Reason: ex.Reason, Msg: msgs[ex.ID]})
+		}
 	}
+	p.DefaultLevel = engine.Config{ParanoiaLevel: raw.ParanoiaLevel}.Level()
 	p.BodyLimit, p.RequireProfile, p.Records = raw.RequestBodyLimit, raw.RequireProfile, raw.Records
 	if raw.Live != nil {
 		p.Live = *raw.Live
@@ -256,12 +324,18 @@ type settingInfo struct {
 	Kind string `json:"kind"`
 }
 
+// settingInfos lists the CRS settings an exception may change.
+func settingInfos() []settingInfo {
+	var out []settingInfo
+	for _, n := range profile.SettingNames() {
+		out = append(out, settingInfo{Name: n, Kind: profile.SettingKind(n)})
+	}
+	return out
+}
+
 func (s *Server) apiAppSettings(w http.ResponseWriter, r *http.Request) {
 	name := r.PathValue("name")
-	a := appSettings{Configured: s.control.path != "", Name: name, Hosts: []string{}, Paths: []string{}, Exceptions: []profile.Exception{}, Settings: []settingInfo{}}
-	for _, n := range profile.SettingNames() {
-		a.Settings = append(a.Settings, settingInfo{Name: n, Kind: profile.SettingKind(n)})
-	}
+	a := appSettings{Configured: s.control.path != "", Name: name, Hosts: []string{}, Paths: []string{}, Exceptions: []profile.Exception{}, Settings: settingInfos()}
 	if !a.Configured {
 		a.Error = errNoConfig.Error()
 		writeJSON(w, http.StatusOK, a)

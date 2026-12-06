@@ -127,6 +127,11 @@ type Rule struct {
 	// for requests of no application; left out, it is for every request.
 	Own          bool     `json:"own,omitempty"`
 	Applications []string `json:"applications,omitempty"`
+	// TryOut is true when the policy tries the rule out for every request,
+	// and TryOutReason says why; an application's tried rules are among
+	// its exceptions (Q5 of docs/engine/development-plan-config-format.md).
+	TryOut       bool   `json:"try_out,omitempty"`
+	TryOutReason string `json:"try_out_reason,omitempty"`
 }
 
 // Request is the record of one request.
@@ -267,6 +272,9 @@ type Finding struct {
 	Data    string   `json:"data,omitempty"`
 	Action  string   `json:"action"`
 	Tags    []string `json:"tags,omitempty"`
+	// TryOut is true for a finding of a rule that is tried out: it added
+	// nothing to the score.
+	TryOut bool `json:"try_out,omitempty"`
 }
 
 // Profile is what the profile layer found in one request (F6). Findings

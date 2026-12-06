@@ -889,7 +889,8 @@
           el("td", {}, el("span", { class: "clip", title: target + (r.user_agent ? "\nUser-Agent: " + r.user_agent : "") },
             el("span", { class: "mono" }, r.method + " "), host + r.path)),
           groupsCol ? el("td", {}, chips(r.groups, null, 3)) : null,
-          opts.rules ? el("td", {}, chips(r.rules.filter((id) => !scoring(id)), opts.rules, 3)) : null);
+          opts.rules ? el("td", {}, chips(r.rules.filter((id) => !scoring(id)), opts.rules, 3),
+            r.tried && r.tried.length ? el("div", { class: "tried-chips", title: "Rules tried out: they found something here and added nothing to the score." }, chips(r.tried, opts.rules, 2)) : null) : null);
       }))));
   }
 
@@ -1098,6 +1099,85 @@
   // lines splits a list typed one per line, or with commas.
   const lines = (text) => text.split(/[\n,]/).map((x) => x.trim()).filter(Boolean);
 
+  // exceptionTarget and exceptionText say what an exception changes, as the
+  // IDS's startup report does: "group 933 off", "tag attack-sqli skips
+  // ARGS:q on /search" (docs/engine/development-plan-config-format.md).
+  const exceptionTarget = (ex) => ex.setting ? "setting " + ex.setting : ex.group ? "group " + ex.group : ex.tag ? "tag " + ex.tag : "rule " + ex.rule;
+  function exceptionText(ex) {
+    if (ex.setting) return `setting ${ex.setting} = "${ex.value}"`;
+    const change = ex.off ? "off" : ex.try_out ? "tried out" : "skips " + (ex.skip || []).join(", ");
+    return `${exceptionTarget(ex)} ${change}` + (ex.paths && ex.paths.length ? " on " + ex.paths.join(", ") : "");
+  }
+  const upperFirst = (text) => text.charAt(0).toUpperCase() + text.slice(1);
+  // exceptionKey names an exception for exception_remove: what it names
+  // and its paths.
+  const exceptionKey = (ex) => ({ rule: ex.rule || undefined, group: ex.group || undefined, tag: ex.tag || undefined, setting: ex.setting || undefined, paths: ex.paths && ex.paths.length ? ex.paths : undefined });
+
+  // exceptionsCard lists exceptions with a button that takes each back, and
+  // a form for a new one: a rule, a CRS file's group or a tag, off,
+  // skipping places or tried out; with paths for an application, with a
+  // setting for every application (Q4, Q5).
+  function exceptionsCard(object, title, help, list, opts) {
+    const notice = el("div", { "aria-live": "polite" });
+    const can = adminRole || (analyst && object !== "global");
+    const take = (ex) => adminRole ? el("button", { type: "button", class: "small", onclick: () => addChange(object, { kind: "exception_remove", exception: exceptionKey(ex) }, notice) }, "Take back") : null;
+    const entries = list.length ? el("ul", { class: "plain entries" }, list.map((ex) => el("li", {},
+      el("div", {}, el("code", {}, exceptionText(ex)), " · ", reasonText(ex.reason)),
+      ex.no_effect ? el("div", { class: "sub" }, "No effect now: " + ex.no_effect) : null,
+      ex.rule_ids && ex.rule_ids.length ? el("div", { class: "sub" }, `${nf.format(ex.rule_ids.length)} ${ex.rule_ids.length === 1 ? "rule" : "rules"}`) : null,
+      take(ex)))) : el("p", { class: "muted" }, opts.none);
+    if (!can) return card(title, brief(help[0], help[1]), notice, entries);
+    const what = el("select", { name: "exception-what" },
+      el("option", { value: "rule" }, "A rule"), el("option", { value: "group" }, "A group: a CRS file"), el("option", { value: "tag" }, "A tag"),
+      opts.settings ? el("option", { value: "setting" }, "A CRS setting") : null);
+    const id = el("input", { name: "exception-id", autocomplete: "off", spellcheck: "false" });
+    const setting = opts.settings ? el("select", { name: "exception-setting" }, opts.settings.map((st) => el("option", { value: st.name }, `${st.name} (${st.kind === "flag" ? "0 or 1" : st.kind})`))) : null;
+    const value = el("input", { name: "exception-value", autocomplete: "off", spellcheck: "false", placeholder: "Its value" });
+    const change = el("select", { name: "exception-change" },
+      el("option", { value: "off" }, "Off"), el("option", { value: "skip" }, "Skips places"), el("option", { value: "try_out" }, "Tried out: it finds, and is not counted"));
+    const places = el("input", { name: "exception-places", placeholder: "ARGS:search, REQUEST_COOKIES:session", autocomplete: "off", spellcheck: "false" });
+    const paths = opts.paths ? el("input", { name: "exception-paths", placeholder: "every path; or /search, /api/*", autocomplete: "off", spellcheck: "false" }) : null;
+    const reason = el("input", { name: "exception-reason", placeholder: "Why? It is shown with the exception", maxlength: 1000, autocomplete: "off" });
+    const rows = {
+      id: formRow("Which", id), setting: setting ? formRow("Setting", setting) : null, value: formRow("Value", value),
+      change: formRow("Change", change), places: formRow("Places to skip", places),
+      paths: paths ? formRow("Only on paths", paths) : null,
+    };
+    const show = () => {
+      const w = what.value;
+      id.placeholder = { rule: "Rule number, such as 942100", group: "File number, such as 933", tag: "Tag, such as attack-sqli" }[w] || "";
+      rows.id.hidden = w === "setting";
+      if (rows.setting) rows.setting.hidden = w !== "setting";
+      rows.value.hidden = w !== "setting";
+      rows.change.hidden = w === "setting";
+      if (rows.paths) rows.paths.hidden = w === "setting";
+      // A group is off or tried out; only a rule or a tag skips.
+      change.querySelector('option[value="skip"]').disabled = w === "group";
+      if (w === "group" && change.value === "skip") change.value = "off";
+      rows.places.hidden = w === "setting" || change.value !== "skip";
+    };
+    what.addEventListener("change", show);
+    change.addEventListener("change", show);
+    show();
+    const make = () => {
+      const w = what.value, ex = {};
+      if (w === "setting") {
+        ex.setting = setting.value;
+        ex.value = value.value.trim();
+      } else {
+        const v = id.value.trim();
+        if (w === "tag") ex.tag = v; else ex[w] = Number(v);
+        if (change.value === "skip") ex.skip = lines(places.value);
+        else ex[change.value] = true;
+        if (paths && lines(paths.value).length) ex.paths = lines(paths.value);
+      }
+      return { kind: "exception", exception: ex, reason: reason.value.trim() };
+    };
+    return card(title, brief(help[0], help[1]), notice, entries,
+      el("div", { class: "inline-form" }, formRow("What", what), rows.id, rows.setting, rows.value, rows.change, rows.places, rows.paths, formRow("Reason", reason),
+        el("button", { type: "button", class: "small", onclick: () => addChange(object, make(), notice) }, adminRole ? "Add to the pending changes" : "Propose")));
+  }
+
   function appSettingsTab(object, name) {
     const notice = el("div", { "aria-live": "polite" });
     every(async () => {
@@ -1117,7 +1197,10 @@
       const hosts = el("textarea", { name: "hosts", rows: 3, disabled: !can, spellcheck: "false" }, a.hosts.join("\n"));
       const paths = el("textarea", { name: "paths", rows: 2, disabled: !can, spellcheck: "false", placeholder: "every path of its hosts" }, a.paths.join("\n"));
       const crs = a.exceptions.filter((ex) => ex.setting);
-      const rulesExcepted = a.exceptions.filter((ex) => ex.rule).length;
+      const rulesExcepted = a.exceptions.filter((ex) => ex.rule && !(ex.paths && ex.paths.length) && !ex.try_out).length;
+      // The exceptions the Rules tab does not show row by row: a group, a
+      // tag, some paths only, a rule tried out.
+      const scoped = a.exceptions.filter((ex) => !ex.setting && (ex.group || ex.tag || (ex.paths && ex.paths.length) || ex.try_out));
       const setName = el("select", { name: "setting" }, a.settings.map((st) => el("option", { value: st.name }, `${st.name} (${st.kind === "flag" ? "0 or 1" : st.kind})`)));
       const setValue = el("input", { name: "value", placeholder: "Its value for " + name, autocomplete: "off", spellcheck: "false" });
       const setReason = el("input", { name: "setting-reason", placeholder: "Why? It is shown with the setting", maxlength: 1000, autocomplete: "off" });
@@ -1130,6 +1213,10 @@
             formRow("Paranoia level", level, `For ${name} only. The default is set for every application under Settings.`),
             add(`Set the level for ${name}`, () => ({ kind: "level", level: Number(level.value) }))),
           el("p", { class: "muted" }, `Rule exceptions: ${rulesExcepted} ${rulesExcepted === 1 ? "rule is" : "rules are"} off or skip places for ${name}; each is changed on `, el("a", { href: appLink(name, "rules") }, "its Rules tab"), ".")),
+        exceptionsCard(object, `Exceptions by group, tag or path for ${name}`,
+          [`For ${name} only: a CRS file's group or a tag of rules, off, skipping places or tried out, perhaps on some paths only.`,
+            "A rule tried out finds as before; its findings are recorded, marked, and add nothing to the score, so an alert can't come from it. Paths are exact, or end in /*; a path with . or .. parts, a backslash, or an encoded dot or slash fits none of them."],
+          scoped, { paths: true, none: `${name} has none; its rules' own exceptions are on its Rules tab.` }),
         card(`Which requests are ${name}'s`,
           el("div", { class: "form-grid" },
             formRow("Hosts", hosts, "The Host values of its requests, one per line, with the port when they carry one."),
@@ -1695,9 +1782,25 @@
       const qMB = num("queue-mb", l.queue_mb, ld.queue_mb + " MB, the default", 1, 4096);
       const frame = num("frame-mb", l.max_frame_mb, ld.max_frame_mb + " MB, the default", 1, 1024);
       const n = (input, fallback) => Number(input.value) || fallback;
+      const f1 = p.format >= 1;
+      const current = p.rule_set ? p.rule_set.split(" ").pop() : "";
+      const others = (p.rule_set_versions || []).filter((v) => v !== current);
+      const version = others.length ? el("select", { name: "rule-set-version", disabled: !can }, others.map((v) => el("option", { value: v }, v))) : null;
+      const ruleSetCard = f1 ? card("Rule set, for every application",
+        kv([["Rule set", el("code", {}, p.rule_set || "–")], ["Policy", el("code", {}, p.policy)]]),
+        brief("A policy of format 1 names its rule set by version; its files are not chosen one by one.", "It loads crs-setup.conf.example, the policy's own setup files, and every REQUEST file of the rule set in name order. A group or tag of rules is turned off below, as an exception."),
+        version ? el("div", { class: "inline-form" }, formRow("Another version on this machine", version),
+          add("Change the version for every application", () => ({ kind: "rule_set", rule_set: version.value })))
+          : el("p", { class: "muted" }, "No other version of the rule set is on this machine; a new one goes beside it, as coreruleset-<version>."),
+        version ? el("p", { class: "muted" }, "The change's preview has the upgrade report: the rules new, gone and changed, what the engine can't run, and the exceptions and settings to look at. Nothing changes before it is applied.") : null,
+        el("div", { class: "table-wrap" }, el("table", { class: "wide" },
+          el("thead", {}, el("tr", {}, el("th", {}, "File"), el("th", { class: "num" }, "Rules"))),
+          el("tbody", {}, p.rule_files.map((f) => el("tr", {}, el("td", { class: "mono" }, f.name), el("td", { class: "num" }, nf.format(f.rules))))))))
+        : card("Rule files, for every application", filesTable,
+          el("div", { class: "form-actions" }, add("Load the checked rule files for every application", () => ({ kind: "files", files: p.rule_files.filter((f, i) => boxes[i].checked).map((f) => f.path) }))));
+      const noMachine = f1 && !p.machine ? el("p", { class: "muted" }, "The dashboard's ids_config names the policy alone, which has no records or live settings; they are in its machine file. Name the machine file in ids_config to change them here.") : null;
       replace(el("div", { class: "stack" }, notice,
-        card("Rule files, for every application", filesTable,
-          el("div", { class: "form-actions" }, add("Load the checked rule files for every application", () => ({ kind: "files", files: p.rule_files.filter((f, i) => boxes[i].checked).map((f) => f.path) })))),
+        ruleSetCard,
         card("Paranoia level",
           el("div", { class: "form-grid" },
             formRow("Default level", level, ["For requests of no application and applications without their own.", `Level 1 runs ${nf.format(upTo(1))} rules, 2 runs ${nf.format(upTo(2))}, 3 runs ${nf.format(upTo(3))}, 4 runs ${nf.format(upTo(4))}.`]),
@@ -1708,6 +1811,9 @@
             add(`Back on for every application`, () => ({ kind: "include", rule: ex.id }))))) : el("p", { class: "muted" }, "None."),
           can ? el("div", { class: "inline-form" }, formRow("Rule", exId), formRow("Reason", exReason),
             add("Switch off for every application", () => ({ kind: "exclude", rule: Number(exId.value), reason: exReason.value.trim() }))) : null),
+        f1 ? exceptionsCard("global", "Other exceptions for every application",
+          ["The policy's exceptions besides a rule off: a group or tag, places skipped, rules tried out, CRS settings.", "They apply to every request, of every application and of none. An application's own setting wins over one given here."],
+          p.exceptions, { settings: p.settings, none: "None." }) : null,
         card("Analysis",
           el("div", { class: "form-grid" },
             formRow("Body limit, kB", limit, ["How much of each body is inspected; empty for the default.", "The rest of a longer body is not inspected, and the request is marked partly inspected."]),
@@ -1715,7 +1821,7 @@
             el("label", { class: "check-row" }, require, " A request of no application gets a no_profile finding (require_profile)"),
             add("Set it for every request of no application", () => ({ kind: "require_profile", on: require.checked })))),
         card("Records",
-          r ? [kv([["Folder", el("code", {}, r.dir)]]), el("p", { class: "muted" }, "The folder stays in the configuration file: the IDS and the dashboard both depend on it."),
+          noMachine ? noMachine : r ? [kv([["Folder", el("code", {}, r.dir)]]), el("p", { class: "muted" }, "The folder stays in the configuration file: the IDS and the dashboard both depend on it."),
             el("div", { class: "form-grid" },
               formRow("File size, MB", maxFile, "When the current file reaches it, a new one starts."),
               formRow("Files kept", keep, "Older files are deleted, the current one included in the count."),
@@ -1724,7 +1830,7 @@
               formRow("Extra secret names", secrets, ["Parameters whose values are masked, separated by commas.", "Besides password, token, session and the other names built in."])),
             el("div", { class: "form-actions" }, add("Set the records settings", () => ({ kind: "records", records: { max_file_mb: n(maxFile, rd.max_file_mb), keep_files: n(keep, rd.keep_files), full_requests: full.checked, secret_names: lines(secrets.value), max_age_days: Number(maxAge.value) || 0 } })))]
             : el("p", { class: "muted" }, "The configuration has no records section, so it names no records folder; ids-live is then given one with -records.")),
-        card("Live input",
+        noMachine ? card("Live input", noMachine.cloneNode(true)) : card("Live input",
           kv([["Socket", l.socket ? el("code", {}, l.socket) : "not in the configuration; ids-live is given one with -socket"]]),
           brief(["Taken when ids-live starts again: ", el("code", {}, "scripts/ids-live-ctl restart"), "."], "The queue and the workers are made at ids-live's start. The socket stays in the configuration file, as Caddy's side names it too."),
           el("div", { class: "form-grid" },
@@ -1757,6 +1863,27 @@
             el("div", { class: "sub" }, `${ch.proposal ? "Proposed" : "Added"} by ${ch.user}, ${ago(ch.time)}` + (ch.reason ? ". Reason: " + ch.reason : ""))))))) :
           card(null, el("p", { class: "empty" }, "Nothing is pending."))));
     });
+  }
+
+  // upgradeReport shows what another version of the rule set would change
+  // (Q6 of docs/engine/development-plan-config-format.md).
+  function upgradeReport(r) {
+    const ruleList = (title, list) => list.length ? el("details", {}, el("summary", {}, `${title}: ${nf.format(list.length)}`),
+      el("ul", { class: "plain" }, list.map((x) => el("li", {}, el("span", { class: "mono" }, String(x.id)), " ", x.msg || "", el("span", { class: "muted" }, ` · ${x.file}${x.paranoia_level ? ", level " + x.paranoia_level : ""}`))))) : null;
+    const findings = (title, list) => list.length ? el("div", {}, el("div", { class: "sub" }, title),
+      el("ul", { class: "plain" }, list.map((f) => el("li", {}, `${f.where === "the policy" ? "Every application" : f.where}, ${f.what}: ${f.problem}`)))) : null;
+    return el("div", { class: "stack" },
+      el("h3", {}, `Upgrade report: ${r.name} ${r.from} to ${r.to}`),
+      r.loads ? el("p", {}, `The policy as it is loads with ${r.to}, with its applications.`)
+        : banner("error", `The policy as it is would not load with ${r.to}.`, el("span", {}, r.error.split("\n").map((line) => el("span", { class: "line" }, upperFirst(line))))),
+      el("ul", { class: "plain effects" },
+        el("li", {}, `Files: ${r.files_added.length ? r.files_added.join(", ") : "none"} added, ${r.files_removed.length ? r.files_removed.join(", ") : "none"} removed`),
+        el("li", {}, el("strong", {}, nf.format(r.new_rules.length)), " new rules, ", el("strong", {}, nf.format(r.gone_rules.length)), " gone, ",
+          el("strong", {}, nf.format(r.changed_rules.length)), " changed (the release in ver aside)")),
+      ruleList("New rules", r.new_rules), ruleList("Rules gone", r.gone_rules), ruleList("Rules changed", r.changed_rules),
+      r.cannot_run.length ? el("div", {}, el("div", { class: "sub" }, `What the engine can't run in ${r.to}`),
+        el("ul", { class: "plain" }, r.cannot_run.map((e) => el("li", { class: "mono wrap" }, e)))) : null,
+      findings("Exceptions to look at", r.exceptions), findings("Settings no rule reads", r.settings));
   }
 
   // ---- Changes: pending, previewed, applied, undone (W7–W11) ----
@@ -1807,6 +1934,9 @@
     const effects = (pv) => {
       if (pv.error) return banner("error", "These changes can't be applied as they are.", pv.error);
       const of = pv.records ? `the ${nf.format(pv.records)} records of ${who === "every application" ? "every application" : who} kept${pv.since ? " since " + fmtTime(pv.since) : ""}` : "";
+      // A version of the rule set that does not load: the report alone.
+      if (pv.upgrade && !pv.upgrade.loads) return el("div", { class: "preview stack" }, upgradeReport(pv.upgrade),
+        el("p", { class: "muted" }, "What the change would do to the records is not worked out, as the rules don't load with it. It can't be applied as it is."));
       return el("div", { class: "preview stack" },
         el("h3", {}, "What they would do"),
         pv.records ? el("p", { class: "muted" }, `Worked out from ${of}: the records keep what each rule found and what it added to the score.`)
@@ -1821,6 +1951,7 @@
           el("ul", { class: "plain" }, pv.by_rule.map((i) => el("li", {}, el("a", { href: "/rules/" + i.key }, i.key), " ", i.msg || "", el("span", { class: "muted" }, " · " + nf.format(i.count)))))) : null,
         pv.examples.length ? el("div", {}, el("div", { class: "sub" }, pv.alerts_removed > pv.examples.length ? `The first ${pv.examples.length} of them` : "They are"),
           listTable(pv.examples, { verdict: true, apps: object === "global" })) : null,
+        pv.upgrade ? upgradeReport(pv.upgrade) : null,
         pv.untested.length ? el("div", {}, el("div", { class: "sub" }, "What the records can't tell"),
           el("ul", { class: "plain" }, pv.untested.map((t) => el("li", { class: "muted" }, t))),
           analyst ? el("p", { class: "inline-form" }, goLink("/test?" + query({ pending: object }), "Try a request with them in the sandbox"),
@@ -1836,7 +1967,7 @@
         oninput: (e) => { state.reason = e.target.value; } });
       const password = c.password ? el("input", { type: "password", name: "password", value: state.password, autocomplete: "current-password", placeholder: "Your password", "aria-label": "Your password",
         oninput: (e) => { state.password = e.target.value; } }) : null;
-      const apply = el("button", { type: "button", class: "primary", disabled: !!pv.error, onclick: () => {
+      const apply = el("button", { type: "button", class: "primary", disabled: !!pv.error || !!(pv.upgrade && !pv.upgrade.loads), onclick: () => {
         if (!state.reason.trim()) { refill(notice, banner("error", "Not applied.", "give a reason: the change log and the version keep it")); reason.focus(); return; }
         act({ action: "apply", reason: state.reason.trim(), password: state.password }, (a) => {
           state.reason = state.password = "";
@@ -1919,6 +2050,7 @@
       case "off": return el("span", { class: "badge off" }, "Off");
       case "not_for": return el("span", { class: "badge off", title: "An own rule written for other applications only." }, "Not for it");
       case "above": return el("span", { class: "badge above", title: "Its paranoia level is above the level the rules run at, so the CRS gate rule skips it." }, `Above level ${st.level}`);
+      case "tried": return el("span", { class: "badge tried", title: "It runs and its findings are recorded, marked; they add nothing to the score." }, "Tried out");
       default: return el("span", { class: "badge active" }, "Runs");
     }
   }
@@ -1997,6 +2129,7 @@
             ["Status", r.active ? "loaded" : ["excluded for every application: ", reasonText(r.reason)]]].filter(Boolean))),
           card("What it found", kv([
             ["Records", count(p.fired, alerts({}))],
+            ["Tried out in", p.tried ? `${nf.format(p.tried)} of them, where it added nothing to the score` : ""],
             ["Alerts among them", count(p.alerts, alerts({ kind: "alerts" }))],
             ["Marked false positive", count(p.false_positives, alerts({ review: "false_positive" }))],
             ["From the run", fmtTime(p.time)]]))),
@@ -2012,7 +2145,9 @@
                 el("td", {}, none ? "Requests of no application" : el("a", { class: "row-link", href: page }, st.application),
                   !st.running ? el("div", { class: "sub" }, "not in the running configuration") : null),
                 el("td", {}, String(st.level)),
-                el("td", { class: "wrap" }, ruleBadge(st), st.skips ? el("div", { class: "sub" }, "Skips " + st.skips.join(", ")) : null),
+                el("td", { class: "wrap" }, ruleBadge(st), st.skips ? el("div", { class: "sub" }, "Skips " + st.skips.join(", ")) : null,
+                  st.by ? el("div", { class: "sub" }, "By the exception of " + (st.by === "every application" ? "every application" : "its " + st.by)) : null,
+                  (st.on_paths || []).map((n) => el("div", { class: "sub" }, `${n.change[0].toUpperCase() + n.change.slice(1)} on ${n.paths.join(", ")}${n.by ? " (" + n.by + ")" : ""}`))),
                 el("td", { class: "wrap" }, st.reason || "–", st.no_effect ? el("div", { class: "sub" }, "No effect now: " + st.no_effect) : null),
                 el("td", { class: "num" }, count(st.fired, alerts({ app: st.application }))),
                 el("td", { class: "num" }, count(st.false_positives, alerts({ app: st.application, review: "false_positive" })))];
@@ -2282,7 +2417,10 @@
     }
     const req = r.request || {}, a = r.analysis || {}, s = r.score || {}, e = r.engine || {};
     const findings = r.findings || [];
-    const attack = findings.filter((f) => !scoring(f.rule_id));
+    // A finding of a rule tried out added nothing to the score: it is
+    // shown apart (Q5 of docs/engine/development-plan-config-format.md).
+    const attack = findings.filter((f) => !scoring(f.rule_id) && !f.try_out);
+    const triedFindings = findings.filter((f) => f.try_out);
     const scores = findings.filter((f) => scoring(f.rule_id));
     const hitGroups = [...new Set(attack.map((f) => groupOf(f.rule_id)))];
     const ip = r.client && r.client.ip;
@@ -2300,15 +2438,19 @@
     // One entry per rule, in the order the rules matched; the places it
     // matched open below it (P29). The score rule is not a finding of its
     // own: the score is in the title.
-    const byRule = new Map();
-    for (const f of attack) {
-      if (!byRule.has(f.rule_id)) byRule.set(f.rule_id, []);
-      byRule.get(f.rule_id).push(f);
-    }
+    const byRuleOf = (list) => {
+      const m = new Map();
+      for (const f of list) {
+        if (!m.has(f.rule_id)) m.set(f.rule_id, []);
+        m.get(f.rule_id).push(f);
+      }
+      return m;
+    };
+    const byRule = byRuleOf(attack), triedByRule = byRuleOf(triedFindings);
     const openAll = attack.length <= 8;
-    const ruleEntries = [...byRule].map(([rule, places]) => {
+    const entriesOf = (m, open) => [...m].map(([rule, places]) => {
       const f = places[0];
-      return el("details", { class: "finding", "data-key": "rule-" + rule, open: openAll },
+      return el("details", { class: "finding", "data-key": "rule-" + rule, open },
         el("summary", {},
           el("a", { href: "/alerts?" + query({ kind: "all", rule, range: "all" }), title: "Every record of this rule" }, String(rule)),
           severity(f.severity),
@@ -2323,6 +2465,7 @@
             el("td", { class: "wrap" }, p.matched ? el("code", {}, p.matched) : "–", p.message !== f.message ? el("div", { class: "sub" }, p.message) : null),
             el("td", { class: "wrap sub" }, p.data || "–")))))));
     });
+    const ruleEntries = entriesOf(byRule, openAll), triedEntries = entriesOf(triedByRule, false);
 
     const categoryList = Object.entries(s.categories || {});
     // Some rules add to the total only, so the categories can sum to less:
@@ -2433,6 +2576,10 @@
         ruleEntries.length ? el("div", { class: "findings" }, ruleEntries)
           : el("p", { class: "muted" }, prof && prof.findings.length ? "No rule matched; the record was written for the profile's findings." : "No rule matched; the record was written because the analysis is incomplete."),
         scores.map((f) => el("p", { class: "muted" }, `Score rule ${f.rule_id}: ${f.message}`))),
+      triedEntries.length ? el("section", { class: "card" },
+        el("h2", {}, `Tried out, not counted: ${triedByRule.size} ${triedByRule.size === 1 ? "rule" : "rules"}`),
+        brief("These rules are tried out: they found this, and added nothing to the score.", "A rule is tried out by an exception, for every application or for one, perhaps on some paths only. When its findings look right, the exception is taken back and the rule counts again; the preview of that change shows the alerts it would make."),
+        el("div", { class: "findings" }, triedEntries)) : null,
       r.full ? card("Full request (full_requests is on)",
         el("div", { class: "table-wrap" }, el("table", {}, el("tbody", {}, r.full.headers.map(([n, v]) => el("tr", {}, el("th", {}, n), el("td", { class: "mono wrap" }, v)))))),
         r.full.body ? el("pre", { class: "block" }, r.full.body) : null) : null,
@@ -2829,11 +2976,13 @@
       return box;
     };
     let own = true; // the user changed the filters: sections open as the filters say
-    const status = (r, level) => (!r.active ? "excluded" : r.not_for ? "not_for" : r.off ? "off" : (r.paranoia_level || 0) > level ? "above" : "runs");
+    const status = (r, level) => (!r.active ? "excluded" : r.not_for ? "not_for" : r.off ? "off" : (r.paranoia_level || 0) > level ? "above" : r.tried_out ? "tried" : "runs");
 
     // An application's exception of the rule, below its status (F9).
     const exceptionNote = (r) => [
+      r.by ? el("div", { class: "sub" }, "By the exception of its " + r.by) : null,
       r.skips ? el("div", { class: "sub" }, "Skips " + r.skips.join(", ") + ": " + r.exception_reason) : null,
+      (r.on_paths || []).map((n) => el("div", { class: "sub" }, `${n.change[0].toUpperCase() + n.change.slice(1)} on ${n.paths.join(", ")}${n.by ? " (" + n.by + ")" : ""}: ${n.reason}`)),
       r.no_effect ? el("div", { class: "sub" }, r.no_effect) : null];
 
     // On an application's Rules tab, an analyst or admin changes a rule
@@ -2843,21 +2992,34 @@
       const next = tr.nextElementSibling;
       if (next && next.classList.contains("editor")) { next.remove(); return; }
       const box = el("div", { "aria-live": "polite" });
-      const excepted = r.off || (r.skips && r.skips.length);
+      // The rule's own exception for every path; a group's or a tag's
+      // is taken back on the Settings tab.
+      const excepted = !r.by && (r.off || (r.skips && r.skips.length) || r.tried_out);
       const choice = el("select", { name: "what" },
         !r.off ? el("option", { value: "off" }, `Off for ${fixed}`) : null,
         el("option", { value: "skip" }, `Skip places for ${fixed}`),
+        el("option", { value: "try_out" }, `Try out for ${fixed}: it finds, and is not counted`),
         excepted ? el("option", { value: "on" }, `Back on for ${fixed}, without exception`) : null);
       const places = el("input", { name: "places", placeholder: "ARGS:search, REQUEST_COOKIES:session", autocomplete: "off", spellcheck: "false" });
+      const paths = el("input", { name: "paths", placeholder: "every path; or /search, /api/*", autocomplete: "off", spellcheck: "false" });
       const reason = el("input", { name: "reason", placeholder: "Why? It is shown with the exception", maxlength: 1000, autocomplete: "off" });
-      const placesRow = formRow("Places to skip", places), reasonRow = formRow("Reason", reason);
-      const show = () => { placesRow.hidden = choice.value !== "skip"; reasonRow.hidden = choice.value === "on"; };
+      const placesRow = formRow("Places to skip", places), pathsRow = formRow("Only on paths", paths), reasonRow = formRow("Reason", reason);
+      const show = () => { placesRow.hidden = choice.value !== "skip"; pathsRow.hidden = reasonRow.hidden = choice.value === "on"; };
       choice.addEventListener("change", show);
       const row = el("tr", { class: "editor" }, el("td", { colspan: 8 },
-        el("div", { class: "inline-form" }, formRow(`Rule ${r.id}`, choice), placesRow, reasonRow, el("div", { class: "button-row" },
+        el("div", { class: "inline-form" }, formRow(`Rule ${r.id}`, choice), placesRow, pathsRow, reasonRow, el("div", { class: "button-row" },
           el("button", { type: "button", class: "small primary", onclick: async () => {
-            const change = { kind: { off: "rule_off", skip: "rule_skip", on: "rule_on" }[choice.value], rule: r.id };
+            const onPaths = choice.value !== "on" ? lines(paths.value) : [];
+            let change = { kind: { off: "rule_off", skip: "rule_skip", on: "rule_on" }[choice.value], rule: r.id };
             if (choice.value === "skip") change.targets = lines(places.value);
+            if (choice.value === "try_out" || onPaths.length) {
+              // Try-out and paths are kinds of exception the rule's own
+              // changes don't write.
+              const ex = { rule: r.id };
+              if (choice.value === "skip") ex.skip = lines(places.value); else ex[choice.value] = true;
+              if (onPaths.length) ex.paths = onPaths;
+              change = { kind: "exception", exception: ex };
+            }
             if (choice.value !== "on") change.reason = reason.value.trim();
             if (await addChange("app:" + fixed, change, box)) { row.remove(); refill(notice, box.firstChild); window.scrollTo({ top: 0, behavior: "smooth" }); }
           } }, adminRole ? "Add to the pending changes" : "Propose"),
@@ -2878,6 +3040,9 @@
           return [el("span", { class: "badge off" }, "Not for " + app), el("div", { class: "sub" }, "An own rule for " + forWhom(r.applications))];
         case "above":
           return [el("span", { class: "badge above", title: `Its paranoia level ${r.paranoia_level} is above the level the rules run at (${level}), so the CRS gate rule skips it.` }, `Above level ${level}`), exceptionNote(r)];
+        case "tried":
+          return [el("span", { class: "badge tried", title: "It runs and its findings are recorded, marked; they add nothing to the score." }, "Tried out"),
+            el("div", { class: "sub" }, r.try_out && !r.exception_reason ? "For every application: " + (r.try_out_reason || "") : r.exception_reason), exceptionNote(r)];
         default:
           return [el("span", { class: "badge active" }, "Runs"), exceptionNote(r)];
       }
@@ -2918,7 +3083,6 @@
     }
 
     // exceptionText says what an exception changes.
-    const exceptionText = (ex) => ex.setting ? `Setting ${ex.setting} = "${ex.value}"` : ex.off ? `Rule ${ex.rule} off` : `Rule ${ex.rule} skips ${ex.skip.join(", ")}`;
 
     const draw = () => {
       if (!data) return;
@@ -2982,7 +3146,8 @@
             el("td", {}, String(r.phase)),
             el("td", {}, r.paranoia_level ? String(r.paranoia_level) : "–"),
             el("td", { class: "wrap" }, statusCell(r, level, appLabel), changeButton(r)),
-            el("td", { class: "num" }, r.fired ? el("a", { href: "/alerts?" + query({ kind: "all", rule: r.id, range: f.range, app: data.app }) }, nf.format(r.fired)) : "0"),
+            el("td", { class: "num" }, r.fired ? el("a", { href: "/alerts?" + query({ kind: "all", rule: r.id, range: f.range, app: data.app }) }, nf.format(r.fired)) : "0",
+              r.tried ? el("div", { class: "sub nowrap", title: "Records where it found something while tried out: not counted" }, `+${nf.format(r.tried)} tried`) : null),
             el("td", { class: "num" }, r.false_positives ? el("a", { href: "/alerts?" + query({ kind: "all", rule: r.id, range: f.range, app: data.app, review: "false_positive" }) }, nf.format(r.false_positives)) : "–")))))));
 
       replace(el("div", { class: "stack" },
@@ -2999,10 +3164,10 @@
         chosen && !fixed ? el("p", {}, goLink(appLink(chosen.name, "rules"), `${chosen.name}'s own page`)) : null,
         chosen ? card(`Exceptions of ${chosen.name}`,
           chosen.exceptions.length ? el("ul", { class: "plain" }, chosen.exceptions.map((ex) => el("li", {},
-            el("strong", {}, exceptionText(ex)), ": ", reasonText(ex.reason),
+            el("strong", {}, upperFirst(exceptionText(ex))), ": ", reasonText(ex.reason),
             ex.note ? el("div", { class: "sub" }, ex.note) : null,
             ex.no_effect ? el("div", { class: "sub" }, "No effect now: " + ex.no_effect) : null)))
-            : el("p", { class: "muted" }, "This application's profile has no rule exceptions."),
+            : el("p", { class: "muted" }, "This application's profile has no exceptions."),
           el("p", { class: "muted" }, `Profile ${chosen.profile}, mode ${chosen.mode}, paranoia level ${chosen.paranoia_level}. ` +
             `Hosts ${chosen.hosts.join(", ")}${chosen.paths ? ", paths " + chosen.paths.join(", ") : ""}.`)) : null,
         sections.length ? sections.map(section) : card(null, el("p", { class: "empty" }, "No rule matches these filters."))), !own);
@@ -3574,7 +3739,7 @@
             el("tbody", {}, attack.map((f) => el("tr", {},
               el("td", { class: "nowrap", title: groupOf(f.rule_id) }, String(f.rule_id)),
               el("td", { class: "nowrap" }, severity(f.severity)),
-              el("td", { class: "wrap" }, f.message || "–"),
+              el("td", { class: "wrap" }, f.message || "–", f.try_out ? el("div", { class: "sub" }, el("span", { class: "badge tried" }, "Tried out"), " not counted") : null),
               el("td", { class: "mono loc" }, f.location || "–"),
               el("td", { class: "wrap" }, f.value ? el("code", {}, f.value) : "–"),
               el("td", { class: "wrap sub" }, f.data || "–"))))))

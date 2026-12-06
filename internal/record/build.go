@@ -149,6 +149,7 @@ func (b builder) finding(m engine.Match, s secrets) Finding {
 		Data:     text(m.Data, maxMatched),
 		Action:   m.Action,
 		Tags:     m.Tags,
+		TryOut:   m.TryOut,
 	}
 	if b.secretLocation(m.VarName) {
 		// The matched value is the secret itself; the rule and the place

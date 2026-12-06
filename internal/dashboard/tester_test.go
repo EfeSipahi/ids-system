@@ -192,7 +192,9 @@ func TestTabMatchesOffline(t *testing.T) {
 // repository's, by absolute paths, at the given paranoia level.
 func writeConfig(t *testing.T, path string, level int) {
 	t.Helper()
-	data, err := os.ReadFile(crsFirst)
+	// configs/crs-first-engine.json as it was in format 0, its paths
+	// relative to configs/ (testdata/format0/README.md).
+	data, err := os.ReadFile("../../testdata/format0/crs-first-engine.json")
 	if err != nil {
 		t.Fatal(err)
 	}

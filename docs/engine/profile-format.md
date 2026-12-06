@@ -40,6 +40,7 @@ Reading is strict: an unknown field is an error, so a misspelled field cannot be
 
 | Field | Content |
 | --- | --- |
+| `format` | Optional: `1` for a profile with the exceptions of section 6 that format 1 added (groups, tags, paths, try-out). Left out, it is format 0, read the same way. A higher number is refused: a newer program wrote the file (`docs/engine/policy-format.md`) |
 | `mode` | `monitor` (the default): findings are recorded, not alerts. `alert`: a request with a finding is an alert, labelled `profile` (F6) |
 | `paranoia_level` | 1–4, the level of this application's requests. Left out: the configuration's level. `ids-offline -paranoia-level` changes only the configuration's level |
 | `endpoints[]` | The allow list of methods and paths (section 3) |
@@ -93,13 +94,32 @@ Reading is strict: an unknown field is an error, so a misspelled field cannot be
 
 ## 6. Rule exceptions (F5)
 
-Each exception has exactly one kind and a `reason`, which the startup report and the dashboard show next to it.
+Each exception names one thing and makes one change, with a `reason`, which the startup report and the dashboard show next to it. Since 6 December 2026 (Q4, Q5 of `docs/engine/development-plan-config-format.md`) it may name a group or a tag of rules, apply on some paths only, and try a rule out; the policy has the same exceptions for every application (`docs/engine/policy-format.md`).
 
-| Kind | Form | Effect |
+| It names | Key | Its changes |
 | --- | --- | --- |
-| 1. A CRS setting | `{"setting": "crs_validate_utf8_encoding", "value": "0", "reason": "…"}` | The application's requests start with this value |
-| 2. Skip variables | `{"rule": 932350, "skip": ["ARGS_NAMES:pwd", "ARGS:/^json\\./"], "reason": "…"}` | The rule stops looking at these variables, as `SecRuleUpdateTargetById` does; for a chain, only its first rule |
-| 3. Rule off | `{"rule": 920230, "off": true, "reason": "…"}` | The rule does not run for the application |
+| A CRS setting | `"setting": "crs_validate_utf8_encoding", "value": "0"` | The application's requests start with this value |
+| A rule | `"rule": 932350` | `off`, `skip` or `try_out` |
+| A group: every rule of a CRS file, by its number | `"group": 933` | `off` or `try_out` |
+| A tag: every rule with a CRS tag | `"tag": "attack-sqli"` | `off`, `skip` or `try_out` |
+
+| Change | Form | Effect |
+| --- | --- | --- |
+| Off | `"off": true` | The rules do not run for the application |
+| Skip variables | `"skip": ["ARGS_NAMES:pwd", "ARGS:/^json\\./"]` | The rules stop looking at these variables, as `SecRuleUpdateTargetById` does; for a chain, only its first rule. For a tag, only the rules that look at a variable skip it |
+| Try out | `"try_out": true` | The rules run and their findings are recorded with `"try_out": true`, but everything they change is put back after them: their points, the category scores, flags and captures; their `ctl` actions and `skipAfter` are not followed. So they never make an alert. Only rules that log are tried; a rule that logs nothing, such as a paranoia level's gate, runs as usual |
+
+An example of each:
+
+```json
+{ "rule": 920230, "off": true, "reason": "…" },
+{ "rule": 932350, "skip": ["ARGS_NAMES:pwd"], "reason": "…" },
+{ "group": 933, "off": true, "reason": "The application has no PHP." },
+{ "tag": "attack-sqli", "skip": ["ARGS:q"], "paths": ["/search"], "reason": "The search box takes SQL words." },
+{ "tag": "attack-rce", "try_out": true, "reason": "Turned back on; watched for two weeks first." }
+```
+
+`paths` limits an exception of a rule, a group or a tag to the requests whose decoded path fits one of them: exact, or ending in `/*` (any path below). A path the application could resolve to another place fits none of them: one with a `.` or `..` part, also before a `;` (as Tomcat reads `/..;/`), a backslash, or an encoded dot, slash or backslash left after the one decoding. Such a request is checked as if the path exceptions were not there. A setting applies to every request of the application and takes no paths. A profile may have at most 64 exceptions with paths. A rule may have one exception without paths and others with; two exceptions of the same thing with the same paths are an error.
 
 1. **Settings** a profile may change are CRS's per-application policy settings of `crs-setup.conf.example`:
    - text: `allowed_methods`, `allowed_request_content_type`, `allowed_request_content_type_charset`, `allowed_http_versions`, `restricted_extensions`, `restricted_headers_basic`, `restricted_headers_extended`;
@@ -108,15 +128,16 @@ Each exception has exactly one kind and a `reason`, which the startup report and
 
    Any other setting is an error that lists these. The paranoia level has its own field. Thresholds and scores wait for the decision mechanism (A06). `enforce_bodyproc_urlencoded` stays off (decision of 16 October 2026). A setting that an active rule of the configuration also sets while a request runs is an error that names the rule, because its value would replace the application's.
 2. **Skip entries** are one variable each, written as in a SecRule but without `!` (skipping already means leaving it out) and without `&` (a count cannot be skipped).
-3. **Protected rules (5c).** Rules of `REQUEST-901-INITIALIZATION.conf` (CRS's setup: the threshold and the starting values) and `REQUEST-949-BLOCKING-EVALUATION.conf` (the sum of the attack score) cannot be excepted. The error says why and what to do instead:
+3. **Groups and tags.** A group is the number of a `REQUEST-` file of CRS, such as 933 for `REQUEST-933-APPLICATION-ATTACK-PHP.conf`; a tag is written as the rules write it. Either takes only CRS request rules outside files 901 and 949, never an own rule; one that takes no loaded rule is an error. The startup report counts the rules each covers, and the start record lists them (`rule_ids`).
+4. **Protected rules (5c).** Rules of `REQUEST-901-INITIALIZATION.conf` (CRS's setup: the threshold and the starting values) and `REQUEST-949-BLOCKING-EVALUATION.conf` (the sum of the attack score) cannot be excepted. The error says why and what to do instead:
    ```
    profiles/shop.json: exceptions[1]: rule 949052 cannot be excepted.
    It is in REQUEST-949-BLOCKING-EVALUATION.conf, which adds up the attack score; without it this application would never raise an alert.
    Remove this exception, or except the attack rule that causes the false alarm.
    ```
-4. **Errors:** a rule that is in none of the loaded files; two exceptions of one rule; the same setting twice; a bad skip entry; a value of the wrong kind.
-5. **Notes, not errors (5d):** a rule excluded by the configuration, or above the application's level, changes nothing now; the note says so (`no_effect`). So does skipping a variable the rule never looks at.
-6. **Equivalence.** The exceptions give the same rule results as the same changes made when the rules load: a `SecAction` with the settings, `SecRuleUpdateTargetById` lines for the skips, and the configuration's `exclude` list for rules that are off. This was tested on all 5,072 CRS tests at levels 1–4 (`TestTuningEqualsConfigureTimeExclusions`).
+5. **Errors:** a rule that is in none of the loaded files; two exceptions of one thing with the same paths; the same setting twice; a bad skip entry; a value of the wrong kind; a group that skips; a setting with paths.
+6. **Notes, not errors (5d):** a rule excluded by the configuration, or above the application's level, changes nothing now; the note says so (`no_effect`). So does a group or tag whose rules are all excluded or above the level, and skipping a variable the rule, or every rule of the tag, never looks at.
+7. **Equivalence.** The exceptions give the same rule results as the same changes made when the rules load: a `SecAction` with the settings, `SecRuleUpdateTargetById` lines for the skips, and the configuration's `exclude` list for rules that are off. This was tested on all 5,072 CRS tests at levels 1–4 (`TestTuningEqualsConfigureTimeExclusions`).
 
 ## 7. Findings
 

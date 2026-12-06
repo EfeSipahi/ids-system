@@ -27,6 +27,8 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+
+	"github.com/EfeSipahi/ids-system/internal/engine"
 )
 
 // Modes of a profile (F6).
@@ -57,6 +59,10 @@ const (
 // The JSON form of a profile file. Every struct is read with unknown fields
 // refused, so a misspelled field is an error, not a silent default.
 type fileJSON struct {
+	// Format is the version of the file's format (Q3 of
+	// docs/engine/development-plan-config-format.md): 0, left out, for the
+	// profiles written before it, or 1. Both read the same today.
+	Format        int              `json:"format"`
 	Note          string           `json:"note"`
 	Mode          string           `json:"mode"`
 	ParanoiaLevel int              `json:"paranoia_level"`
@@ -100,17 +106,26 @@ type value struct {
 	Values    []string `json:"values"`
 }
 
-// Exception is one rule exception of a profile (F5). It has exactly one
-// kind: a CRS setting (Setting and Value), a rule that skips variables
-// (Rule and Skip), or a rule that is off (Rule and Off). Reason is always
-// required: the dashboard shows it next to the exception.
+// Exception is one rule exception of a profile (F5), or of a policy for
+// every request (Q4 of docs/engine/development-plan-config-format.md). It
+// names one thing: a CRS setting (Setting and Value), a rule (Rule), every
+// rule of a CRS file (Group, its number, such as 933) or every rule with a
+// CRS tag (Tag). A rule, group or tag is off (Off) or skips variables
+// (Skip) or is tried out (TryOut: its findings are recorded, marked, and
+// never counted); a group does not skip. Paths, only in a profile, limit it
+// to the requests whose path fits one of them. Reason is always required:
+// the dashboard shows it next to the exception.
 type Exception struct {
 	Note    string   `json:"note,omitempty"`
 	Setting string   `json:"setting,omitempty"`
 	Value   *string  `json:"value,omitempty"`
 	Rule    int      `json:"rule,omitempty"`
+	Group   int      `json:"group,omitempty"`
+	Tag     string   `json:"tag,omitempty"`
 	Skip    []string `json:"skip,omitempty"`
 	Off     bool     `json:"off,omitempty"`
+	TryOut  bool     `json:"try_out,omitempty"`
+	Paths   []string `json:"paths,omitempty"`
 	Reason  string   `json:"reason"`
 }
 
@@ -193,7 +208,13 @@ func Parse(path string, raw []byte) (*Profile, error) {
 	return p, nil
 }
 
+// LatestFormat is the newest profile format this program reads.
+const LatestFormat = 1
+
 func build(f fileJSON) (*Profile, error) {
+	if f.Format < 0 || f.Format > LatestFormat {
+		return nil, fmt.Errorf("format %d is not one this program reads; it reads 0 to %d, so a newer program wrote this profile", f.Format, LatestFormat)
+	}
 	p := &Profile{Mode: f.Mode, ParanoiaLevel: f.ParanoiaLevel, Exceptions: f.Exceptions}
 	switch p.Mode {
 	case "":
@@ -406,34 +427,69 @@ func buildParam(name string, v value) (*param, error) {
 	return p, nil
 }
 
+// CheckException checks the form of an exception, as a profile's are
+// checked: one kind, its parts, and a reason. A policy's exceptions have
+// the same form (Q4 of docs/engine/development-plan-config-format.md).
+func CheckException(ex Exception) error {
+	return checkExceptionForm(ex)
+}
+
 // checkExceptionForm checks the parts of an exception that do not need the
-// rules: that it has one kind and a reason.
+// rules: that it names one thing with one change, its paths, and a reason.
 func checkExceptionForm(ex Exception) error {
-	kinds := 0
-	if ex.Setting != "" {
-		kinds++
+	count := func(set ...bool) int {
+		n := 0
+		for _, b := range set {
+			if b {
+				n++
+			}
+		}
+		return n
 	}
-	if len(ex.Skip) > 0 {
-		kinds++
-	}
-	if ex.Off {
-		kinds++
-	}
+	targets := count(ex.Setting != "", ex.Rule != 0, ex.Group != 0, ex.Tag != "")
+	actions := count(len(ex.Skip) > 0, ex.Off, ex.TryOut)
 	switch {
 	case strings.TrimSpace(ex.Reason) == "":
-		return errors.New("reason is missing; say why this exception is right for the application")
-	case kinds == 0:
-		return errors.New("give one of: setting with value, rule with skip, rule with off")
-	case kinds > 1:
-		return errors.New("give only one of: setting with value, rule with skip, rule with off; write two exceptions instead")
+		return errors.New("reason is missing; say why this exception is right")
+	case targets == 0 && actions == 0:
+		return errors.New("give one of: setting with value; rule, group or tag with off or try_out; rule or tag with skip")
+	case targets == 0:
+		return errors.New("rule is missing; name the rule, the group or the tag")
+	case targets > 1:
+		return errors.New("give only one of: setting, rule, group, tag; write two exceptions instead")
 	case ex.Setting != "" && ex.Value == nil:
 		return fmt.Errorf("setting %s has no value", ex.Setting)
-	case ex.Setting != "" && ex.Rule != 0:
-		return errors.New("a setting exception names no rule")
+	case ex.Setting != "" && actions > 0:
+		return errors.New("a setting exception takes a value, not off, skip or try_out")
+	case ex.Setting != "" && len(ex.Paths) > 0:
+		return errors.New("a setting applies to every request it is for; give paths only with a rule, a group or a tag")
 	case ex.Setting == "" && ex.Value != nil:
 		return errors.New("value belongs to a setting")
-	case ex.Setting == "" && ex.Rule <= 0:
-		return errors.New("rule is missing")
+	case ex.Setting != "":
+		return nil
+	case actions == 0:
+		return errors.New("give one of: off, skip, try_out")
+	case actions > 1:
+		return errors.New("give only one of: off, skip, try_out")
+	case ex.Rule < 0:
+		return fmt.Errorf("rule %d is not a rule id", ex.Rule)
+	case ex.Group != 0 && (ex.Group < 100 || ex.Group > 999):
+		return fmt.Errorf("group %d is not the number of a CRS file, such as 933 for REQUEST-933-APPLICATION-ATTACK-PHP.conf", ex.Group)
+	case engine.Protected(ex.Group):
+		return fmt.Errorf("group %d cannot be excepted: 901 sets CRS up and 949 adds up the score", ex.Group)
+	case ex.Group != 0 && len(ex.Skip) > 0:
+		return errors.New("a group is off or tried out; skip variables for a rule or a tag")
+	case ex.Tag != "" && strings.ContainsAny(ex.Tag, " \t\n'\",|"):
+		return fmt.Errorf("tag %q is not a tag as CRS writes them, such as attack-sqli", ex.Tag)
+	}
+	for i, s := range ex.Paths {
+		pat, err := parsePattern(s)
+		if err == nil && len(pat.paramNames()) > 0 {
+			err = errors.New("use * for a part that changes; {name} is for endpoints")
+		}
+		if err != nil {
+			return fmt.Errorf("paths[%d] %q: %w", i, s, err)
+		}
 	}
 	return nil
 }
