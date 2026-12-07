@@ -1,0 +1,59 @@
+# ids-live: analyses the copies Caddy's ids_copy sends over a Unix socket
+# and writes the records (docs/live/copy-format.md, section 6;
+# docs/install/development-plan-install.md, section 3.4).
+#
+# A changed policy, profile or own-rules file is taken without a restart
+# (-watch). A new socket, records folder or live section needs:
+#   systemctl restart ids-live
+
+[Unit]
+Description=IDS live input (ids-live)
+Documentation=file:/usr/local/share/doc/ids/install.md
+After=network.target
+StartLimitIntervalSec=120
+StartLimitBurst=5
+
+[Service]
+Type=simple
+User=ids-live
+Group=ids-copy
+SupplementaryGroups=ids
+ExecStart=/usr/local/bin/ids-live -config /etc/ids/configs/ids.machine.json
+Restart=on-failure
+RestartSec=3s
+# It gives the queued copies 10 seconds when it stops.
+TimeoutStopSec=20s
+RuntimeDirectory=ids-live
+RuntimeDirectoryMode=0750
+UMask=0027
+
+# What it may reach: read /etc/ids and the rule sets, write the records, its
+# socket in /run/ids-live; no network but Unix sockets.
+ReadWritePaths=/var/lib/ids/records
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+PrivateNetwork=yes
+RestrictAddressFamilies=AF_UNIX
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged
+SystemCallErrorNumber=EPERM
+
+[Install]
+WantedBy=multi-user.target

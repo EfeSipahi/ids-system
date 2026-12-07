@@ -1679,7 +1679,7 @@
           el("div", { class: "button-row" }, el("a", { class: "button small", href: "/api/export?" + query({ format: "csv", kind: "all", range: "all" }) }, "All records as CSV", icon("download")),
             el("a", { class: "button small", href: "/api/export?" + query({ format: "jsonl", kind: "all", range: "all" }) }, "All records as JSON Lines", icon("download")))),
         adminRole ? card("Delete records",
-          p.busy ? banner("warning", "ids-live is running.", "It writes the records folder, so nothing can be deleted while it runs: stop it first with scripts/ids-live-ctl stop.") : null,
+          p.busy ? banner("warning", "ids-live is running.", "It writes the records folder, so nothing can be deleted while it runs: stop it first with systemctl stop ids-live where it is installed, scripts/ids-live-ctl stop otherwise.") : null,
           brief("Deleting can't be undone.", "Marks of deleted records stay, with their alert's summary, until their age runs out."),
           el("div", { class: "form-grid" }, formRow("Reason", reason), formRow("Your password", password)),
           p.runs.length ? el("div", { class: "inline-form" }, formRow("A run", runSel), el("button", { type: "button", class: "small danger", onclick: () => del({ run: runSel.value }) }, "Delete this run", icon("trash-can"))) : null,
@@ -1832,7 +1832,7 @@
             : el("p", { class: "muted" }, "The configuration has no records section, so it names no records folder; ids-live is then given one with -records.")),
         noMachine ? card("Live input", noMachine.cloneNode(true)) : card("Live input",
           kv([["Socket", l.socket ? el("code", {}, l.socket) : "not in the configuration; ids-live is given one with -socket"]]),
-          brief(["Taken when ids-live starts again: ", el("code", {}, "scripts/ids-live-ctl restart"), "."], "The queue and the workers are made at ids-live's start. The socket stays in the configuration file, as Caddy's side names it too."),
+          brief(["Taken when ids-live starts again: ", el("code", {}, "systemctl restart ids-live"), " or ", el("code", {}, "scripts/ids-live-ctl restart"), "."], "The queue and the workers are made at ids-live's start. The socket stays in the configuration file, as Caddy's side names it too."),
           el("div", { class: "form-grid" },
             formRow("Workers", workers, "Copies analysed at the same time; more take more of the server's CPU."),
             formRow("Queue, copies", qCopies, "Copies that may wait; past it they are dropped and counted as gaps."),
@@ -3294,7 +3294,7 @@
   // runs, whether a copier is connected, and what it could not analyse.
   function liveInputCard(p, ctl) {
     const l = p.latest, live = p.live;
-    const start = brief(["Started and stopped with ", el("code", {}, "scripts/ids-live-ctl"), "."], "On the server: scripts/ids-live-ctl start and stop, or a systemd unit. Changes made in the dashboard need no restart: ids-live reads its configuration again every few seconds.");
+    const start = brief(["Started and stopped with ", el("code", {}, "systemctl"), " or ", el("code", {}, "scripts/ids-live-ctl"), "."], "Where the IDS is installed: systemctl start, stop and status ids-live. Elsewhere: scripts/ids-live-ctl start and stop. Changes made in the dashboard need no restart: ids-live reads its configuration again every few seconds.");
     const disk = ctl && ctl.configured ? kv([
       ["Configuration", el("code", {}, ctl.file)],
       ["On disk", ctl.error ? el("span", { class: "error" }, "does not load: " + ctl.error) : el("code", { title: ctl.on_disk }, short(ctl.on_disk, 23))],
@@ -3306,7 +3306,7 @@
     }
     const since = live.last_counts || live.start;
     return card("Live input",
-      live.stale ? banner("error", "ids-live is not running.", `It has written nothing since ${fmtTime(since)} (${ago(since)}); it writes counts every minute while it runs. Start it again on the server: scripts/ids-live-ctl start.`)
+      live.stale ? banner("error", "ids-live is not running.", `It has written nothing since ${fmtTime(since)} (${ago(since)}); it writes counts every minute while it runs. Start it again on the server: systemctl start ids-live where it is installed, scripts/ids-live-ctl start otherwise.`)
         : live.copiers === 0 ? banner("warning", "Running, but no copier is connected.", "No proxy sent copies in the last minute. Check that Caddy runs with ids_copy.") : null,
       kv([
         ["State", live.stale ? "not running" : `running since ${fmtTime(live.start)}`],

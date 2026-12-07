@@ -4,6 +4,8 @@
 //	ids-config check FILE           load a policy or machine file, its rules and profiles, and say what it holds
 //	ids-config convert [-print] FILE  write a file of format 0 as format 1: the policy in its place, and the machine file beside it
 //	ids-config upgrade [-to VERSION] FILE  say what another version of the policy's rule set would change; without -to, list the versions here
+//	ids-config import FILE          copy a setup of the repository's layout into an installed IDS (install.sh import)
+//	ids-config version              print the version and the revision it was built from
 //
 // convert keeps the old file as FILE.format0 and takes the lock the
 // dashboard takes while it writes the configuration. With -print it writes
@@ -22,6 +24,7 @@ import (
 	"github.com/EfeSipahi/ids-system/internal/config"
 	"github.com/EfeSipahi/ids-system/internal/engine"
 	"github.com/EfeSipahi/ids-system/internal/profile"
+	"github.com/EfeSipahi/ids-system/internal/version"
 )
 
 func main() {
@@ -32,6 +35,8 @@ const usage = `Usage:
   ids-config check FILE
   ids-config convert [-print] FILE
   ids-config upgrade [-to VERSION] FILE
+  ids-config import [-records DIR] [-dashboard-config FILE] FILE
+  ids-config version
 `
 
 func run(args []string, stdout, stderr io.Writer) int {
@@ -46,6 +51,11 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return convert(args[1:], stdout, stderr)
 	case "upgrade":
 		return upgradeReport(args[1:], stdout, stderr)
+	case "import":
+		return importCommand(args[1:], stdout, stderr)
+	case "version", "-version", "--version":
+		fmt.Fprintln(stdout, "ids-config", version.String())
+		return 0
 	case "-h", "-help", "--help", "help":
 		fmt.Fprint(stdout, usage)
 		return 0

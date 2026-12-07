@@ -1,0 +1,20 @@
+# Caddy with the IDS's copier, ids_copy. Give each site the IDS should see
+# an ids_copy block (docs/live/copy-format.md, section 6.2), then:
+#   systemctl reload caddy
+# The copier never makes a site wait: when ids-live is stopped, the copies
+# are counted and dropped.
+{
+	# The admin endpoint on a Unix socket that only Caddy's user and root
+	# may use (docs/install/development-plan-install.md, choice 8).
+	admin unix//run/caddy/admin.sock
+}
+
+# An example site; take out the # signs and change the names.
+#
+# shop.example.com {
+# 	ids_copy {
+# 		application shop
+# 		socket /run/ids-live/copies.sock
+# 	}
+# 	reverse_proxy 127.0.0.1:9000
+# }

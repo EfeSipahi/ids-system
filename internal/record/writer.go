@@ -43,8 +43,9 @@ type writer struct {
 }
 
 // openWriter opens the current file of dir, creating dir and the file
-// when they do not exist. Only the user running the IDS may read them:
-// records contain IP addresses and parts of requests.
+// when they do not exist. A folder it makes is the owner's alone (0700):
+// records contain IP addresses and parts of requests. Files follow their
+// folder (fileMode).
 func openWriter(dir string, maxSize int64, keep int, now func() time.Time) (*writer, error) {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return nil, err
@@ -57,7 +58,7 @@ func openWriter(dir string, maxSize int64, keep int, now func() time.Time) (*wri
 }
 
 func (w *writer) open() error {
-	f, err := os.OpenFile(filepath.Join(w.dir, CurrentFile), os.O_WRONLY|os.O_APPEND|os.O_CREATE, 0o600)
+	f, err := openFile(filepath.Join(w.dir, CurrentFile), os.O_WRONLY|os.O_APPEND)
 	if err != nil {
 		return err
 	}

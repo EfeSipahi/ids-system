@@ -1,0 +1,11 @@
+{
+  "listen": "127.0.0.1:8443",
+  "records_dir": "/var/lib/ids/records",
+  "state_dir": "/var/lib/ids/dashboard",
+  "session_idle_minutes": 60,
+  "test_configs": [
+    "/etc/ids/configs/ids.machine.json"
+  ],
+  "test_requests_dir": "/usr/local/share/ids/crs-tests",
+  "ids_config": "/etc/ids/configs/ids.machine.json"
+}

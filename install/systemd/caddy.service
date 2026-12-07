@@ -1,0 +1,38 @@
+# Caddy with the IDS's copier, ids_copy, installed by install.sh when the
+# machine had no Caddy (Z5). This is Caddy's own unit
+# (https://github.com/caddyserver/dist/blob/master/init/caddy.service) with
+# three changes: the program in /usr/local/bin; the group ids-copy, so the
+# copier may connect to ids-live's socket; and the admin endpoint on a Unix
+# socket that only Caddy's user and root may use, in place of
+# localhost:2019, which every program on the machine could use
+# (docs/install/development-plan-install.md, choice 8).
+#
+# Caddy does not wait for ids-live: the copier connects again when ids-live
+# comes back, and counts the copies it could not send.
+#
+# After editing /etc/caddy/Caddyfile: systemctl reload caddy
+
+[Unit]
+Description=Caddy, with the IDS's copier
+Documentation=https://caddyserver.com/docs/
+After=network.target network-online.target
+Requires=network-online.target
+
+[Service]
+Type=notify
+User=caddy
+Group=caddy
+SupplementaryGroups=ids-copy
+Environment=CADDY_ADMIN=unix//run/caddy/admin.sock
+RuntimeDirectory=caddy
+RuntimeDirectoryMode=0750
+ExecStart=/usr/local/bin/caddy run --environ --config /etc/caddy/Caddyfile
+ExecReload=/usr/local/bin/caddy reload --config /etc/caddy/Caddyfile --address unix//run/caddy/admin.sock --force
+TimeoutStopSec=5s
+LimitNOFILE=1048576
+PrivateTmp=true
+ProtectSystem=full
+AmbientCapabilities=CAP_NET_ADMIN CAP_NET_BIND_SERVICE
+
+[Install]
+WantedBy=multi-user.target

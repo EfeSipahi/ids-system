@@ -368,7 +368,7 @@ func loadKey(path string) ([]byte, error) {
 	if errors.Is(err, os.ErrNotExist) {
 		key := make([]byte, 32)
 		rand.Read(key)
-		f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+		f, err := openFile(path, os.O_WRONLY|os.O_EXCL)
 		if err != nil {
 			return nil, err
 		}

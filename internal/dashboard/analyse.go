@@ -484,7 +484,7 @@ func (a *analyser) run(ctx context.Context, j *job, cfg *config.Product, level i
 			recorder, err = record.Open(rc, record.NewEngine(rules, fp), rules.Statuses(), apps)
 		}
 		if errors.Is(err, record.ErrInUse) {
-			fail(errors.New("ids-live writes the records folder now, so nothing was analysed; stop it first (scripts/ids-live-ctl stop), or analyse without writing records"))
+			fail(errors.New("ids-live writes the records folder now, so nothing was analysed; stop it first (systemctl stop ids-live where it is installed, scripts/ids-live-ctl stop otherwise), or analyse without writing records"))
 			return
 		}
 		if err != nil {

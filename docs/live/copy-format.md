@@ -140,6 +140,8 @@ A copier's limits (12.5 MB of request body, 512 KB of response body by default) 
 
 Added 19 November 2026. The defaults of the queues and of the waits are first values. The lab measured how the copier and `ids-live` behave with them (development plan, note 7), and they were not changed.
 
+An installed IDS has all of this set up: `ids-live` as a service with its socket, `/run/ids-live/copies.sock`, and Caddy built with the module, whose user may write to the socket; only the sites' `ids_copy` blocks are left to write. See [install.md](../install/install.md) (7 December 2026). This section is for a machine set up by hand, such as the lab.
+
 ### 6.1. `ids-live`
 
 `ids-live -config FILE` reads the product configuration, the same file `ids-offline` reads, with a `live` section:

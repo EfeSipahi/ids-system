@@ -57,11 +57,6 @@ func rewriteFile(path string, removable bool, drop func(Line) bool) (int, error)
 	if err != nil {
 		return 0, err
 	}
-	info, err := f.Stat()
-	if err != nil {
-		f.Close()
-		return 0, err
-	}
 	var out bytes.Buffer
 	dropped, requests := 0, 0
 	r := bufio.NewReaderSize(f, 64<<10)
@@ -103,8 +98,12 @@ func rewriteFile(path string, removable bool, drop func(Line) bool) (int, error)
 	if removable && requests == 0 {
 		return dropped, os.Remove(path)
 	}
+	// The new file is made with the folder's mode, not the old file's:
+	// in an installed IDS the dashboard rewrites what ids-live wrote, and
+	// ids-live must still be able to append to it.
 	tmp := path + ".rewrite"
-	if err := os.WriteFile(tmp, out.Bytes(), info.Mode().Perm()); err != nil {
+	os.Remove(tmp)
+	if err := writeFile(tmp, out.Bytes()); err != nil {
 		os.Remove(tmp)
 		return 0, err
 	}

@@ -14,7 +14,7 @@ import (
 // open file and ends when it is closed, also when the program dies; the
 // file itself stays.
 func lockDir(dir string) (*os.File, error) {
-	f, err := os.OpenFile(filepath.Join(dir, LockFile), os.O_RDWR|os.O_CREATE, 0o600)
+	f, err := openFile(filepath.Join(dir, LockFile), os.O_RDWR)
 	if err != nil {
 		return nil, err
 	}

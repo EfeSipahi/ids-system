@@ -4,8 +4,10 @@ package version
 
 import "runtime/debug"
 
-// Version is the version of the IDS.
-const Version = "0.1.0-dev"
+// Version is the version of the IDS. A release sets it with
+// -ldflags "-X github.com/EfeSipahi/ids-system/internal/version.Version=0.1.0"
+// (tools/release.sh); any other build is a development build.
+var Version = "0.1.0-dev"
 
 // Revision returns the version control revision the program was built
 // from, with "-modified" when the working tree had changes, or "" when the
@@ -28,4 +30,13 @@ func Revision() string {
 		revision += "-modified"
 	}
 	return revision
+}
+
+// String is the version with the revision, as the programs' -version flag
+// prints it.
+func String() string {
+	if r := Revision(); r != "" {
+		return Version + " (revision " + r + ")"
+	}
+	return Version
 }

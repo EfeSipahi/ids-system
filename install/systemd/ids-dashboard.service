@@ -1,0 +1,51 @@
+# ids-dashboard: the IDS's web dashboard (docs/install/development-plan-install.md,
+# section 3.4). Its settings are /etc/ids/dashboard.json; it writes the
+# IDS's policy, profiles and own rules in /etc/ids, its own state in
+# /var/lib/ids/dashboard, and the records when an admin deletes some or
+# Analyse files writes a run.
+#
+# A changed address or certificate needs: systemctl restart ids-dashboard
+
+[Unit]
+Description=IDS dashboard (ids-dashboard)
+Documentation=file:/usr/local/share/doc/ids/install.md
+After=network.target
+StartLimitIntervalSec=120
+StartLimitBurst=5
+
+[Service]
+Type=simple
+User=ids-dashboard
+Group=ids
+ExecStart=/usr/local/bin/ids-dashboard -config /etc/ids/dashboard.json
+Restart=on-failure
+RestartSec=3s
+UMask=0027
+
+ReadWritePaths=/etc/ids /var/lib/ids/dashboard /var/lib/ids/records
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged
+SystemCallErrorNumber=EPERM
+
+[Install]
+WantedBy=multi-user.target

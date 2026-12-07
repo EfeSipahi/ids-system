@@ -132,7 +132,7 @@ func (s *Server) apiRecordsDelete(w http.ResponseWriter, r *http.Request) {
 	}
 	n, err := record.Rewrite(s.cfg.RecordsDir, drop)
 	if errors.Is(err, record.ErrInUse) {
-		writeJSON(w, http.StatusConflict, map[string]string{"error": "a program writes the records folder now, such as ids-live; stop it first (scripts/ids-live-ctl stop), then delete"})
+		writeJSON(w, http.StatusConflict, map[string]string{"error": "a program writes the records folder now, such as ids-live; stop it first (systemctl stop ids-live where it is installed, scripts/ids-live-ctl stop otherwise), then delete"})
 		return
 	}
 	if err != nil {

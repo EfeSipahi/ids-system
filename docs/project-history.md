@@ -1,7 +1,7 @@
 # Project history: what was done and how
 
-Written: 16 October 2026, for the project report; updated 25 October, 19, 20, 23 and 24 November 2026  
-Covers: 27 September 2026 (ML pilot) to 24 November 2026 (live traffic through Caddy; the dashboard's test tab, marks, users and change log; a dashboard that controls the IDS; own rules)  
+Written: 16 October 2026, for the project report; updated 25 October, 19, 20, 23 and 24 November, 6 and 7 December 2026  
+Covers: 27 September 2026 (ML pilot) to 7 December 2026 (live traffic through Caddy; the dashboard's test tab, marks, users and change log; a dashboard that controls the IDS; own rules; a standard configuration format; an installer)  
 Sources: the main plan [ids-system-plan-phaze1.md](ids-system-plan-phaze1.md) (history in section 11), the development plans in this folder, [context.md](../context.md), the git history, and the README of the separate ML project `ids-model`. Every number below comes from one of these or from a run of the code on 16, 23, 24, 25 or 26 October, or 18 or 19 November 2026.
 
 ## 1. The project in short
@@ -83,6 +83,7 @@ What exists on 19 November 2026:
 | 24 November | Own rules on the Test tab (N9): choosing a rule writes a request from its conditions and expects the rule | Each written request checked to match its rule, for eleven rules of the form |
 | 24 November | The Test tab's CRS rule picker (S5): a rule's tests listed, none loaded by itself; all of them run on Analyse files from a link | A rule's 17 tests run from the link with 0 expectations not met |
 | 6 December | A standard configuration format (Q1–Q6): a policy and a machine file, the rule set by version, exceptions for groups, tags and paths, rules tried out, an upgrade report | Old files give the same results and fingerprints; converted files the same results; with the SQL rules tried, the same 279 findings and 101 fewer flagged lab requests |
+| 7 December | Installing the IDS (Z1–Z11): a release archive and an install script with system users, systemd units, the standard places, our Caddy build and the import of a setup | 35 of 35 checks in Fedora and Debian containers; the lab-site setup imported with the same fingerprint and the same 1,300-request results; installed on the first development machine |
 
 ## 4. What was done, step by step
 
@@ -399,6 +400,17 @@ The user asked how the configuration should look "if we use this waf on real lif
 3. A rule can be tried out: it finds, its findings are marked, and everything it changes is put back, so it never makes an alert. With the SQL rules tried on the lab's 1,300 requests, the same 279 SQL findings were recorded and 101 fewer requests were flagged.
 4. The dashboard writes the new format, makes the new exceptions with forms, keeps tried findings apart, and its preview works out from the records what ending a try-out would add.
 5. Before a new CRS version is used, a report lists the rules new, gone and changed, what the engine can't run, and the exceptions and settings to look at. It is tested with a made-up next version built in each test from 4.30.0.
+
+### 4.20. Installing the IDS (7 December)
+
+The user asked for a fixed way to install the IDS, as other WAFs have. Suricata, ModSecurity with CRS in Debian, Coraza's SPOA agent, BunkerWeb, SafeLine, CrowdSec and Caddy share fixed places, a service under a user of its own, a check of the settings before a start, and a first admin printed once. The user approved eleven decisions (Z1–Z11, main plan sections 11.47 and 11.48) and twenty choices of how.
+
+1. A release archive, made from a commit by `tools/release.sh`, holds static programs, our Caddy build with `ids_copy`, the rule sets, CRS's tests, the units and the documents. Its `install.sh` puts the programs in /usr/local/bin, the settings in /etc/ids, the records and the dashboard's state in /var/lib/ids, and lists every file it placed, so an update and a removal know them.
+2. Each program runs as a user of its own under systemd's protections: `ids-live` reads the settings and writes the records, with no network but its socket; the dashboard writes the settings; only Caddy may send copies. For both to use one records folder, records files now follow their folder's group permission.
+3. `install.sh import` moves a setup of the repository's layout into an install, with its records, users, marks and undo history, and keeps its fingerprint.
+4. Every boundary was tried in Fedora and Debian containers, and a copy of the user's lab-site setup was imported there first: the same fingerprint, the same 799 of 1,300 lab requests flagged, the same 807 alerts in the dashboard. Then the IDS was installed on the first development machine with that setup.
+
+## 5. How the work was done
 
 ### 5.1. Decisions before code
 

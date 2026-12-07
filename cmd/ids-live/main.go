@@ -48,6 +48,7 @@ import (
 	"github.com/EfeSipahi/ids-system/internal/profile"
 	"github.com/EfeSipahi/ids-system/internal/record"
 	"github.com/EfeSipahi/ids-system/internal/result"
+	"github.com/EfeSipahi/ids-system/internal/version"
 )
 
 // drainTime is how long a stop waits for the queued copies to be analysed.
@@ -66,8 +67,13 @@ func run(args []string, stdout, stderr io.Writer, signals <-chan os.Signal) int 
 	socket := flags.String("socket", "", "listen on this Unix socket `path`, in place of the one in the configuration")
 	recordsDir := flags.String("records", "", "write records to this `directory`, in place of the one in the configuration")
 	watchEvery := flags.Duration("watch", 3*time.Second, "read the configuration again this often and take a change without stopping; 0 turns it off")
+	showVersion := flags.Bool("version", false, "print the version and exit")
 	if err := flags.Parse(args); err != nil {
 		return 2
+	}
+	if *showVersion {
+		fmt.Fprintln(stdout, "ids-live", version.String())
+		return 0
 	}
 	if flags.NArg() > 0 {
 		fmt.Fprintf(stderr, "ids-live: unexpected argument %q\n", flags.Arg(0))

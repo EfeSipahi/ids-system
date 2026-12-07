@@ -1,0 +1,16 @@
+{
+  "format": 1,
+  "policy": "ids.json",
+  "rule_sets": "/usr/local/share/ids/rule-sets",
+  "records": {
+    "dir": "/var/lib/ids/records",
+    "max_file_mb": 10,
+    "keep_files": 10,
+    "full_requests": false,
+    "secret_names": []
+  },
+  "live": {
+    "socket": "/run/ids-live/copies.sock",
+    "workers": 4
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "format": 1,
+  "rule_set": {
+    "name": "owasp-crs",
+    "version": "4.30.0"
+  },
+  "paranoia_level": 1,
+  "exceptions": [
+    {
+      "rule": 901320,
+      "off": true,
+      "reason": "Persistent collections (initcol) are not implemented. The rule only acts when tx.enable_default_collections is 1, which is not set."
+    },
+    {
+      "rule": 901350,
+      "off": true,
+      "reason": "Left out on purpose: the rule makes the form reader read bodies of unknown types, and the user decided on 16 October 2026 that a body without a reader stays one text. The rule only acts when tx.enforce_bodyproc_urlencoded is 1; the default is 0."
+    },
+    {
+      "rule": 901410,
+      "off": true,
+      "reason": "Sampling is not implemented (UNIQUE_ID, sha1). Rule 901400 skips this rule at the default sampling percentage of 100."
+    },
+    {
+      "rule": 901450,
+      "off": true,
+      "reason": "Sampling is not implemented (ctl). Rule 901400 skips this rule at the default sampling percentage of 100."
+    }
+  ]
+}

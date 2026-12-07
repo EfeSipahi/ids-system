@@ -29,6 +29,13 @@ The documents of this repository, by section. Start with [context.md](../context
 | [development-plan-proxy.md](live/development-plan-proxy.md) | The plan for live traffic through Caddy: the copier, `ids-live` and the lab (T1–T12) |
 | [copy-format.md](live/copy-format.md) | The copy frame format between the proxy and `ids-live`, and how to set them up |
 
+## Installation: [install/](install/)
+
+| Document | What it is |
+| --- | --- |
+| [install.md](install/install.md) | How to install, update, remove and import: where everything is, the users and permissions, the commands |
+| [development-plan-install.md](install/development-plan-install.md) | The plan for installing the IDS: an install script, the standard places, system users, systemd units, our Caddy build, the import of a setup (Z1–Z11) |
+
 ## Records: [records/](records/)
 
 | Document | What it is |

@@ -60,6 +60,7 @@ import (
 	"github.com/EfeSipahi/ids-system/internal/profile"
 	"github.com/EfeSipahi/ids-system/internal/record"
 	"github.com/EfeSipahi/ids-system/internal/result"
+	"github.com/EfeSipahi/ids-system/internal/version"
 )
 
 func main() {
@@ -119,8 +120,13 @@ func run(args []string, stdout, stderr io.Writer) int {
 	appName := flags.String("application", "", "check every request against the profile of the application with this `name`, whatever its host")
 	endpoints := flags.Bool("endpoints", false, "only list the endpoints and parameters of the requests, without values")
 	replay := flags.Bool("replay", false, "write each record at the time its request carries (the \"time\" of the request files), in time order, as if the requests had arrived then")
+	showVersion := flags.Bool("version", false, "print the version and exit")
 	if err := flags.Parse(args); err != nil {
 		return 2
+	}
+	if *showVersion {
+		fmt.Fprintln(stdout, "ids-offline", version.String())
+		return 0
 	}
 	if flags.NArg() > 0 {
 		fmt.Fprintf(stderr, "ids-offline: unexpected argument %q\n", flags.Arg(0))

@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/EfeSipahi/ids-system/internal/dashboard"
 )
 
 // writeConfig writes a dashboard configuration with relative paths, as
@@ -125,5 +127,17 @@ func TestAddressInUse(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(filepath.Dir(config), "state", "cert.pem")); err != nil {
 		t.Errorf("no certificate was made: %v", err)
+	}
+}
+
+// The dashboard.json that install.sh puts in /etc/ids reads (stage 3 of
+// docs/install/development-plan-install.md).
+func TestInstalledSettingsRead(t *testing.T) {
+	cfg, err := dashboard.LoadConfig("../../install/etc/ids/dashboard.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Listen != "127.0.0.1:8443" || cfg.StateDir != "/var/lib/ids/dashboard" || cfg.IDSConfig != "/etc/ids/configs/ids.machine.json" {
+		t.Errorf("%+v", cfg)
 	}
 }

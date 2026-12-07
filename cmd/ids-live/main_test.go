@@ -346,3 +346,11 @@ func TestTakesAChangedMachineFile(t *testing.T) {
 		t.Errorf("start records' fingerprints: %q", fingerprints)
 	}
 }
+
+// -version prints the version and starts nothing.
+func TestVersionFlag(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	if code := run([]string{"-version"}, &stdout, &stderr, nil); code != 0 || !strings.HasPrefix(stdout.String(), "ids-live 0.") {
+		t.Errorf("exit %d, %q, %q", code, stdout.String(), stderr.String())
+	}
+}

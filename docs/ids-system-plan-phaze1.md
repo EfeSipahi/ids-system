@@ -35,7 +35,7 @@ Document role: Primary reference for current architecture decisions, implementat
 | Not yet implemented | The Nginx input, the response rules, the Go feature extractor and ONNX model, the decision mechanism, webhook and syslog alerts, learned profiles |
 | Approved decision count | M01–M21: 21 decisions; implementation status is tracked separately |
 | Open topics | A01–A11: 11 main topics, each potentially containing multiple subdecisions. Three ideas from the user, I1–I3: [section 6.15](#fikirler) |
-| Next step | The user's choice among: turning a false positive into an exception with a preview and a history, settings pages, more views, or the response rules (K8) and alerts by webhook and syslog; each with its decisions first. Marking alerts, users with roles and a change log (G1–G6) were built on 20 November 2026 (sections 11.31 and 11.32), following [docs/dashboard/development-plan-marks-users.md](dashboard/development-plan-marks-users.md). The request test tab (S1–S4) was built the same day (sections 11.29 and 11.30). Then the response rules (K8) and alerts by webhook and syslog, which need their own decisions. `ids-offline` keeps its name (decided 19 November 2026). Live traffic through Caddy (A01, A08) was decided on 26 October 2026 (section 11.27), built on 18 November and closed on 19 November 2026 (section 11.28), following [docs/live/development-plan-proxy.md](live/development-plan-proxy.md) |
+| Next step | The user's choice among: turning a false positive into an exception with a preview and a history, settings pages, more views, or the response rules (K8) and alerts by webhook and syslog; each with its decisions first. Installing the IDS, the first part of the user's idea I3 (Z1–Z11), was decided and done on 7 December 2026 (sections 11.47 and 11.48), following [docs/install/development-plan-install.md](install/development-plan-install.md). Marking alerts, users with roles and a change log (G1–G6) were built on 20 November 2026 (sections 11.31 and 11.32), following [docs/dashboard/development-plan-marks-users.md](dashboard/development-plan-marks-users.md). The request test tab (S1–S4) was built the same day (sections 11.29 and 11.30). Then the response rules (K8) and alerts by webhook and syslog, which need their own decisions. `ids-offline` keeps its name (decided 19 November 2026). Live traffic through Caddy (A01, A08) was decided on 26 October 2026 (section 11.27), built on 18 November and closed on 19 November 2026 (section 11.28), following [docs/live/development-plan-proxy.md](live/development-plan-proxy.md) |
 
 **For the next agent:** First verify the current status in this document against the relevant files. Then continue from the first unfinished step in section 7.4. The user wants numbered discussions, one decision at a time; do not finalize other proposals or begin application implementation without approval.
 
@@ -927,6 +927,7 @@ The user added these ideas to the plan, I1 and I2 on 16 October 2026 and I3 on 2
    - setup pages in the dashboard for ongoing changes: applications and their profiles, levels and exceptions, which Caddy sites are copied, and later alert and blocking settings. Caddy's admin API loads a new configuration without downtime and rolls back a configuration that fails.
 3. **Questions to answer before building it:** a dashboard that changes the proxy controls all the traffic, so it needs roles and permissions (A09), a change history, a confirmation before a change takes effect, and Caddy's admin API on a permission-protected Unix socket (Caddy's documentation warns that an exposed admin endpoint lets anyone control the server). The dashboard is read-only today by decision V2.
 4. **Related:** A09, I1 (an MCP server would change the same settings), section 6.13 item 4; whether the commands become one `ids` program at that stage (the proxy step kept the name `ids-offline` on 19 November 2026).
+5. **The installer decided and done, 7 December 2026** (sections 11.47 and 11.48): an install script with a release archive, the standard places, a system user per program, systemd units, our Caddy build when the machine has none, the first admin printed once, and the user's lab-site setup imported; the programs keep their names (Z10). The setup pages wait.
 
 <a id="ilk-motor"></a>
 ## 7. Proposed starting decisions for the first engine
@@ -1670,6 +1671,37 @@ All five stages of [docs/dashboard/development-plan-marks-users.md](dashboard/de
 **Checks:** every route as no login, viewer, analyst and admin; the last admin, sessions ending, the shared wait; two writers of `users.json` at once (the test catches a lost change without the lock); one log entry per action; no password in any state file; marks by IDs and filter, after a restart and after rotation; 10,000 records marked in 27 ms, 10,001 refused; `FuzzStoreReadsAnyFile` also reads marks; four browser rounds as each role, light and dark, with two layout defects fixed; the records folder unchanged.
 
 **Next in the order:** the user's choice: a false positive turned into an exception (with a preview and a history), settings pages, more views, or the response rules (K8) and alerts by webhook and syslog.
+
+### 11.48. The IDS installed — 7 December 2026
+
+Done the same day as section 11.47, all nine stages of [docs/install/development-plan-install.md](install/development-plan-install.md); the user approved the real install on this machine and asked for the work to be committed and pushed ("go ahead with stage 8 and commit/push"). The contract is [docs/install/install.md](install/install.md); each stage's notes are in section 8 of the plan.
+
+1. The code the layout needs: records files follow their folder's group permission (0660 in the installed 2770 folder, 0600 as before in the repository's 0700 one); every program says its version and revision; the dashboard's messages name `systemctl` beside `scripts/ids-live-ctl`.
+2. `install/`: the units, users, groups and folders, the starter policy and machine file, the dashboard's settings and an example Caddyfile. `ids-live` runs with no network but its Unix socket; `systemd-analyze security` scores it 0.7 ("SAFE") and the dashboard 1.4 ("OK"); Caddy keeps its own unit, 8.8, with three changes.
+3. `tools/release.sh` makes the archive from a commit, in a worktree of its own, with the programs and Caddy static and the same files giving the same archive.
+4. `install.sh` installs, updates (restarting only what changed), removes (keeping the data unless `--purge`) and imports a setup with `ids-config import`.
+5. Tried in Fedora 44 and Debian 13 containers with systemd (35 checks each: permissions, a login, traffic through Caddy giving records, a dashboard change taken by `ids-live`, every boundary of the plan's section 3.3, deleting records), then the import of a csic-shop setup and of a copy of the user's lab-site setup, which kept its fingerprint and gave the same results.
+6. Installed on this machine, with the user's lab-site setup and dashboard imported: the fingerprint kept, the dashboard with its own address, certificate, users, marks and history, now as a service.
+
+Changed from the approved choices in the work, each said in the plan's notes: what a new install made is moved aside by an import instead of refusing it; the import takes `--config` (the machine file or the policy) in place of `--policy`; `--no-caddy` installs beside a packaged Caddy. Left for the user: on the Engine page a banner inside a card touches the list under it, and the Spacing section has no value for a banner (plan, note 8).
+
+### 11.47. Installing the IDS — 7 December 2026
+
+The user asked for "a fix establishment for the ids" as the next step, and how other WAFs are installed. This is the first part of the user's idea I3 (section 6.15): the installer. Suricata, ModSecurity with CRS in Debian, Coraza's SPOA agent, BunkerWeb, SafeLine, CrowdSec and Caddy were read. They share fixed places (programs in /usr/bin, shipped rules read-only, settings in /etc, data in /var/lib), a systemd service under a user of its own per program, a check of the settings before a start, shipped rules apart from one's own, and a first admin printed once or made in a wizard. Approved by the user on 7 December 2026, D for the first question ("d for now") and every other recommendation ("i accept all your recomendations"):
+
+1. Z1: an install script with a release archive now; rpm and deb packages later from the same layout and units.
+2. Z2: programs in /usr/local/bin, CRS in /usr/local/share/ids/rule-sets, the policy, profiles, own rules and machine file in /etc/ids (which the dashboard may write), records and the dashboard's state in /var/lib/ids, the socket in /run/ids-live, output in the journal.
+3. Z3: a system user per program, `ids-live` and `ids-dashboard`, sharing a group `ids`; only Caddy's group `ids-copy` may connect to the socket.
+4. Z4: two systemd units with systemd's protections and a limited restart; the installer runs `ids-config check` before it starts them.
+5. Z5: our Caddy build with `ids_copy` when the machine has no Caddy; with a packaged Caddy, the installer stops and explains.
+6. Z6: the first admin made by the installer, the password printed once.
+7. Z7: an update replaces only programs, the Caddy build and units, never /etc/ids or /var/lib/ids; a new CRS version beside the old; uninstall keeps the data unless `--purge`.
+8. Z8: tested into a scratch folder, then in throwaway containers with systemd; the real install on this machine only after the user approves it.
+9. Z9: the user's lab-site setup imported into the installed layout once the install works; the old copies kept.
+10. Z10: the programs keep their names.
+11. Z11: the dashboard listens on 127.0.0.1:8443 unless the installer is given another address.
+
+The plan is [docs/install/development-plan-install.md](install/development-plan-install.md), with nine stages and twenty choices of how, approved by the user the same day as recommended; one of them, Caddy's admin endpoint on a Unix socket in place of localhost:2019, was changed before the approval, as any program on the machine can use the default. Reading the code for it found that the dashboard writes the records folder (deleting records, W19; Analyse files), while records are made 0700 and 0600; so Z3's reason as first given, that a dashboard break-in could not change the records, does not hold, and the plan gives the reasons that do. Choice 4 proposes that records files follow their folder's group permission, so both programs can use an installed records folder.
 
 ### 11.46. A standard configuration format — 6 December 2026
 

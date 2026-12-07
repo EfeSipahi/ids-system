@@ -224,3 +224,46 @@ func TestUpgrade(t *testing.T) {
 		t.Errorf("a missing version: exit %d, %s", code, errs)
 	}
 }
+
+// The installer and a person read the version of an installed program
+// (choice 9 of docs/install/development-plan-install.md).
+func TestVersion(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	if code := run([]string{"version"}, &stdout, &stderr); code != 0 || !strings.HasPrefix(stdout.String(), "ids-config 0.") {
+		t.Errorf("exit %d, %q, %q", code, stdout.String(), stderr.String())
+	}
+}
+
+// The starter configuration that install.sh puts in /etc/ids/configs
+// loads, with the rule sets and records where this test puts them (stage 3
+// of docs/install/development-plan-install.md, choice 3).
+func TestInstalledStarterConfiguration(t *testing.T) {
+	dir := t.TempDir()
+	ruleSets, err := filepath.Abs("../..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	policy, err := os.ReadFile("../../install/etc/ids/configs/ids.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	machine, err := os.ReadFile("../../install/etc/ids/configs/ids.machine.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := strings.NewReplacer(`"/usr/local/share/ids/rule-sets"`, `"`+ruleSets+`"`, `"/var/lib/ids/records"`, `"`+filepath.Join(dir, "records")+`"`).Replace(string(machine))
+	if m == string(machine) {
+		t.Fatal("the machine file names other places than the plan")
+	}
+	os.WriteFile(filepath.Join(dir, "ids.json"), policy, 0o600)
+	os.WriteFile(filepath.Join(dir, "ids.machine.json"), []byte(m), 0o600)
+	var stdout, stderr bytes.Buffer
+	if code := run([]string{"check", filepath.Join(dir, "ids.machine.json")}, &stdout, &stderr); code != 0 {
+		t.Fatalf("exit %d: %s", code, stderr.String())
+	}
+	for _, want := range []string{"owasp-crs 4.30.0", "456 run at level 1, 4 left out", "/run/ids-live/copies.sock"} {
+		if !strings.Contains(stdout.String(), want) {
+			t.Errorf("no %q in\n%s", want, stdout.String())
+		}
+	}
+}

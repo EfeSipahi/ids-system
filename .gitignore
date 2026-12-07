@@ -24,3 +24,6 @@ tools/coraza-reference/coraza-reference
 # Records and dashboard state written by local runs
 records/
 dashboard-state/
+
+# Release archives (tools/release.sh)
+dist/

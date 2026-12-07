@@ -29,6 +29,7 @@ import (
 	"syscall"
 
 	"github.com/EfeSipahi/ids-system/internal/dashboard"
+	"github.com/EfeSipahi/ids-system/internal/version"
 )
 
 func main() {
@@ -43,8 +44,13 @@ func run(args []string, stdout, stderr io.Writer) int {
 	resetPassword := flags.String("reset-password", "", "give the user `name` a new random password, print it, and exit")
 	removeUser := flags.String("remove-user", "", "remove the user `name` and exit")
 	role := flags.String("role", "", "with -add-user: the new user's `role`, viewer, analyst or admin (default admin)")
+	showVersion := flags.Bool("version", false, "print the version and exit")
 	if err := flags.Parse(args); err != nil {
 		return 2
+	}
+	if *showVersion {
+		fmt.Fprintln(stdout, "ids-dashboard", version.String())
+		return 0
 	}
 	if flags.NArg() > 0 {
 		fmt.Fprintf(stderr, "ids-dashboard: unexpected argument %q\n", flags.Arg(0))
