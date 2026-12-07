@@ -30,6 +30,7 @@ func main() {
 	n := flag.Int("n", 400, "how many times each case runs")
 	level := flag.Int("paranoia-level", 0, "the CRS `level`, or 0 for the configuration's")
 	profile := flag.String("cpuprofile", "", "write a CPU profile of the runs to this `file`")
+	perRule := flag.Int("per-rule", 0, "also list the `n` response rules that cost most on a page of 512 KB, each run alone")
 	flag.Parse()
 	if *profile != "" {
 		f, err := os.Create(*profile)
@@ -103,6 +104,59 @@ func main() {
 			base = median
 		}
 		fmt.Printf("%-40s %10s %10s %10s\n", c.name, ms(median), ms(p99), ms(median-base))
+	}
+	if *perRule > 0 {
+		rulesAlone(rules, request, html, page(512), *perRule)
+	}
+}
+
+// rulesAlone lists the response detection rules that cost most on body,
+// each run with every other one switched off, as the best of five runs
+// less the time with all of them off.
+func rulesAlone(rules *engine.RuleSet, request httpmodel.Received, headers []httpmodel.Header, body []byte, n int) {
+	var detection []int
+	for _, st := range rules.Statuses() {
+		if f := engine.FileNumber(st.Pos.File); f >= 950 && f <= 956 && st.Active && st.ParanoiaLevel > 0 {
+			detection = append(detection, st.ID)
+		}
+	}
+	run := func(only int) time.Duration {
+		var off []int
+		for _, id := range detection {
+			if id != only {
+				off = append(off, id)
+			}
+		}
+		tuning, _, err := rules.NewTuning(engine.TuningSpec{Off: off})
+		if err != nil {
+			log.Fatal(err)
+		}
+		best := time.Hour
+		for range 5 {
+			req := httpmodel.New(request)
+			req.Response = httpmodel.NewResponse(httpmodel.ReceivedResponse{Status: 200, Protocol: "HTTP/1.1", Headers: headers, Body: body}, httpmodel.ResponseOptions{})
+			start := time.Now()
+			rules.EvaluateWith(req, tuning)
+			best = min(best, time.Since(start))
+		}
+		return best
+	}
+	base := run(0)
+	type cost struct {
+		id int
+		d  time.Duration
+	}
+	var costs []cost
+	var sum time.Duration
+	for _, id := range detection {
+		d := run(id) - base
+		sum += d
+		costs = append(costs, cost{id, d})
+	}
+	slices.SortFunc(costs, func(a, b cost) int { return int(b.d - a.d) })
+	fmt.Printf("\nEach of the %d response detection rules alone, on a page of %d KB: %s in all, over %s with none\n", len(detection), len(body)/1024, ms(sum), ms(base))
+	for _, c := range costs[:min(n, len(costs))] {
+		fmt.Printf("  %d %10s\n", c.id, ms(c.d))
 	}
 }
 

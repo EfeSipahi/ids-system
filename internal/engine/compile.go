@@ -79,8 +79,24 @@ func Load(cfg Config) (*RuleSet, error) {
 	}
 
 	c.markSensitiveTexts()
+	c.indexWords()
 	c.rs.byID, c.rs.chains = c.byID, len(c.rules)
 	return c.rs, nil
+}
+
+// indexWords puts the words of every rule's test, of chained rules too, in
+// one index, so that a large value is read once for all of them (J1 of
+// docs/engine/development-plan-faster-matching.md).
+func (c *compiler) indexWords() {
+	b := operator.NewWordIndexBuilder()
+	for _, first := range c.rules {
+		for r := first; r != nil; r = r.next {
+			if r.op != nil {
+				r.wordID = b.Add(r.op)
+			}
+		}
+	}
+	c.rs.words = b.Build()
 }
 
 // addSkips applies the configuration's Skips: each named variable joins
@@ -481,7 +497,7 @@ func (c *compiler) compileOne(d, first seclang.Directive, chained bool) *rule {
 	fail := func(format string, args ...any) {
 		c.errorf(d.Pos, "rule %d: %s", first.ID, fmt.Sprintf(format, args...))
 	}
-	r := &rule{id: first.ID, pos: d.Pos, phase: phaseOf(first)}
+	r := &rule{id: first.ID, pos: d.Pos, phase: phaseOf(first), wordID: -1}
 	if r.phase < phaseRequestHeaders || r.phase > phaseResponseBody {
 		if !chained {
 			fail("phase %d is not supported; phases 1 to 4 are", r.phase)

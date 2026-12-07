@@ -1685,6 +1685,8 @@ The response rules' lab measured their cost: a response of 512 KB adds about 40 
 
 The plan is [docs/engine/development-plan-faster-matching.md](engine/development-plan-faster-matching.md), with seven choices of how, approved with the decisions, and seven stages.
 
+Done the same day and committed; the notes are in section 8 of the plan. `operator.WordIndex` holds the words of all 221 CRS operators that have them (10,011 words, 3 MB); a value of 4 KiB or more that a rule reads unchanged is scanned once a transaction, and a rule none of whose words is there is passed over. At level 1 a 512 KB response now adds 8.5 ms at the median (40 ms before) and a 50 KB one 1.17 ms (4.27 ms); a request is no slower. The goal was met without a faster phrase matcher (stage 5 left out). Nothing changed in what is found: 1,138,592 checks of the index against each operator's own pass, every rule both ways on large values, whole requests both ways at levels 1 and 4, 801,283 fuzzed values, and the five standard runs of `ids-offline` the same request by request.
+
 ### 11.49. Response rules — 7 December 2026
 
 The user asked to implement the response rules ("Lets implement response rules /plan"), held back by K8 until a proxy gave copies of responses, which Caddy's copier has done since 18 November 2026. ModSecurity, CRS's decompress plugin, Suricata and Cloudflare's Sensitive Data Detection were read: they keep a response score apart, limit the body's size, read compressed bodies after unzipping where they can, and let an application turn response inspection off. The user asked to be asked only the critical decisions, B4, B5, B9 and B2, and then approved all eleven as recommended on 7 December 2026 ("Approve all and start"):

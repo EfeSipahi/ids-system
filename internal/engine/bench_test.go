@@ -1,6 +1,9 @@
 package engine
 
 import (
+	"bytes"
+	"compress/gzip"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -149,4 +152,76 @@ func FuzzEvaluate(f *testing.F) {
 			t.Errorf("negative score")
 		}
 	})
+}
+
+// benchResponseRuleSet is the rule set of benchRuleSet with CRS's response
+// files, as a rule set by version loads them.
+func benchResponseRuleSet(b *testing.B, level int) *RuleSet {
+	b.Helper()
+	cfg, err := readConfig(firstEngineConfig)
+	if err != nil {
+		b.Fatal(err)
+	}
+	responses, err := filepath.Glob("../../coreruleset-4.30.0/rules/RESPONSE-*.conf")
+	if err != nil || len(responses) == 0 {
+		b.Fatalf("response files: %v", err)
+	}
+	cfg.Files = append(cfg.Files, responses...)
+	cfg.ParanoiaLevel = level
+	rs, err := Load(cfg)
+	if err != nil {
+		b.Fatal(err)
+	}
+	return rs
+}
+
+// benchPage is an HTML page of about kb kilobytes, rows of a catalogue.
+func benchPage(kb int) []byte {
+	row := "<tr><td>a row of the shop's catalogue</td><td class=\"price\">12.50</td></tr>\n"
+	return []byte("<!doctype html><html><head><title>Catalogue</title></head><body><table>\n" +
+		strings.Repeat(row, kb*1024/len(row)) + "</table></body></html>\n")
+}
+
+// BenchmarkEvaluateResponse measures what a response adds to a copy's
+// analysis (docs/engine/development-plan-faster-matching.md): the response
+// is read (and unzipped) and the rules run, as ids-live does for a copy.
+//
+//	go test -run xxx -bench EvaluateResponse -benchmem ./internal/engine/
+func BenchmarkEvaluateResponse(b *testing.B) {
+	rs := benchResponseRuleSet(b, 1)
+	gz := func(data []byte) []byte {
+		var buf bytes.Buffer
+		w := gzip.NewWriter(&buf)
+		w.Write(data)
+		w.Close()
+		return buf.Bytes()
+	}
+	html := []httpmodel.Header{{Name: "Content-Type", Value: "text/html; charset=utf-8"}}
+	gzipped := append(append([]httpmodel.Header{}, html...), httpmodel.Header{Name: "Content-Encoding", Value: "gzip"})
+	leak := append(benchPage(50), "<p>ORA-00933: SQL command not properly ended</p>"...)
+	for _, c := range []struct {
+		name    string
+		headers []httpmodel.Header
+		body    []byte
+	}{
+		{"request alone", nil, nil},
+		{"2 KB page", html, benchPage(2)},
+		{"50 KB page", html, benchPage(50)},
+		{"50 KB page with an SQL error", html, leak},
+		{"512 KB page", html, benchPage(512)},
+		{"512 KB page gzip", gzipped, gz(benchPage(512))},
+	} {
+		rec := benchRequests()["normal GET"]
+		b.Run(c.name, func(b *testing.B) {
+			b.ReportAllocs()
+			b.SetBytes(int64(len(c.body)))
+			for i := 0; i < b.N; i++ {
+				req := httpmodel.New(rec)
+				if c.headers != nil {
+					req.Response = httpmodel.NewResponse(httpmodel.ReceivedResponse{Status: 200, Protocol: "HTTP/1.1", Headers: c.headers, Body: c.body}, httpmodel.ResponseOptions{})
+				}
+				rs.Evaluate(req)
+			}
+		})
+	}
 }

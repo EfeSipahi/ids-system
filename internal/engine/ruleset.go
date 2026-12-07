@@ -69,7 +69,19 @@ type RuleSet struct {
 	// opTexts holds each rule's operator as written, its argument cut,
 	// for a trace. It is kept apart from the rules, which stay small.
 	opTexts map[*rule]string
+
+	// words finds the words of every rule's test in one pass over a large
+	// value (docs/engine/development-plan-faster-matching.md); nil when no
+	// rule has words. noShared turns it off, so tests can run every rule
+	// both ways.
+	words    *operator.WordIndex
+	noShared bool
 }
+
+// sharedScanMin is the shortest value that gets one shared scan of all
+// rules' words (J2 of docs/engine/development-plan-faster-matching.md).
+// A shorter one is tested rule by rule, as before.
+const sharedScanMin = 4096
 
 // item is one step of a phase: a rule to run, or a marker to jump to.
 type item struct {
@@ -93,6 +105,8 @@ type rule struct {
 	excludes []target
 	op       operator.Operator
 	opArg    template // the operator argument, when it contains a macro
+	// wordID is the operator's number in RuleSet.words, or -1.
+	wordID int
 	// literal is the text a @contains, @containsWord, @beginsWith,
 	// @endsWith or @streq looks for, when it has no macro and is not
 	// negated: where it matched, as a capture says it for @rx and @pm.

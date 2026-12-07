@@ -3,12 +3,15 @@ package engine
 import (
 	"bytes"
 	"compress/gzip"
+	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
 	"unicode/utf8"
 
 	"github.com/EfeSipahi/ids-system/internal/httpmodel"
+	"github.com/EfeSipahi/ids-system/internal/offline"
 )
 
 // withResponse gives a request a response, as the inputs do.
@@ -168,4 +171,66 @@ func TestExcerpt(t *testing.T) {
 	if len(res.Matches) != 1 || !strings.Contains(res.Matches[0].Excerpt, "punkholicshell") || len(res.Matches[0].Excerpt) > ExcerptBytes || len(res.Matches[0].Excerpt) < ExcerptBytes-1 {
 		t.Errorf("@contains: %+v", res.Matches)
 	}
+}
+
+// J5 of docs/engine/development-plan-faster-matching.md: with and without
+// the shared scan of large values, every request gives the same matches,
+// captures, excerpts and TX variables, at levels 1 and 4. The requests are
+// CRS's tests and the response examples, their bodies and responses made
+// large with an ordinary page.
+func TestSharedScanChangesNothing(t *testing.T) {
+	if testing.Short() {
+		t.Skip("evaluates many large requests twice")
+	}
+	pad := strings.Repeat("<tr><td>a row of the shop's catalogue</td><td class=\"price\">12.50</td></tr>\n", 60)
+	files, err := filepath.Glob("../../testdata/requests/crs/*.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	files = append(files, "../../testdata/requests/responses.json")
+	var reqs []*httpmodel.Request
+	for i, f := range files {
+		for _, ex := range loadExamplesAt(t, f) {
+			rec := ex.Request.Received
+			resp := ex.Request.Response
+			switch {
+			case resp != nil:
+				rr := resp.Received
+				if len(rr.Body) > 0 && !slices.ContainsFunc(rr.Headers, func(h httpmodel.Header) bool { return strings.EqualFold(h.Name, "Content-Encoding") }) {
+					rr.Body = append([]byte(pad), rr.Body...)
+				}
+				req := httpmodel.New(rec)
+				req.Response = httpmodel.NewResponse(rr, httpmodel.ResponseOptions{})
+				reqs = append(reqs, req)
+			case len(rec.Body) > 0 && i%6 == 0:
+				rec.Body = append(append([]byte{}, rec.Body...), pad...)
+				reqs = append(reqs, httpmodel.New(rec))
+			}
+		}
+	}
+	for _, level := range []int{1, 4} {
+		rs := loadWithResponsesAt(t, crsTestConfig, level)
+		matches := 0
+		for _, req := range reqs {
+			rs.noShared = false
+			shared := rs.Evaluate(req)
+			rs.noShared = true
+			alone := rs.Evaluate(req)
+			if !reflect.DeepEqual(shared.Matches, alone.Matches) || !reflect.DeepEqual(shared.Variables, alone.Variables) {
+				t.Fatalf("level %d, %s %s: with the shared scan %v, without %v", level, req.Received.Method, req.Received.Target, shared.MatchedIDs(), alone.MatchedIDs())
+			}
+			matches += len(shared.Matches)
+		}
+		t.Logf("level %d: %d large requests, %d matches, the same both ways", level, len(reqs), matches)
+	}
+}
+
+// loadExamplesAt reads a request file.
+func loadExamplesAt(t *testing.T, path string) []offline.Example {
+	t.Helper()
+	examples, err := offline.LoadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return examples
 }

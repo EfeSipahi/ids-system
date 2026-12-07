@@ -128,11 +128,43 @@ Approved with the decisions on 7 December 2026.
 | Decisions J1–J6 | Approved by the user on 7 December 2026, all as recommended |
 | Choices 1–7 | Approved with them |
 | 1. The plan | Written 7 December 2026 |
-| 2.–7. | Not started |
+| 2. The measurement | Done 7 December 2026 |
+| 3. The shared scan | Done 7 December 2026 |
+| 4. Measured against the goal | Done 7 December 2026: met, so stage 5 is left out |
+| 5. The phrase matcher's per-byte cost | Left out: not needed (note 4) |
+| 6. The full checks | Done 7 December 2026 |
+| 7. The close | Done 7 December 2026; committed and pushed with stages 2–6 as the user asked |
 
 ## 8. Notes from the work
 
-None yet.
+1. Stage 1, 7 December 2026. The decisions recorded here, in the main plan's section 11.50, `context.md` and the index. As the user asked, the response rules' work was committed and pushed first (`c98b183`), with this plan in it.
+2. Stage 2, the measurement, 7 December 2026. `BenchmarkEvaluateResponse` in `internal/engine/bench_test.go`: a request, then responses of 2 KB, 50 KB (also with an SQL error) and 512 KB (also gzip), read and unzipped as `ids-live` does. `lab/resptime -per-rule N` lists the response rules that cost most on a 512 KB page, each run alone with the others switched off.
+3. Stage 3, the shared scan, 7 December 2026.
+   1. `operator.WordIndex` (`internal/engine/operator/words.go`): one Aho-Corasick automaton of the words of every operator that has them, the prefilter words of a regular expression and the phrases of `@pm` and `@pmFromFile`, in lower case as they are compared. Its states are in one list and their edges in another. A scan reads a value once, follows each state's nearest word-ending state on its fail path so that every word that ends at a position is seen (each such state once a value), and says for each operator whether one of its words is there, and whether the value is pure ASCII. `WordIndex.Match` gives what the operator alone would: a regular expression with a prefilter none of whose words is in an ASCII value does not match, otherwise it runs with the scan's ASCII answer; a phrase list none of whose phrases is there does not match, otherwise it runs its own pass for the capture; a negated test is the negation; every other test runs as always.
+   2. The engine (`compile.go`, `transaction.go`) builds the index when the rules load, from the first rule of every chain and its chained rules, and keeps each rule's number in it. A value of 4 KiB or more (J2) is scanned once a transaction and shared, by where its bytes are and its length. Only a value a rule reads unchanged uses the shared scan: a value a transformation made (`t:lowercase`, `t:removeWhitespace`) is new for every rule, and scanning it for all words cost more than the rule's own pass, so it gets that pass as before. Found while measuring: with the transformed values scanned too, a 512 KB page took 15 ms; without, 8.8 ms.
+   3. The check that a value is ASCII reads eight bytes at a time (J3 B), for the values under the threshold too.
+4. Stage 4, the goal (J4), 7 December 2026, `lab/resptime`, 400 runs a case, `crs-first-engine.json` at level 1:
+
+   | Case | Median before | Median now | 99th percentile now |
+   | --- | --- | --- | --- |
+   | The request alone | 0.32 ms | 0.33 ms | 0.85 ms |
+   | A page of 2 KB | 0.54 ms | 0.53 ms | 0.75 ms |
+   | A page of 50 KB | 4.27 ms | 1.17 ms | 1.92 ms |
+   | A page of 512 KB | 40.0 ms | 8.5 ms | 10.2 ms |
+   | A page of 512 KB, gzip | 40.4 ms | 8.8 ms | 10.9 ms |
+   | A page of 50 KB with an SQL error | 18.8 ms | 14.8 ms | 16.6 ms |
+
+   The goal is met: 8.5 ms for 512 KB (at most 10) and 1.17 ms for 50 KB (at most 1.5). At level 4, 9.3 ms and 1.7 ms. A request is no slower: the engine's request benchmarks, five runs each, before and after, differ by +0.6% to +1.2% (within their spread), and the large form of 9 KB is 3.8% faster. The page with an SQL error stays slow, as the 16 SQL error expressions then really run over the body; making Go's expressions faster is not part of this plan. Stage 5 is left out.
+5. Stage 6, the checks (J5, J6), 7 December 2026.
+   1. `TestWordIndexFindsEveryWord`: for all 693 operators of CRS's files, 221 of them with words, on 5,152 large values (CRS's test bodies and targets and the response examples, padded with a page; each operator's first and last word planted at the start and the end, half in upper case; 200 mixtures with letters outside ASCII and bytes that are not UTF-8), the index says a word is there exactly when the operator's own pass finds one: 1,138,592 checks.
+   2. `TestWordIndexMatchesAsBefore`: the 346 regular expressions and phrase lists, negated or not, give the same result and captures through the index and alone; run first on 1,718 values for all 693 operators (521,116 matches, 4 minutes), kept in the tests on every sixteenth value.
+   3. `TestSharedScanChangesNothing`: whole requests with and without the shared scan, CRS's tests and the response examples made large: the same matches, captures, excerpts and TX variables, at level 1 (1,231 requests, 2,634 matches) and level 4 (16,464 matches).
+   4. `FuzzWordIndex`, 60 s: 801,283 values, no difference.
+   5. With the program of `c98b183` and the new one, `ids-offline -json -show-values` gives the same output, request by request, on the CRS request tests (4,623 flagged at level 4), the CSIC requests with `crs-first-engine.json` (272) and `csic-shop.json` (172), the attack variants with a copy of `lab-site.json` (799), and the 119 requests with a response (112).
+   6. The lab's leaks through Caddy: 27 of 27 as expected.
+   7. `TestWordIndexMemory` (J6): 10,011 words, 109,451 states, 221 operators; the index takes 3 MB, a scan 14 KB.
+   8. `gofmt` and `go vet` find nothing; `go test ./...` passes; `go test -race` passes for the operator, request model and engine packages, run alone.
+6. Stage 7, the close, 7 December 2026: `crs-4.30.0-ruleset.md` (the speed), the response rules' plan, the main plan's section 11.50, `context.md`, `docs/project-history.md`, the index.
 
 ## 9. Sources
 

@@ -35,6 +35,8 @@ type pm struct {
 	// to stay there. The start state is the one visited most, so it gets a
 	// full table.
 	root *[256]int32
+	// words are the phrases in lower case, for a WordIndex.
+	words []string
 }
 
 // pmNode is one state of the automaton.
@@ -173,7 +175,15 @@ func buildPm(phrases []string) pm {
 		slices.SortFunc(nodes[i].edges, func(a, b pmEdge) int { return int(a.c) - int(b.c) })
 		nodes[i].next = nil
 	}
-	return pm{nodes: nodes, root: root}
+	words := make([]string, len(phrases))
+	for i, phrase := range phrases {
+		b := []byte(phrase)
+		for j := range b {
+			b[j] = lowerASCII(b[j])
+		}
+		words[i] = string(b)
+	}
+	return pm{nodes: nodes, root: root, words: words}
 }
 
 func (o pm) Match(value string, _ func(string) string) Result {

@@ -66,6 +66,12 @@ func (o rx) Match(value string, _ func(string) string) Result {
 	if o.pre != nil && ascii && !o.pre.mayMatch(value) {
 		return Result{}
 	}
+	return o.match(value, ascii)
+}
+
+// match runs the expression, its prefilter passed; ascii says whether the
+// value is pure ASCII. A WordIndex calls it with what its scan found.
+func (o rx) match(value string, ascii bool) Result {
 	if o.byteMode && !ascii {
 		value := bytesAsRunes(value)
 		if !o.re.MatchString(value) {
@@ -100,7 +106,14 @@ func (o rx) Match(value string, _ func(string) string) Result {
 }
 
 func isASCII(s string) bool {
-	for i := 0; i < len(s); i++ {
+	// Eight bytes at a time: one test for the eight, not one each.
+	i := 0
+	for ; i+8 <= len(s); i += 8 {
+		if (s[i]|s[i+1]|s[i+2]|s[i+3]|s[i+4]|s[i+5]|s[i+6]|s[i+7])&0x80 != 0 {
+			return false
+		}
+	}
+	for ; i < len(s); i++ {
 		if s[i] >= 0x80 {
 			return false
 		}

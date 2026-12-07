@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 	"unicode/utf8"
+	"unsafe"
 
 	"github.com/EfeSipahi/ids-system/internal/engine/operator"
 	"github.com/EfeSipahi/ids-system/internal/httpmodel"
@@ -171,6 +172,11 @@ type transaction struct {
 
 	// tuning holds the exceptions of the request's application, or nil.
 	tuning *Tuning
+
+	// scans holds the shared scan of each large value read so far, by
+	// where its bytes are and its length: every rule that reads the same
+	// value without changing it shares one.
+	scans map[scanKey]*operator.Scan
 
 	// trying is true while a tried-out chain runs; saved then holds the
 	// value each TX variable it changed had before, to be put back.
@@ -356,8 +362,16 @@ func (tx *transaction) runRule(r, first *rule, rt *RuleTrace) bool {
 	}
 
 	matched := false
-	test := func(name, value string) {
-		res := r.op.Match(value, expand)
+	// unchanged says the value is the variable's own, not one a
+	// transformation made: only those share a scan, as every rule that
+	// reads the variable reads the same one.
+	test := func(name, value string, unchanged bool) {
+		var res operator.Result
+		if unchanged && tx.rs.words != nil && !tx.rs.noShared && len(value) >= sharedScanMin {
+			res = tx.rs.words.Match(r.wordID, r.op, value, expand, tx.scanOf(value))
+		} else {
+			res = r.op.Match(value, expand)
+		}
 		if lt != nil {
 			lt.add(name, value, res.Matched)
 		}
@@ -383,11 +397,11 @@ func (tx *transaction) runRule(r, first *rule, rt *RuleTrace) bool {
 		if r.multiMatch && len(r.transforms) > 0 {
 			// Test the value as received, then again after every
 			// transformation that changed it.
-			test(v.name, value)
+			test(v.name, value, true)
 			for _, t := range r.transforms {
 				if next := t.Apply(value); next != value {
 					value = next
-					test(v.name, value)
+					test(v.name, value, false)
 				}
 			}
 			continue
@@ -395,7 +409,7 @@ func (tx *transaction) runRule(r, first *rule, rt *RuleTrace) bool {
 		for _, t := range r.transforms {
 			value = t.Apply(value)
 		}
-		test(v.name, value)
+		test(v.name, value, sameString(value, v.value))
 	}
 	if lt != nil {
 		lt.Matched = matched
@@ -516,4 +530,31 @@ func excerpt(value, needle string) string {
 		start++
 	}
 	return cutUTF8(value[start:], end-start)
+}
+
+// scanKey identifies a value by where its bytes are and its length.
+type scanKey struct {
+	data *byte
+	n    int
+}
+
+// scanOf returns the shared scan of a large value, made on its first use
+// in the transaction.
+func (tx *transaction) scanOf(value string) *operator.Scan {
+	key := scanKey{unsafe.StringData(value), len(value)}
+	if sc, ok := tx.scans[key]; ok {
+		return sc
+	}
+	if tx.scans == nil {
+		tx.scans = map[scanKey]*operator.Scan{}
+	}
+	sc := tx.rs.words.Scan(value)
+	tx.scans[key] = sc
+	return sc
+}
+
+// sameString reports whether a and b are the same string in memory, not
+// only equal: a transformation that changed nothing gives back its input.
+func sameString(a, b string) bool {
+	return len(a) == len(b) && unsafe.StringData(a) == unsafe.StringData(b)
 }

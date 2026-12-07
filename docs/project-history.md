@@ -1,7 +1,7 @@
 # Project history: what was done and how
 
 Written: 16 October 2026, for the project report; updated 25 October, 19, 20, 23 and 24 November, 6 and 7 December 2026  
-Covers: 27 September 2026 (ML pilot) to 7 December 2026 (live traffic through Caddy; the dashboard's test tab, marks, users and change log; a dashboard that controls the IDS; own rules; a standard configuration format; an installer; the response rules)  
+Covers: 27 September 2026 (ML pilot) to 7 December 2026 (live traffic through Caddy; the dashboard's test tab, marks, users and change log; a dashboard that controls the IDS; own rules; a standard configuration format; an installer; the response rules; faster matching)  
 Sources: the main plan [ids-system-plan-phaze1.md](ids-system-plan-phaze1.md) (history in section 11), the development plans in this folder, [context.md](../context.md), the git history, and the README of the separate ML project `ids-model`. Every number below comes from one of these or from a run of the code on 16, 23, 24, 25 or 26 October, or 18 or 19 November 2026.
 
 ## 1. The project in short
@@ -85,6 +85,7 @@ What exists on 19 November 2026:
 | 6 December | A standard configuration format (Q1–Q6): a policy and a machine file, the rule set by version, exceptions for groups, tags and paths, rules tried out, an upgrade report | Old files give the same results and fingerprints; converted files the same results; with the SQL rules tried, the same 279 findings and 101 fewer flagged lab requests |
 | 7 December | Installing the IDS (Z1–Z11): a release archive and an install script with system users, systemd units, the standard places, our Caddy build and the import of a setup | 35 of 35 checks in Fedora and Debian containers; the lab-site setup imported with the same fingerprint and the same 1,300-request results; installed on the first development machine |
 | 7 December | The response rules (B1–B11): CRS's files 950–959 on responses from live copies and request files, gzip, deflate, br and zstd unzipped, a separate outbound score, the dashboard showing them | CRS's 102 response tests pass; Coraza agrees on all 119 requests with a response; the request side unchanged in the four standard runs; a 512 KB response costs a worker 40 ms |
+| 7 December | Faster matching of large values (J1–J6): one scan of a body for the words of all rules, not one a rule | A 512 KB response from 40 ms to 8.5 ms, a 50 KB one from 4.3 ms to 1.2 ms; the same results on every check, 1.1 million checks of the index and 801,283 fuzzed values |
 
 ## 4. What was done, step by step
 
@@ -421,6 +422,15 @@ The user asked to implement the response rules, held back since 12 October until
 4. CRS's 102 response tests pass, Coraza finds the same on every response, and every earlier request gives the same output as before. Through Caddy in the lab, each leak gives its rules in every encoding.
 5. The dashboard shows which records a response rule found something in, the response's findings and score, and takes a response in the Test tab and the Sandbox.
 6. Measured: a page of 50 KB adds about 4 ms to a copy's analysis and one of 512 KB about 40 ms, mostly in the phrase matcher; the site never waits for it.
+
+
+### 4.22. Faster matching of large values (7 December)
+
+The response rules' lab showed that a response of 512 KB cost a worker 40 ms. The user asked for it to be faster. Measuring showed why: before its expression, each of 51 regular expressions looked for its words in the body with a pass of its own, and 7 phrase-list rules did the same, 58 passes over one body. Hyperscan, used by Snort and Suricata, finds the strings of all patterns in one pass; the same idea was approved (J1–J6, main plan section 11.50).
+
+1. One automaton holds the words of every rule; a body is read once, and a rule none of whose words is in it is passed over. A rule whose words are there runs as before, so what it finds does not change.
+2. A 512 KB response went from 40 ms to 8.5 ms, a 50 KB one from 4.3 ms to 1.2 ms; requests are as fast as before.
+3. The proof: the index checked against every rule's own pass 1,138,592 times, every rule run both ways on large values, whole requests both ways at two levels, 801,283 fuzzed values, and the standard runs the same request by request.
 
 ## 5. How the work was done
 

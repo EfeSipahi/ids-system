@@ -56,7 +56,7 @@ Columns: **Rules** = rules with an ID. **PL1–PL4** = detection rules at that p
 
 ### 3.2. Response files
 
-These inspect what the application sends back. Response bodies were outside the Phase 1 scope (M17) until the response rules (K8) were built on 7 December 2026 ([development-plan-response-rules.md](development-plan-response-rules.md)): files 950 to 956 and 959 run on a request that has a response; of file 980, the 13 rules of phase 5 are left out, as they only write ModSecurity's log line.
+These inspect what the application sends back. Response bodies were outside the Phase 1 scope (M17) until the response rules (K8) were built on 7 December 2026 ([development-plan-response-rules.md](development-plan-response-rules.md)): files 950 to 956 and 959 run on a request that has a response; of file 980, the 13 rules of phase 5 are left out, as they only write ModSecurity's log line. A body is read once for the words of all rules, not once a rule ([development-plan-faster-matching.md](development-plan-faster-matching.md)): a response of 512 KB adds about 8.5 ms to a copy's analysis, one of 50 KB about 0.8 ms.
 
 | File | Purpose | Rules |
 | --- | --- | --- |
