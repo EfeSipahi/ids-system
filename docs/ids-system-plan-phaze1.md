@@ -1678,7 +1678,7 @@ Done the same day as section 11.47, all nine stages of [docs/install/development
 
 1. The code the layout needs: records files follow their folder's group permission (0660 in the installed 2770 folder, 0600 as before in the repository's 0700 one); every program says its version and revision; the dashboard's messages name `systemctl` beside `scripts/ids-live-ctl`.
 2. `install/`: the units, users, groups and folders, the starter policy and machine file, the dashboard's settings and an example Caddyfile. `ids-live` runs with no network but its Unix socket; `systemd-analyze security` scores it 0.7 ("SAFE") and the dashboard 1.4 ("OK"); Caddy keeps its own unit, 8.8, with three changes.
-3. `tools/release.sh` makes the archive from a commit, in a worktree of its own, with the programs and Caddy static and the same files giving the same archive.
+3. `tools/release.sh` makes the archive from a commit, in a clone of its own, with the programs and Caddy static; the same commit gives the same archive, byte for byte.
 4. `install.sh` installs, updates (restarting only what changed), removes (keeping the data unless `--purge`) and imports a setup with `ids-config import`.
 5. Tried in Fedora 44 and Debian 13 containers with systemd (35 checks each: permissions, a login, traffic through Caddy giving records, a dashboard change taken by `ids-live`, every boundary of the plan's section 3.3, deleting records), then the import of a csic-shop setup and of a copy of the user's lab-site setup, which kept its fingerprint and gave the same results.
 6. Installed on this machine, with the user's lab-site setup and dashboard imported: the fingerprint kept, the dashboard with its own address, certificate, users, marks and history, now as a service.

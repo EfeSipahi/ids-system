@@ -7,10 +7,13 @@
 #   tools/release.sh -working-tree VERSION    from the working tree, to test
 #                                             what is not committed yet
 #
-# A release is built from a commit, in a Git worktree of its own, so that
+# A release is built from a commit, in a temporary clone of its own
+# (shared with this repository's objects, so nothing is copied), so that
 # nothing uncommitted or untracked goes in and every program's revision is
-# the commit's, without "-modified". -working-tree builds the folder as it
-# is; its programs say "-modified" and its archive is only for tests.
+# the commit's, without "-modified". A clone, not a Git worktree: Go
+# records no revision in a build in a worktree, whose .git is a file.
+# -working-tree builds the folder as it is; its programs say "-modified"
+# and its archive is only for tests.
 #
 # The archive is dist/ids-VERSION-linux-amd64.tar.gz (dist/ is ignored by
 # Git), with:
@@ -32,7 +35,7 @@ MODULE=github.com/EfeSipahi/ids-system
 REPO=$(cd "$(dirname "$0")/.." && pwd)
 
 usage() {
-	sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'
+	sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'
 	exit 2
 }
 
@@ -63,11 +66,12 @@ done
 XCADDY=$(command -v xcaddy || echo "$(go env GOPATH)/bin/xcaddy")
 [ -x "$XCADDY" ] || fail "xcaddy is not installed (go install github.com/caddyserver/xcaddy/cmd/xcaddy@v0.4.7)"
 
-WORK=$(mktemp -d)
+# A fixed folder, not a random one: Caddy's build records the path of the
+# IDS's source it was given, so the same commit gives the same Caddy only
+# when it is built in the same place.
+WORK=/tmp/ids-release
+mkdir -m 0700 "$WORK" 2>/dev/null || fail "$WORK exists: another release is being built, or one stopped; remove it first"
 cleanup() {
-	if [ "$tree" = no ] && [ -d "$WORK/src" ]; then
-		git -C "$REPO" worktree remove --force "$WORK/src" >/dev/null 2>&1 || true
-	fi
 	rm -rf "$WORK"
 }
 trap cleanup EXIT
@@ -77,7 +81,8 @@ if [ "$tree" = yes ]; then
 	echo "Building from the working tree: an archive for tests, not a release."
 else
 	rev=$(git -C "$REPO" rev-parse --verify "$commit^{commit}") || fail "no commit $commit"
-	git -C "$REPO" worktree add --detach "$WORK/src" "$rev" >/dev/null || fail "git worktree add"
+	git clone --quiet --shared --no-checkout "$REPO" "$WORK/src" || fail "git clone"
+	git -C "$WORK/src" checkout --quiet --detach "$rev" || fail "git checkout $rev"
 	SRC="$WORK/src"
 	echo "Building commit $rev."
 fi
