@@ -242,9 +242,9 @@ Other files:
 
 ### 2.4. What it does not do
 
-1. Live traffic works through Caddy only; the Nginx input is planned later (T1). It was measured in the lab on this machine with replayed CSIC requests, not on a real site. Response bodies are copied but not analysed until the response rules (K8).
+1. Live traffic works through Caddy only; the Nginx input is planned later (T1). It was measured in the lab on this machine with replayed CSIC requests, not on a real site. Response bodies are copied and, since 7 December 2026, read by CRS's response rules (K8).
 2. There is no ML layer, learned profile, or decision mechanism. An alert is the rule layer's score at the CRS threshold, or a profile finding of an application in `alert` mode, not the planned decision. The dashboard only reads; alerts cannot be marked yet (V7), and there is one user role.
-3. Request rules only; no response rules (they need a copy of each response, K8).
+3. The response rules (K8) run since 7 December 2026, on live copies and on request files with a response. A large response costs a worker much more than a request: about 4 ms for a page of 50 KB and 40 ms for one of 512 KB, against 0.3 ms for the request alone; making the phrase matcher faster waits for the user (response-rules plan, note 9).
 4. A `text/plain` body is not split into fields. Since plan B the rules that read `REQUEST_BODY` inspect it as one text; it is still reported as not inspected.
 5. Passing the CRS tests is not full CRS compatibility, and no request has been run through ModSecurity itself.
 
@@ -272,7 +272,7 @@ On 12 October 2026 the user decided to finish the rule part before any other lay
 
 The plan is finished. Records, alerts, and the dashboard followed on 23 October (section 3.3).
 
-Response rules (CRS files 950–980) are not part of this; they wait for the proxy decision (K8).
+Response rules (CRS files 950–980) were not part of this; they waited for the proxy decision (K8) and run since 7 December 2026 (main plan section 11.49).
 
 ### 3.2. Other open points
 
@@ -325,7 +325,11 @@ Response rules (CRS files 950–980) are not part of this; they wait for the pro
 
    **Done 7 December 2026, committed and pushed:** installing the IDS, the first part of idea I3: decisions Z1–Z11 approved by the user (main plan sections 11.47 and 11.48), following [docs/install/development-plan-install.md](docs/install/development-plan-install.md), all nine stages. `tools/release.sh` makes a release archive with static programs and our Caddy build; its `install.sh` installs, updates, removes and imports a setup, with system users, systemd units and the standard places. The contract is [docs/install/install.md](docs/install/install.md). Tried in Fedora and Debian containers, then installed on this machine with the user's lab-site setup imported. rpm and deb packages are for later (Z1); the I3 setup pages wait.
 
-   **Next:** the team's choice from the list below; one finding waits for the user: on the Engine page, a banner inside a card touches the list under it, and the Spacing section has no value for a banner yet (install plan, note 8).
+   **Now, decided 7 December 2026:** faster matching of large values, decisions J1–J6 approved by the user (main plan section 11.50), following [docs/engine/development-plan-faster-matching.md](docs/engine/development-plan-faster-matching.md): one shared scan per large value for the words of every rule, so a 512 KB response no longer gets 58 passes.
+
+   **Done 7 December 2026, committed and pushed:** the response rules (K8), decisions B1–B11 approved by the user (main plan section 11.49), following [docs/engine/development-plan-response-rules.md](docs/engine/development-plan-response-rules.md), all nine stages: CRS's files 950–956 and 959 on responses from live copies and request files, gzip, deflate, br and zstd unzipped, a separate outbound score, one record per request and response with only the matched part of a body, the dashboard showing and filtering them, and a response in the Test tab and the Sandbox. CRS's 102 response tests pass; Coraza agrees on all 119 requests with a response; the request side gives the same output as before; the lab's leaks give their rules in every encoding through Caddy. One point waits for the user: the space under a banner inside a card (install plan, note 8); making the matching faster was decided the same day (above). The installed IDS on this machine still runs the release without the response rules; an update needs a release from a commit and the user's approval.
+
+   **Then:** the team's choice from the list below; one finding waits for the user: on the Engine page, a banner inside a card touches the list under it, and the Spacing section has no value for a banner yet (install plan, note 8).
 
    **Listed as next before the configuration format:** the dashboard's further parts, listed with their dependencies and a suggested order in [docs/dashboard/dashboard-roadmap.md](docs/dashboard/dashboard-roadmap.md) (21 November 2026): an application selector that every page follows (the user's idea), a safe change path with a preview and undo, a reload of `ids-live`, exceptions from false positives, application settings and a profile editor, a page per rule, more views, and system control last. Each part needs its own decisions first; then the response rules (K8) and alerts by webhook and syslog. Then response rules, and alerts sent by webhook and syslog (decided 23 October 2026). Each needs its own decisions first.
 4. Transfer of the ML model, which the user improves in the separate project, and the decision mechanism (A10, A05, A07, A06).

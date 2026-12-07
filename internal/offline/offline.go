@@ -82,6 +82,25 @@ type fileExample struct {
 	NoExpectIDs []int  `json:"no_expect_ids"`
 	ExpectLog   string `json:"expect_log"`
 	NoExpectLog string `json:"no_expect_log"`
+
+	// Response is the application's answer, when the example gives one
+	// (B3 of docs/engine/development-plan-response-rules.md): the rules of
+	// phases 3 and 4 then run on it.
+	Response *fileResponse `json:"response"`
+}
+
+// fileResponse is the JSON form of a response.
+type fileResponse struct {
+	// Status left out means 200.
+	Status int `json:"status"`
+	// Version left out means the request's.
+	Version string `json:"version"`
+	// Headers, Body and BodyBase64 are as for the request. A body may be
+	// compressed, with its Content-Encoding header: the rules read it
+	// unzipped.
+	Headers    [][]string `json:"headers"`
+	Body       string     `json:"body"`
+	BodyBase64 string     `json:"body_base64"`
 }
 
 const defaultVersion = "HTTP/1.1"
@@ -200,6 +219,13 @@ func (fe fileExample) toExample(opt httpmodel.Options) (Example, error) {
 		ExpectIDs:   fe.ExpectIDs,
 		NoExpectIDs: fe.NoExpectIDs,
 	}
+	if fe.Response != nil {
+		resp, err := fe.Response.toResponse(rec.Version)
+		if err != nil {
+			return Example{}, fmt.Errorf("response: %w", err)
+		}
+		ex.Request.Response = resp
+	}
 	var err error
 	if fe.Time != "" {
 		if ex.Time, err = time.Parse(time.RFC3339Nano, fe.Time); err != nil {
@@ -218,4 +244,39 @@ func (fe fileExample) toExample(opt httpmodel.Options) (Example, error) {
 		}
 	}
 	return ex, nil
+}
+
+func (fr fileResponse) toResponse(requestVersion string) (*httpmodel.Response, error) {
+	rec := httpmodel.ReceivedResponse{Status: fr.Status, Protocol: fr.Version}
+	if rec.Status == 0 {
+		rec.Status = 200
+	}
+	if rec.Status < 100 || rec.Status > 999 {
+		return nil, fmt.Errorf("status %d is not a status code from 100 to 999", rec.Status)
+	}
+	if rec.Protocol == "" {
+		rec.Protocol = requestVersion
+	}
+	for i, h := range fr.Headers {
+		if len(h) != 2 {
+			return nil, fmt.Errorf("header %d must be a [name, value] pair, found %d items", i+1, len(h))
+		}
+		if h[0] == "" {
+			return nil, fmt.Errorf("header %d has an empty name", i+1)
+		}
+		rec.Headers = append(rec.Headers, httpmodel.Header{Name: h[0], Value: h[1]})
+	}
+	switch {
+	case fr.Body != "" && fr.BodyBase64 != "":
+		return nil, errors.New("body and body_base64 are both set")
+	case fr.Body != "":
+		rec.Body = []byte(fr.Body)
+	case fr.BodyBase64 != "":
+		body, err := base64.StdEncoding.DecodeString(fr.BodyBase64)
+		if err != nil {
+			return nil, fmt.Errorf("body_base64: %w", err)
+		}
+		rec.Body = body
+	}
+	return httpmodel.NewResponse(rec, httpmodel.ResponseOptions{}), nil
 }

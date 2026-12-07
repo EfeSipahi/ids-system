@@ -1,0 +1,141 @@
+[
+  {
+    "name": "CRS 959100-1: Test is basically identical to 953120-1 (PHP leakage positive test in phase 4) but here we assert that the outbound blocking mechanism is triggered",
+    "method": "POST",
+    "uri": "/reflect",
+    "version": "HTTP/1.1",
+    "headers": [
+      [
+        "Host",
+        "localhost"
+      ],
+      [
+        "User-Agent",
+        "OWASP CRS test agent"
+      ],
+      [
+        "Accept",
+        "text/xml,application/xml,application/xhtml+xml,text/html;q=0.9,text/plain;q=0.8,image/png,*/*;q=0.5"
+      ],
+      [
+        "Accept-Encoding",
+        "gzip,deflate"
+      ],
+      [
+        "Accept-Language",
+        "en-us,en;q=0.5"
+      ],
+      [
+        "Content-Type",
+        "application/json"
+      ],
+      [
+        "Connection",
+        "close"
+      ],
+      [
+        "Content-Length",
+        "44"
+      ]
+    ],
+    "body": "{\"body\": \"<?php echo \\\"Hello World!\\n\\\" ?>\"}",
+    "expect_ids": [
+      959100
+    ],
+    "response": {
+      "body": "<?php echo \"Hello World!\n\" ?>"
+    }
+  },
+  {
+    "name": "CRS 959100-2: Test is basically identical to 953120-1 (PHP leakage negative test in phase 4) but here we assert that the outbound blocking mechanism is not triggered",
+    "method": "POST",
+    "uri": "/reflect",
+    "version": "HTTP/1.1",
+    "headers": [
+      [
+        "Host",
+        "localhost"
+      ],
+      [
+        "User-Agent",
+        "OWASP CRS test agent"
+      ],
+      [
+        "Accept",
+        "text/xml,application/xml,application/xhtml+xml,text/html;q=0.9,text/plain;q=0.8,image/png,*/*;q=0.5"
+      ],
+      [
+        "Accept-Encoding",
+        "gzip,deflate"
+      ],
+      [
+        "Accept-Language",
+        "en-us,en;q=0.5"
+      ],
+      [
+        "Content-Type",
+        "application/json"
+      ],
+      [
+        "Connection",
+        "close"
+      ],
+      [
+        "Content-Length",
+        "22"
+      ]
+    ],
+    "body": "{\"body\": \"<?php12345\"}",
+    "no_expect_ids": [
+      959100
+    ],
+    "response": {
+      "body": "<?php12345"
+    }
+  },
+  {
+    "name": "CRS 959100-3: Test is basically identical to 959100-1 (see above) but here we assert that the scores are summed up and reported properly",
+    "method": "POST",
+    "uri": "/reflect",
+    "version": "HTTP/1.1",
+    "headers": [
+      [
+        "Host",
+        "localhost"
+      ],
+      [
+        "User-Agent",
+        "OWASP CRS test agent"
+      ],
+      [
+        "Accept",
+        "text/xml,application/xml,application/xhtml+xml,text/html;q=0.9,text/plain;q=0.8,image/png,*/*;q=0.5"
+      ],
+      [
+        "Accept-Encoding",
+        "gzip,deflate"
+      ],
+      [
+        "Accept-Language",
+        "en-us,en;q=0.5"
+      ],
+      [
+        "Content-Type",
+        "application/json"
+      ],
+      [
+        "Connection",
+        "close"
+      ],
+      [
+        "Content-Length",
+        "44"
+      ]
+    ],
+    "body": "{\"body\": \"<?php echo \\\"Hello World!\\n\\\" ?>\"}",
+    "expect_log": "Outbound Anomaly Score Exceeded \\(Total Score: ",
+    "response": {
+      "body": "<?php echo \"Hello World!\n\" ?>"
+    }
+  }
+]

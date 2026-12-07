@@ -44,6 +44,7 @@
   --tag-red-bg: var(--cds-tag-background-red); --tag-red: var(--cds-tag-color-red);
   --tag-purple-bg: var(--cds-tag-background-purple); --tag-purple: var(--cds-tag-color-purple);
   --tag-green-bg: var(--cds-tag-background-green); --tag-green: var(--cds-tag-color-green);
+  --tag-blue: var(--cds-tag-color-blue);
   --grid: var(--cds-border-subtle-01);
   --axis: var(--cds-border-strong-01);
   --shadow: var(--cds-shadow);
@@ -385,6 +386,13 @@ details.card[open] > summary { margin-bottom: 16px; }
 .badge.off::before { background: var(--muted); width: 10px; height: 2px; border-radius: 0; }
 .badge.tried::before { background: transparent; border: 2px dashed var(--success); width: 6px; height: 6px; }
 .badge.profile::before { background: transparent; border: 2px solid var(--tag-purple); border-radius: 1px; width: 6px; height: 6px; transform: rotate(45deg); }
+.part-head h2 { font-size: 1.25rem; margin: 0; }
+.response-box > summary { cursor: pointer; font-weight: 600; }
+.response-box > .help { margin: 4px 0 8px; }
+.card > .response-box { margin-top: 12px; }
+.response-box textarea.editor { min-height: 8rem; }
+.part-head p { margin: 4px 0 0; }
+.badge.response::before { background: transparent; border: 2px solid var(--tag-blue); border-radius: 1px; width: 6px; height: 6px; }
 .badges { display: inline-flex; flex-wrap: wrap; gap: 4px 12px; vertical-align: middle; }
 
 /* Severity of a finding: a word with a mark */

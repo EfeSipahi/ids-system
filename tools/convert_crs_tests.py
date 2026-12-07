@@ -8,6 +8,12 @@ at all paranoia levels, and writes one JSON file per rule.
 Usage, from the project directory:
 
     python3 tools/convert_crs_tests.py --files 930 941 942
+    python3 tools/convert_crs_tests.py --files 950 951 952 953 954 955 956 959
+
+A number names a request file (REQUEST-930-...) or a response file
+(RESPONSE-950-...). File 980 is not converted: its tests expect its rules of
+phase 5, which only write ModSecurity's log line and which this IDS leaves
+out (B1 of docs/engine/development-plan-response-rules.md).
 
 Requires PyYAML (python3 -m pip install pyyaml).
 
@@ -45,6 +51,15 @@ the single fields. go-ftw sends those bytes as they are. Here they are split
 into request line, headers and body, and a chunked body is put together, as
 a web server does before a rule engine sees the request.
 
+The tests of a response file send their request to /reflect of CRS's test
+backend (albedo), whose JSON body says what the response is: "status"
+(200 when left out), "headers" (an object), and "body" or "encodedBody"
+(base64). Such a test becomes a request with that "response", which the
+rules of phases 3 and 4 read; reflected_response follows albedo's
+server/server.go, also for a body that is not JSON. The backend's web server would add a
+Content-Type when none is given, from the body's first bytes; no CRS
+response rule reads it, so none is added here.
+
 tools/crs-test-overrides.yaml changes a few tests, each with a reason.
 
 What a test expects:
@@ -56,6 +71,9 @@ What a test expects:
                                  web server, which an offline engine does
                                  not have. A test that expects nothing else
                                  is left out and counted in the output.
+  retry_once                     dropped: go-ftw reads the log of phase 5
+                                 once more when it was late; an offline run
+                                 has its log at once.
 
 The script stops with an error on any test field it does not know, so a new
 kind of test cannot be converted wrongly without notice.
@@ -78,7 +96,8 @@ KNOWN_INPUT_KEYS = {
     "method", "uri", "version", "headers", "data",
     "autocomplete_headers", "encoded_request",
 }
-KNOWN_OUTPUT_KEYS = {"log", "status", "expect_error"}
+KNOWN_OUTPUT_KEYS = {"log", "status", "expect_error", "retry_once"}
+REFLECT_KEYS = {"status", "headers", "body", "encodedBody", "logMessage"}
 LOG_KEYS = {
     "expect_ids": "expect_ids",
     "no_expect_ids": "no_expect_ids",
@@ -163,9 +182,47 @@ def apply_framing(headers, body):
     return headers, body[:length] if 0 <= length < len(body) else body
 
 
-def convert_stage(stage, where):
+def reflected_response(data, where):
+    """Return the response that albedo's /reflect gives for a body, as its
+    server/server.go does: a body that is not a JSON object gets status 400
+    and the text "Invalid JSON in request body"; fields it does not know are
+    ignored; a status outside 100 to 599 gets
+    400 and "Invalid status code: N"; otherwise the spec's status (200 when
+    left out), headers and body, where a non-empty "body" wins over
+    "encodedBody"."""
+    try:
+        raw = json.loads(data)
+    except ValueError:
+        raw = None
+    if not isinstance(raw, dict):
+        return {"status": 400, "body": "Invalid JSON in request body"}
+    # Go reads the JSON into a struct: a field it does not know is ignored,
+    # and a name is matched without regard to case.
+    spec = {}
+    for key in REFLECT_KEYS:
+        for name, value in raw.items():
+            if name.lower() == key.lower() and (key not in spec or name == key):
+                spec[key] = value
+    status = int(spec.get("status") or 0)
+    if status != 0 and not 100 <= status < 600:
+        return {"status": 400, "body": f"Invalid status code: {status}"}
+    response = {}
+    if status:
+        response["status"] = status
+    headers = spec.get("headers") or {}
+    if headers:
+        response["headers"] = [[str(k), str(v)] for k, v in headers.items()]
+    if spec.get("body"):
+        response["body"] = spec["body"]
+    elif spec.get("encodedBody"):
+        response["body_base64"] = spec["encodedBody"]
+    return response
+
+
+def convert_stage(stage, where, responses=False):
     """Return the example for one stage, or None when the stage expects
-    nothing that an offline engine can check."""
+    nothing that an offline engine can check. For a response file's test
+    (responses), a request to /reflect gets the response it asks for."""
     inp = stage["input"]
     unknown = set(inp) - KNOWN_INPUT_KEYS
     if unknown:
@@ -199,6 +256,10 @@ def convert_stage(stage, where):
     for key, name in LOG_KEYS.items():
         if key in log:
             example[name] = log[key]
+    if responses:
+        if uri.split("?")[0] != "/reflect":
+            sys.exit(f"{where}: a response file's test that does not ask /reflect for its response")
+        example["response"] = reflected_response(data, where)
     return example
 
 
@@ -257,7 +318,7 @@ def load_overrides(path):
 OVERRIDES = {}
 
 
-def convert_rule(test_path):
+def convert_rule(test_path, responses=False):
     """Return the examples of one test file and the number of stages left out."""
     doc = yaml.safe_load(test_path.read_text(encoding="utf-8"))
     if not doc or not doc.get("tests"):
@@ -278,7 +339,7 @@ def convert_rule(test_path):
             override = OVERRIDES.pop((rule_id, test["test_id"]), None)
             if override is not None:
                 stage = dict(stage, output=override)
-            converted = convert_stage(stage, f"{test_path} test {test['test_id']}")
+            converted = convert_stage(stage, f"{test_path} test {test['test_id']}", responses)
             if converted is None:
                 left_out += 1
                 continue
@@ -304,13 +365,16 @@ def main():
 
     total_rules = total_tests = total_left_out = 0
     for number in args.files:
-        matches = sorted((crs / "rules").glob(f"REQUEST-{number}-*.conf"))
+        if number == "980":
+            sys.exit("file 980 is not converted: its tests expect rules of phase 5, which this IDS leaves out")
+        matches = sorted((crs / "rules").glob(f"REQUEST-{number}-*.conf")) + sorted((crs / "rules").glob(f"RESPONSE-{number}-*.conf"))
         if len(matches) != 1:
-            sys.exit(f"expected one rule file REQUEST-{number}-*.conf in {crs / 'rules'}, found {len(matches)}")
+            sys.exit(f"expected one rule file REQUEST-{number}-*.conf or RESPONSE-{number}-*.conf in {crs / 'rules'}, found {len(matches)}")
+        responses = matches[0].name.startswith("RESPONSE-")
         tests_dir = crs / "tests" / "regression" / "tests" / matches[0].stem
         rules = tests = 0
         for test_path in sorted(tests_dir.glob("*.yaml")):
-            examples, left_out = convert_rule(test_path)
+            examples, left_out = convert_rule(test_path, responses)
             total_left_out += left_out
             if not examples:
                 print(f"{test_path.name}: nothing to convert")

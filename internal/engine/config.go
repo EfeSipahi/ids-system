@@ -44,7 +44,7 @@ type Config struct {
 	Skips map[int][]string `json:"-"`
 
 	// ExcludeScopes leave out, when the rules are loaded, every rule of a
-	// CRS file or with a tag (Q4). Rules of files 901 and 949, setup files
+	// CRS file or with a tag (Q4). Rules of files 901, 949 and 959, setup files
 	// and own rules are never touched.
 	ExcludeScopes []Scope `json:"-"`
 

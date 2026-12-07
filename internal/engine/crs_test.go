@@ -90,6 +90,28 @@ func loadConfigAt(t *testing.T, path string, level int) *RuleSet {
 	return rs
 }
 
+// loadWithResponsesAt loads a configuration of format 0, which lists only
+// CRS's request files, with CRS's response files after them, as a rule set
+// by version loads them (B1 of docs/engine/development-plan-response-rules.md).
+func loadWithResponsesAt(t *testing.T, path string, level int) *RuleSet {
+	t.Helper()
+	cfg, err := readConfig(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	responses, err := filepath.Glob("../../coreruleset-4.30.0/rules/RESPONSE-*.conf")
+	if err != nil || len(responses) == 0 {
+		t.Fatalf("response files: %v", err)
+	}
+	cfg.Files = append(cfg.Files, responses...)
+	cfg.ParanoiaLevel = level
+	rs, err := Load(cfg)
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	return rs
+}
+
 func loadExamples(t *testing.T, name string) []offline.Example {
 	t.Helper()
 	examples, err := offline.LoadFile("../../testdata/requests/" + name)
@@ -191,24 +213,66 @@ func TestCRSStartupReport(t *testing.T) {
 	}
 }
 
+// CRS's response files load after the request files (B1 of
+// docs/engine/development-plan-response-rules.md): every rule of 950 to 959
+// runs, and of file 980 the rules of phase 5, which only write
+// ModSecurity's log line, are left out with the reason.
+func TestCRSResponseFilesLoad(t *testing.T) {
+	cfg, err := readConfig(firstEngineConfig)
+	if err != nil {
+		t.Fatal(err)
+	}
+	responses, err := filepath.Glob("../../coreruleset-4.30.0/rules/RESPONSE-*.conf")
+	if err != nil || len(responses) != 9 {
+		t.Fatalf("response files %v, %v", responses, err)
+	}
+	cfg.Files = append(cfg.Files, responses...)
+	rs, err := Load(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	active, logging := 0, 0
+	for _, st := range rs.Statuses() {
+		if n := FileNumber(st.Pos.File); n < 950 {
+			continue
+		}
+		switch {
+		case st.Active:
+			active++
+		case st.Reason == LoggingReason && st.Phase == 5 && FileNumber(st.Pos.File) == 980:
+			logging++
+		default:
+			t.Errorf("rule %d is left out: %q", st.ID, st.Reason)
+		}
+	}
+	if active != 155 || logging != 13 {
+		t.Errorf("%d response-file rules run and %d are left out as logging; want 155 and 13", active, logging)
+	}
+}
+
 // A rule file with rules the engine cannot run must stop it from starting,
-// with a message that names each rule and what it lacks. The file used here
-// inspects responses, which is outside Phase 1.
+// with a message that names each rule and what it lacks. Phase 5 is left
+// out only in a CRS file; elsewhere it is an error.
 func TestCRSUnsupportedRuleStopsLoading(t *testing.T) {
 	cfg, err := readConfig(firstEngineConfig)
 	if err != nil {
 		t.Fatal(err)
 	}
-	cfg.Files = append(cfg.Files, "../../coreruleset-4.30.0/rules/RESPONSE-950-DATA-LEAKAGES.conf")
+	extra := filepath.Join(t.TempDir(), "extra.conf")
+	if err := os.WriteFile(extra, []byte(`SecRule RESPONSE_BODY "@rx x" "id:990001,phase:5,log,pass"
+SecRule SESSION:x "@rx y" "id:990002,phase:4,log,pass"
+`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cfg.Files = append(cfg.Files, extra)
 
 	_, err = Load(cfg)
 	if err == nil {
-		t.Fatal("Load succeeded with a response rule file")
+		t.Fatal("Load succeeded with unsupported rules")
 	}
 	for _, msg := range []string{
-		"RESPONSE-950-DATA-LEAKAGES.conf:",
-		"rule 950130: phase 4 is not supported",
-		"rule 950130: variable RESPONSE_BODY is not supported",
+		"extra.conf:1: rule 990001: phase 5 is not supported",
+		"extra.conf:2: rule 990002: variable SESSION is not supported",
 	} {
 		if !strings.Contains(err.Error(), msg) {
 			t.Errorf("error does not contain %q:\n%v", msg, err)
@@ -341,12 +405,12 @@ func TestCRSStarterExamples(t *testing.T) {
 // switched off there.
 func TestCRSRegression(t *testing.T) {
 	files, err := filepath.Glob("../../testdata/requests/crs/*.json")
-	if err != nil || len(files) != 290 {
-		t.Fatalf("found %d test files (%v), want 290", len(files), err)
+	if err != nil || len(files) != 324 {
+		t.Fatalf("found %d test files (%v), want 324: 290 of request files, 34 of response files", len(files), err)
 	}
 	// The level of each rule, from the tags in the CRS files.
 	levelOfRule := map[int]int{}
-	for _, s := range loadCRS(t).Statuses() {
+	for _, s := range loadWithResponsesAt(t, crsTestConfig, DefaultParanoiaLevel).Statuses() {
 		levelOfRule[s.ID] = s.ParanoiaLevel
 	}
 	// File 944000 is named after no rule. Its one test is about rule
@@ -354,7 +418,7 @@ func TestCRSRegression(t *testing.T) {
 	levelOfRule[944000] = levelOfRule[944100]
 
 	for level := MaxParanoiaLevel; level >= 1; level-- {
-		rs := loadConfigAt(t, crsTestConfig, level)
+		rs := loadWithResponsesAt(t, crsTestConfig, level)
 		total := 0
 		for _, file := range files {
 			name := strings.TrimSuffix(filepath.Base(file), ".json")
@@ -381,9 +445,20 @@ func TestCRSRegression(t *testing.T) {
 							}
 						}()
 					}
-					if levelOfRule[ruleID] > level {
-						if ids := rs.Evaluate(ex.Request).MatchedIDs(); contains(ids, ruleID) {
-							t.Errorf("rule %d of level %d matched at level %d", ruleID, levelOfRule[ruleID], level)
+					// A test runs at the level of its file's rule, or of a
+					// rule it expects when that is higher: test 950020-2
+					// expects rule 950100, of level 2. Below it, none of
+					// these rules may match.
+					need := levelOfRule[ruleID]
+					for _, id := range ex.ExpectIDs {
+						need = max(need, levelOfRule[id])
+					}
+					if need > level {
+						ids := rs.Evaluate(ex.Request).MatchedIDs()
+						for _, id := range append([]int{ruleID}, ex.ExpectIDs...) {
+							if levelOfRule[id] > level && contains(ids, id) {
+								t.Errorf("rule %d of level %d matched at level %d", id, levelOfRule[id], level)
+							}
 						}
 						return
 					}
@@ -395,9 +470,12 @@ func TestCRSRegression(t *testing.T) {
 		// 921, 47 in 922, 83 in 930, 42 in 931, 1,089 in 932, 442 in 933,
 		// 287 in 934, 263 in 941, 1,033 in 942, 47 in 943, 1,176 in 944 and
 		// 5 in 949, counted from the converted files: every CRS request
-		// test that an offline engine can check.
-		if total != 5072 {
-			t.Errorf("%d tests, want 5072", total)
+		// test that an offline engine can check. And of the response
+		// files: 14 in 950, 22 in 951, 10 in 952, 19 in 953, 7 in 954, 10
+		// in 955, 17 in 956 and 3 in 959; file 980's 3 expect its rules of
+		// phase 5, which are left out.
+		if total != 5174 {
+			t.Errorf("%d tests, want 5174", total)
 		}
 	}
 }
@@ -466,6 +544,23 @@ func checkExample(t *testing.T, rs *RuleSet, ex offline.Example, level int) {
 	threshold := res.Score("inbound_anomaly_score_threshold")
 	if detected != (score > 0) || contains(ids, 949110) != (score >= threshold) || threshold != 5 {
 		t.Errorf("matched %v with score %d, threshold %d", ids, score, threshold)
+	}
+	// The same for a response: a detection of files 950 to 956 gives an
+	// outbound score, and rule 959100 reports exactly the responses whose
+	// outbound score reaches its threshold, 4 (B6).
+	outDetected := false
+	for _, id := range ids {
+		if id/1000 >= 950 && id/1000 <= 956 && id%1000 >= 100 {
+			outDetected = true
+		}
+	}
+	out := 0
+	for pl := 1; pl <= level; pl++ {
+		out += res.Score(fmt.Sprintf("outbound_anomaly_score_pl%d", pl))
+	}
+	outThreshold := res.Score("outbound_anomaly_score_threshold")
+	if outDetected != (out > 0) || contains(ids, 959100) != (out >= outThreshold) || outThreshold != 4 {
+		t.Errorf("matched %v with outbound score %d, threshold %d", ids, out, outThreshold)
 	}
 }
 

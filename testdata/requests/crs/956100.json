@@ -1,0 +1,610 @@
+[
+  {
+    "name": "CRS 956100-1: Ruby SyntaxError",
+    "method": "POST",
+    "uri": "/reflect",
+    "version": "HTTP/1.1",
+    "headers": [
+      [
+        "Host",
+        "localhost"
+      ],
+      [
+        "User-Agent",
+        "OWASP CRS test agent"
+      ],
+      [
+        "Accept",
+        "text/xml,application/xml,application/xhtml+xml,text/html;q=0.9,text/plain;q=0.8,image/png,*/*;q=0.5"
+      ],
+      [
+        "Accept-Encoding",
+        "gzip,deflate"
+      ],
+      [
+        "Accept-Language",
+        "en-us,en;q=0.5"
+      ],
+      [
+        "Content-Type",
+        "application/json"
+      ],
+      [
+        "Connection",
+        "close"
+      ],
+      [
+        "Content-Length",
+        "119"
+      ]
+    ],
+    "body": "{\"body\": \"SyntaxError (/path/to/your/app/controllers/reflects_controller.rb:10: syntax error, unexpected keyword_end)\"}",
+    "expect_ids": [
+      956100
+    ],
+    "response": {
+      "body": "SyntaxError (/path/to/your/app/controllers/reflects_controller.rb:10: syntax error, unexpected keyword_end)"
+    }
+  },
+  {
+    "name": "CRS 956100-2: Ruby NameError",
+    "method": "POST",
+    "uri": "/reflect",
+    "version": "HTTP/1.1",
+    "headers": [
+      [
+        "Host",
+        "localhost"
+      ],
+      [
+        "User-Agent",
+        "OWASP CRS test agent"
+      ],
+      [
+        "Accept",
+        "text/xml,application/xml,application/xhtml+xml,text/html;q=0.9,text/plain;q=0.8,image/png,*/*;q=0.5"
+      ],
+      [
+        "Accept-Encoding",
+        "gzip,deflate"
+      ],
+      [
+        "Accept-Language",
+        "en-us,en;q=0.5"
+      ],
+      [
+        "Content-Type",
+        "application/json"
+      ],
+      [
+        "Connection",
+        "close"
+      ],
+      [
+        "Content-Length",
+        "117"
+      ]
+    ],
+    "body": "{\"body\": \"NameError (undefined local variable or method `unexistent_variable' for #&lt;PostsController:0x00007f...>\"}",
+    "expect_ids": [
+      956100
+    ],
+    "response": {
+      "body": "NameError (undefined local variable or method `unexistent_variable' for #&lt;PostsController:0x00007f...>"
+    }
+  },
+  {
+    "name": "CRS 956100-3: Ruby ActiveRecord::RecordNotFound",
+    "method": "POST",
+    "uri": "/reflect",
+    "version": "HTTP/1.1",
+    "headers": [
+      [
+        "Host",
+        "localhost"
+      ],
+      [
+        "User-Agent",
+        "OWASP CRS test agent"
+      ],
+      [
+        "Accept",
+        "text/xml,application/xml,application/xhtml+xml,text/html;q=0.9,text/plain;q=0.8,image/png,*/*;q=0.5"
+      ],
+      [
+        "Accept-Encoding",
+        "gzip,deflate"
+      ],
+      [
+        "Accept-Language",
+        "en-us,en;q=0.5"
+      ],
+      [
+        "Content-Type",
+        "application/json"
+      ],
+      [
+        "Connection",
+        "close"
+      ],
+      [
+        "Content-Length",
+        "75"
+      ]
+    ],
+    "body": "{\"body\": \"ActiveRecord::RecordNotFound (Couldn't find Post with 'id'=999)\"}",
+    "expect_ids": [
+      956100
+    ],
+    "response": {
+      "body": "ActiveRecord::RecordNotFound (Couldn't find Post with 'id'=999)"
+    }
+  },
+  {
+    "name": "CRS 956100-4: Ruby ActionView::Template::Error",
+    "method": "POST",
+    "uri": "/reflect",
+    "version": "HTTP/1.1",
+    "headers": [
+      [
+        "Host",
+        "localhost"
+      ],
+      [
+        "User-Agent",
+        "OWASP CRS test agent"
+      ],
+      [
+        "Accept",
+        "text/xml,application/xml,application/xhtml+xml,text/html;q=0.9,text/plain;q=0.8,image/png,*/*;q=0.5"
+      ],
+      [
+        "Accept-Encoding",
+        "gzip,deflate"
+      ],
+      [
+        "Accept-Language",
+        "en-us,en;q=0.5"
+      ],
+      [
+        "Content-Type",
+        "application/json"
+      ],
+      [
+        "Connection",
+        "close"
+      ],
+      [
+        "Content-Length",
+        "82"
+      ]
+    ],
+    "body": "{\"body\": \"ActionView::Template::Error (undefined method 'name' for nil:NilClass)\"}",
+    "expect_ids": [
+      956100
+    ],
+    "response": {
+      "body": "ActionView::Template::Error (undefined method 'name' for nil:NilClass)"
+    }
+  },
+  {
+    "name": "CRS 956100-5: Ruby TypeError",
+    "method": "POST",
+    "uri": "/reflect",
+    "version": "HTTP/1.1",
+    "headers": [
+      [
+        "Host",
+        "localhost"
+      ],
+      [
+        "User-Agent",
+        "OWASP CRS test agent"
+      ],
+      [
+        "Accept",
+        "text/xml,application/xml,application/xhtml+xml,text/html;q=0.9,text/plain;q=0.8,image/png,*/*;q=0.5"
+      ],
+      [
+        "Accept-Encoding",
+        "gzip,deflate"
+      ],
+      [
+        "Accept-Language",
+        "en-us,en;q=0.5"
+      ],
+      [
+        "Content-Type",
+        "application/json"
+      ],
+      [
+        "Connection",
+        "close"
+      ],
+      [
+        "Content-Length",
+        "68"
+      ]
+    ],
+    "body": "{\"body\": \"TypeError: no implicit conversion of String into Integer\"}",
+    "expect_ids": [
+      956100
+    ],
+    "response": {
+      "body": "TypeError: no implicit conversion of String into Integer"
+    }
+  },
+  {
+    "name": "CRS 956100-6: Ruby NoMethodError",
+    "method": "POST",
+    "uri": "/reflect",
+    "version": "HTTP/1.1",
+    "headers": [
+      [
+        "Host",
+        "localhost"
+      ],
+      [
+        "User-Agent",
+        "OWASP CRS test agent"
+      ],
+      [
+        "Accept",
+        "text/xml,application/xml,application/xhtml+xml,text/html;q=0.9,text/plain;q=0.8,image/png,*/*;q=0.5"
+      ],
+      [
+        "Accept-Encoding",
+        "gzip,deflate"
+      ],
+      [
+        "Accept-Language",
+        "en-us,en;q=0.5"
+      ],
+      [
+        "Content-Type",
+        "application/json"
+      ],
+      [
+        "Connection",
+        "close"
+      ],
+      [
+        "Content-Length",
+        "81"
+      ]
+    ],
+    "body": "{\"body\": \"NoMethodError: undefined method 'author_name' for #<User:0x00007f...>\"}",
+    "expect_ids": [
+      956100
+    ],
+    "response": {
+      "body": "NoMethodError: undefined method 'author_name' for #<User:0x00007f...>"
+    }
+  },
+  {
+    "name": "CRS 956100-7: Ruby ArgumentError",
+    "method": "POST",
+    "uri": "/reflect",
+    "version": "HTTP/1.1",
+    "headers": [
+      [
+        "Host",
+        "localhost"
+      ],
+      [
+        "User-Agent",
+        "OWASP CRS test agent"
+      ],
+      [
+        "Accept",
+        "text/xml,application/xml,application/xhtml+xml,text/html;q=0.9,text/plain;q=0.8,image/png,*/*;q=0.5"
+      ],
+      [
+        "Accept-Encoding",
+        "gzip,deflate"
+      ],
+      [
+        "Accept-Language",
+        "en-us,en;q=0.5"
+      ],
+      [
+        "Content-Type",
+        "application/json"
+      ],
+      [
+        "Connection",
+        "close"
+      ],
+      [
+        "Content-Length",
+        "74"
+      ]
+    ],
+    "body": "{\"body\": \"ArgumentError: wrong number of arguments (given 0, expected 1)\"}",
+    "expect_ids": [
+      956100
+    ],
+    "response": {
+      "body": "ArgumentError: wrong number of arguments (given 0, expected 1)"
+    }
+  },
+  {
+    "name": "CRS 956100-8: Ruby ActionController::RoutingError",
+    "method": "POST",
+    "uri": "/reflect",
+    "version": "HTTP/1.1",
+    "headers": [
+      [
+        "Host",
+        "localhost"
+      ],
+      [
+        "User-Agent",
+        "OWASP CRS test agent"
+      ],
+      [
+        "Accept",
+        "text/xml,application/xml,application/xhtml+xml,text/html;q=0.9,text/plain;q=0.8,image/png,*/*;q=0.5"
+      ],
+      [
+        "Accept-Encoding",
+        "gzip,deflate"
+      ],
+      [
+        "Accept-Language",
+        "en-us,en;q=0.5"
+      ],
+      [
+        "Content-Type",
+        "application/json"
+      ],
+      [
+        "Connection",
+        "close"
+      ],
+      [
+        "Content-Length",
+        "67"
+      ]
+    ],
+    "body": "{\"body\": \"ActionController::RoutingError: No route matches [GET] \"}",
+    "expect_ids": [
+      956100
+    ],
+    "response": {
+      "body": "ActionController::RoutingError: No route matches [GET] "
+    }
+  },
+  {
+    "name": "CRS 956100-9: Ruby ActionController::ParameterMissing",
+    "method": "POST",
+    "uri": "/reflect",
+    "version": "HTTP/1.1",
+    "headers": [
+      [
+        "Host",
+        "localhost"
+      ],
+      [
+        "User-Agent",
+        "OWASP CRS test agent"
+      ],
+      [
+        "Accept",
+        "text/xml,application/xml,application/xhtml+xml,text/html;q=0.9,text/plain;q=0.8,image/png,*/*;q=0.5"
+      ],
+      [
+        "Accept-Encoding",
+        "gzip,deflate"
+      ],
+      [
+        "Accept-Language",
+        "en-us,en;q=0.5"
+      ],
+      [
+        "Content-Type",
+        "application/json"
+      ],
+      [
+        "Connection",
+        "close"
+      ],
+      [
+        "Content-Length",
+        "95"
+      ]
+    ],
+    "body": "{\"body\": \"ActionController::ParameterMissing: param is missing or the value is empty: comment\"}",
+    "expect_ids": [
+      956100
+    ],
+    "response": {
+      "body": "ActionController::ParameterMissing: param is missing or the value is empty: comment"
+    }
+  },
+  {
+    "name": "CRS 956100-10: False Positive: Roundcube defining error message for frontend, matching `loaderror` in `fileuploaderror`",
+    "method": "POST",
+    "uri": "/reflect",
+    "version": "HTTP/1.1",
+    "headers": [
+      [
+        "Host",
+        "localhost"
+      ],
+      [
+        "User-Agent",
+        "OWASP CRS test agent"
+      ],
+      [
+        "Accept",
+        "text/xml,application/xml,application/xhtml+xml,text/html;q=0.9,text/plain;q=0.8,image/png,*/*;q=0.5"
+      ],
+      [
+        "Accept-Encoding",
+        "gzip,deflate"
+      ],
+      [
+        "Accept-Language",
+        "en-us,en;q=0.5"
+      ],
+      [
+        "Content-Type",
+        "text/html"
+      ],
+      [
+        "Connection",
+        "close"
+      ],
+      [
+        "Content-Length",
+        "41"
+      ]
+    ],
+    "body": "{\"fileuploaderror\":\"File upload failed.\"}",
+    "no_expect_ids": [
+      956100
+    ],
+    "response": {}
+  },
+  {
+    "name": "CRS 956100-11: False Positive: SOGo defining error message for frontend, matching `scriptError` in `noJavascriptError`",
+    "method": "POST",
+    "uri": "/reflect",
+    "version": "HTTP/1.1",
+    "headers": [
+      [
+        "Host",
+        "localhost"
+      ],
+      [
+        "User-Agent",
+        "OWASP CRS test agent"
+      ],
+      [
+        "Accept",
+        "text/xml,application/xml,application/xhtml+xml,text/html;q=0.9,text/plain;q=0.8,image/png,*/*;q=0.5"
+      ],
+      [
+        "Accept-Encoding",
+        "gzip,deflate"
+      ],
+      [
+        "Accept-Language",
+        "en-us,en;q=0.5"
+      ],
+      [
+        "Content-Type",
+        "text/html"
+      ],
+      [
+        "Connection",
+        "close"
+      ],
+      [
+        "Content-Length",
+        "147"
+      ]
+    ],
+    "body": "{ \"noJavascriptError\":\"SOGo requires Javascript to run. Please make sure this option is available and activated within your browser preferences.\" }",
+    "no_expect_ids": [
+      956100
+    ],
+    "response": {}
+  },
+  {
+    "name": "CRS 956100-12: False Positive with keyword 'EOFError' inside JavaScript",
+    "method": "POST",
+    "uri": "/reflect",
+    "version": "HTTP/1.1",
+    "headers": [
+      [
+        "Host",
+        "localhost"
+      ],
+      [
+        "User-Agent",
+        "OWASP CRS test agent"
+      ],
+      [
+        "Accept",
+        "text/xml,application/xml,application/xhtml+xml,text/html;q=0.9,text/plain;q=0.8,image/png,*/*;q=0.5"
+      ],
+      [
+        "Accept-Encoding",
+        "gzip,deflate"
+      ],
+      [
+        "Accept-Language",
+        "en-us,en;q=0.5"
+      ],
+      [
+        "Content-Type",
+        "text/html"
+      ],
+      [
+        "Connection",
+        "close"
+      ],
+      [
+        "Content-Length",
+        "38"
+      ]
+    ],
+    "body": "ajaxRequest.useCallbackInCaseOfError()",
+    "no_expect_ids": [
+      956100
+    ],
+    "response": {
+      "status": 400,
+      "body": "Invalid JSON in request body"
+    }
+  },
+  {
+    "name": "CRS 956100-13: Match real EOFError error",
+    "method": "POST",
+    "uri": "/reflect",
+    "version": "HTTP/1.1",
+    "headers": [
+      [
+        "Host",
+        "localhost"
+      ],
+      [
+        "User-Agent",
+        "OWASP CRS test agent"
+      ],
+      [
+        "Accept",
+        "text/xml,application/xml,application/xhtml+xml,text/html;q=0.9,text/plain;q=0.8,image/png,*/*;q=0.5"
+      ],
+      [
+        "Accept-Encoding",
+        "gzip,deflate"
+      ],
+      [
+        "Accept-Language",
+        "en-us,en;q=0.5"
+      ],
+      [
+        "Content-Type",
+        "application/json"
+      ],
+      [
+        "Connection",
+        "close"
+      ],
+      [
+        "Content-Length",
+        "41"
+      ]
+    ],
+    "body": "{\"body\": \"EOFError: end of file reached\"}",
+    "expect_ids": [
+      956100
+    ],
+    "response": {
+      "body": "EOFError: end of file reached"
+    }
+  }
+]

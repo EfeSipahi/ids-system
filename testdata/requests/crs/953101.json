@@ -1,0 +1,284 @@
+[
+  {
+    "name": "CRS 953101-1: 'File size is' leads to FPs at PL1, it should match at PL2",
+    "method": "POST",
+    "uri": "/reflect",
+    "version": "HTTP/1.1",
+    "headers": [
+      [
+        "Host",
+        "localhost"
+      ],
+      [
+        "User-Agent",
+        "OWASP CRS test agent"
+      ],
+      [
+        "Accept",
+        "text/xml,application/xml,application/xhtml+xml,text/html;q=0.9,text/plain;q=0.8,image/png,*/*;q=0.5"
+      ],
+      [
+        "Accept-Encoding",
+        "gzip,deflate"
+      ],
+      [
+        "Accept-Language",
+        "en-us,en;q=0.5"
+      ],
+      [
+        "Content-Type",
+        "application/json"
+      ],
+      [
+        "Connection",
+        "close"
+      ],
+      [
+        "Content-Length",
+        "46"
+      ]
+    ],
+    "body": "{\"body\": \"Maximum allowed file size is 10 MB\"}",
+    "expect_ids": [
+      953101
+    ],
+    "response": {
+      "body": "Maximum allowed file size is 10 MB"
+    }
+  },
+  {
+    "name": "CRS 953101-2: 'Invalid date' leads to FPs at PL1, it should match at PL2",
+    "method": "POST",
+    "uri": "/reflect",
+    "version": "HTTP/1.1",
+    "headers": [
+      [
+        "Host",
+        "localhost"
+      ],
+      [
+        "User-Agent",
+        "OWASP CRS test agent"
+      ],
+      [
+        "Accept",
+        "text/xml,application/xml,application/xhtml+xml,text/html;q=0.9,text/plain;q=0.8,image/png,*/*;q=0.5"
+      ],
+      [
+        "Accept-Encoding",
+        "gzip,deflate"
+      ],
+      [
+        "Accept-Language",
+        "en-us,en;q=0.5"
+      ],
+      [
+        "Content-Type",
+        "application/json"
+      ],
+      [
+        "Connection",
+        "close"
+      ],
+      [
+        "Content-Length",
+        "33"
+      ]
+    ],
+    "body": "{\"body\": \"Invalid date selected\"}",
+    "expect_ids": [
+      953101
+    ],
+    "response": {
+      "body": "Invalid date selected"
+    }
+  },
+  {
+    "name": "CRS 953101-3: 'The function' might lead to FPs at PL1, it should match at PL2",
+    "method": "POST",
+    "uri": "/reflect",
+    "version": "HTTP/1.1",
+    "headers": [
+      [
+        "Host",
+        "localhost"
+      ],
+      [
+        "User-Agent",
+        "OWASP CRS test agent"
+      ],
+      [
+        "Accept",
+        "text/xml,application/xml,application/xhtml+xml,text/html;q=0.9,text/plain;q=0.8,image/png,*/*;q=0.5"
+      ],
+      [
+        "Accept-Encoding",
+        "gzip,deflate"
+      ],
+      [
+        "Accept-Language",
+        "en-us,en;q=0.5"
+      ],
+      [
+        "Content-Type",
+        "application/json"
+      ],
+      [
+        "Connection",
+        "close"
+      ],
+      [
+        "Content-Length",
+        "38"
+      ]
+    ],
+    "body": "{\"body\": \"Please review the function\"}",
+    "expect_ids": [
+      953101
+    ],
+    "response": {
+      "body": "Please review the function"
+    }
+  },
+  {
+    "name": "CRS 953101-4: 'Static function' might lead to FPs at PL1, it should match at PL2",
+    "method": "POST",
+    "uri": "/reflect",
+    "version": "HTTP/1.1",
+    "headers": [
+      [
+        "Host",
+        "localhost"
+      ],
+      [
+        "User-Agent",
+        "OWASP CRS test agent"
+      ],
+      [
+        "Accept",
+        "text/xml,application/xml,application/xhtml+xml,text/html;q=0.9,text/plain;q=0.8,image/png,*/*;q=0.5"
+      ],
+      [
+        "Accept-Encoding",
+        "gzip,deflate"
+      ],
+      [
+        "Accept-Language",
+        "en-us,en;q=0.5"
+      ],
+      [
+        "Content-Type",
+        "application/json"
+      ],
+      [
+        "Connection",
+        "close"
+      ],
+      [
+        "Content-Length",
+        "37"
+      ]
+    ],
+    "body": "{\"body\": \"This is a static function\"}",
+    "expect_ids": [
+      953101
+    ],
+    "response": {
+      "body": "This is a static function"
+    }
+  },
+  {
+    "name": "CRS 953101-5: 'cannot be empty is too common for PL1, it should match at PL2 GH isue #3399",
+    "method": "POST",
+    "uri": "/reflect",
+    "version": "HTTP/1.1",
+    "headers": [
+      [
+        "Host",
+        "localhost"
+      ],
+      [
+        "User-Agent",
+        "OWASP CRS test agent"
+      ],
+      [
+        "Accept",
+        "text/xml,application/xml,application/xhtml+xml,text/html;q=0.9,text/plain;q=0.8,image/png,*/*;q=0.5"
+      ],
+      [
+        "Accept-Encoding",
+        "gzip,deflate"
+      ],
+      [
+        "Accept-Language",
+        "en-us,en;q=0.5"
+      ],
+      [
+        "Content-Type",
+        "application/json"
+      ],
+      [
+        "Connection",
+        "close"
+      ],
+      [
+        "Content-Length",
+        "28"
+      ]
+    ],
+    "body": "{\"body\": \"cannot be empty.\"}",
+    "expect_ids": [
+      953101
+    ],
+    "response": {
+      "body": "cannot be empty."
+    }
+  },
+  {
+    "name": "CRS 953101-6: Use a word boundary on 'The function' to reduce false alarms at PL-2",
+    "method": "POST",
+    "uri": "/reflect",
+    "version": "HTTP/1.1",
+    "headers": [
+      [
+        "Host",
+        "localhost"
+      ],
+      [
+        "User-Agent",
+        "OWASP CRS test agent"
+      ],
+      [
+        "Accept",
+        "text/xml,application/xml,application/xhtml+xml,text/html;q=0.9,text/plain;q=0.8,image/png,*/*;q=0.5"
+      ],
+      [
+        "Accept-Encoding",
+        "gzip,deflate"
+      ],
+      [
+        "Accept-Language",
+        "en-us,en;q=0.5"
+      ],
+      [
+        "Content-Type",
+        "application/json"
+      ],
+      [
+        "Connection",
+        "close"
+      ],
+      [
+        "Content-Length",
+        "77"
+      ]
+    ],
+    "body": "{\"body\": \"Additional features to extend the functionality of W3 Total Cache\"}",
+    "no_expect_ids": [
+      953101
+    ],
+    "response": {
+      "body": "Additional features to extend the functionality of W3 Total Cache"
+    }
+  }
+]

@@ -123,8 +123,8 @@ An example of each:
 
 1. **Settings** a profile may change are CRS's per-application policy settings of `crs-setup.conf.example`:
    - text: `allowed_methods`, `allowed_request_content_type`, `allowed_request_content_type_charset`, `allowed_http_versions`, `restricted_extensions`, `restricted_headers_basic`, `restricted_headers_extended`;
-   - `0` or `1`: `crs_validate_utf8_encoding`, `allow_method_override_parameter`;
-   - a whole number of at least 1: `arg_name_length`, `arg_length`, `total_arg_length`, `max_num_args`, `max_file_size`, `combined_file_sizes`.
+   - `0` or `1`: `crs_validate_utf8_encoding`, `allow_method_override_parameter`, `crs_skip_response_analysis` (1: CRS's response rules do not run for the application; since 7 December 2026);
+   - a whole number of at least 1: `arg_name_length`, `arg_length`, `total_arg_length`, `max_num_args`, `max_file_size`, `combined_file_sizes`, `outbound_anomaly_score_threshold` (the response's own threshold, 4 by default; since 7 December 2026).
 
    Any other setting is an error that lists these. The paranoia level has its own field. Thresholds and scores wait for the decision mechanism (A06). `enforce_bodyproc_urlencoded` stays off (decision of 16 October 2026). A setting that an active rule of the configuration also sets while a request runs is an error that names the rule, because its value would replace the application's.
 2. **Skip entries** are one variable each, written as in a SecRule but without `!` (skipping already means leaving it out) and without `&` (a count cannot be skipped).

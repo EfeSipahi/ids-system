@@ -17,6 +17,7 @@ import (
 
 	"github.com/EfeSipahi/ids-system/internal/engine"
 	"github.com/EfeSipahi/ids-system/internal/record"
+	"github.com/EfeSipahi/ids-system/internal/result"
 )
 
 // store keeps a small index of the record files in memory and reads whole
@@ -86,6 +87,14 @@ type entry struct {
 	findings  []entryFinding
 	threshold int
 	profiled  bool
+	// outbound and outThreshold are the response's outbound score and its
+	// threshold, 0 when the response rules did not run; response is true
+	// when a response rule found something, and request when a request
+	// rule did (B6, B7).
+	outbound     int
+	outThreshold int
+	response     bool
+	request      bool
 	// profFindings are the profile's findings, for the suggestions of an
 	// application's Profile tab (W15).
 	profFindings []profFinding
@@ -110,6 +119,10 @@ type entryFinding struct {
 	// tried is true for a finding of a rule tried out: weight is what it
 	// would have added, and the record's score does not have it.
 	tried bool
+	// response is true for a finding of a response rule, whose weight
+	// goes to the outbound score (B6 of
+	// docs/engine/development-plan-response-rules.md).
+	response bool
 }
 
 // severityWeights are what a finding of each severity adds to the anomaly
@@ -335,6 +348,9 @@ func (s *store) add(f *recordFile, offset int64, line []byte) {
 		if rec.Application != nil {
 			e.app = rec.Application.Name
 		}
+		if o := rec.Outbound; o != nil {
+			e.outbound, e.outThreshold = o.Total, o.Threshold
+		}
 		if rec.Profile != nil {
 			e.profiled = len(rec.Profile.Findings) > 0
 			for _, finding := range rec.Profile.Findings {
@@ -349,9 +365,13 @@ func (s *store) add(f *recordFile, offset int64, line []byte) {
 		// 949110 "matches" in TX:BLOCKING_INBOUND_ANOMALY_SCORE, which is
 		// not a part of the request.
 		for _, finding := range rec.Findings {
-			f := entryFinding{rule: finding.RuleID, location: finding.Location, tried: finding.TryOut}
+			f := entryFinding{rule: finding.RuleID, location: finding.Location, tried: finding.TryOut, response: finding.Side == result.SideResponse}
 			if groupOf(finding.RuleID).counts {
 				f.weight = severityWeights[strings.ToUpper(finding.Severity)]
+				if !finding.TryOut {
+					e.response = e.response || f.response
+					e.request = e.request || !f.response
+				}
 			}
 			e.findings = append(e.findings, f)
 			if finding.TryOut {
@@ -460,6 +480,26 @@ var groups = map[int]group{
 	943: {"Session fixation", true},
 	944: {"Java attack", true},
 	949: {"Anomaly score", false},
+	// The response files (docs/engine/development-plan-response-rules.md).
+	950: {"Data leakage", true},
+	951: {"SQL error leakage", true},
+	952: {"Java error leakage", true},
+	953: {"PHP leakage", true},
+	954: {"IIS leakage", true},
+	955: {"Web shell", true},
+	956: {"Ruby error leakage", true},
+	959: {"Outbound score", false},
+	980: {"Correlation", false},
+}
+
+// isResponseGroup reports whether a group is one of the response files'.
+func isResponseGroup(name string) bool {
+	for n, g := range groups {
+		if n >= 950 && g.name == name {
+			return true
+		}
+	}
+	return false
 }
 
 // ownGroup is the group of own rules, whose ids are 1,000 to 99,999

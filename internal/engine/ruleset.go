@@ -23,17 +23,23 @@ import (
 	"github.com/EfeSipahi/ids-system/internal/seclang"
 )
 
-// The request phases. Every phase 1 rule runs before any phase 2 rule.
+// The phases, run in this order. The response phases run only for a
+// request that has a response (B3 of
+// docs/engine/development-plan-response-rules.md). Phase 5, logging, is not
+// run: CRS's file 980 uses it only to write ModSecurity's log line.
 const (
-	phaseRequestHeaders = 1
-	phaseRequestBody    = 2
+	phaseRequestHeaders  = 1
+	phaseRequestBody     = 2
+	phaseResponseHeaders = 3
+	phaseResponseBody    = 4
+	phaseLogging         = 5
 )
 
 // RuleSet is the prepared, read-only set of rules.
 type RuleSet struct {
 	// phases[p] is what runs in phase p, in load order: the rules of that
 	// phase and every marker.
-	phases [phaseRequestBody + 1][]item
+	phases [phaseResponseBody + 1][]item
 
 	statuses  []RuleStatus
 	signature string
@@ -87,6 +93,10 @@ type rule struct {
 	excludes []target
 	op       operator.Operator
 	opArg    template // the operator argument, when it contains a macro
+	// literal is the text a @contains, @containsWord, @beginsWith,
+	// @endsWith or @streq looks for, when it has no macro and is not
+	// negated: where it matched, as a capture says it for @rx and @pm.
+	literal string
 
 	transforms []transform.Transformation
 	multiMatch bool
@@ -200,8 +210,9 @@ type RuleStatus struct {
 }
 
 // FileNumber returns the number of a CRS rule file, such as 942 for
-// .../REQUEST-942-APPLICATION-ATTACK-SQLI.conf, or 0 for a file that is not
-// one, such as the setup file or an own-rules file.
+// .../REQUEST-942-APPLICATION-ATTACK-SQLI.conf or 951 for
+// .../RESPONSE-951-DATA-LEAKAGES-SQL.conf, or 0 for a file that is not one,
+// such as the setup file or an own-rules file.
 func FileNumber(path string) int {
 	m := crsFile.FindStringSubmatch(filepath.Base(path))
 	if m == nil {
@@ -211,16 +222,26 @@ func FileNumber(path string) int {
 	return n
 }
 
-var crsFile = regexp.MustCompile(`^REQUEST-([0-9]{3})-.*\.conf$`)
+var crsFile = regexp.MustCompile(`^(?:REQUEST|RESPONSE)-([0-9]{3})-.*\.conf$`)
 
 // Protected reports whether a CRS file number is one no group or tag
-// exception touches: 901 sets CRS up, 949 adds up the score.
+// exception touches: 901 sets CRS up, 949 adds up the score and 959 the
+// outbound score.
 func Protected(file int) bool {
-	return file == 901 || file == 949
+	return file == 901 || file == 949 || file == 959
+}
+
+// LoggingReason is why a rule of phase 5 in a CRS file is left out.
+const LoggingReason = "phase 5, logging only: ModSecurity's log line of both scores, which records carry anyway"
+
+// IsResponseFile reports whether a CRS file number is one of the response
+// files, 950 and up.
+func IsResponseFile(file int) bool {
+	return file >= 950
 }
 
 // scoped reports whether a rule of the file at path is one a group or a tag
-// may name: a CRS request rule outside files 901 and 949.
+// may name: a CRS rule outside files 901, 949 and 959.
 func scoped(path string) bool {
 	n := FileNumber(path)
 	return n != 0 && !Protected(n)

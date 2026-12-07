@@ -83,6 +83,9 @@ type sandboxRequest struct {
 	Text     string `json:"text"`
 	Client   string `json:"client,omitempty"`
 	BodyCRLF bool   `json:"body_crlf,omitempty"`
+	// Response is the request's response as raw text, or "" for none
+	// (B10 of docs/engine/development-plan-response-rules.md).
+	Response string `json:"response,omitempty"`
 	// Expect is "alert", "no alert" or "" (nothing expected of the
 	// score); ExpectIDs must match and NoExpectIDs must not.
 	Expect      string `json:"expect,omitempty"`
@@ -266,8 +269,8 @@ func (s *Server) checkMix(m *sandboxMix) error {
 		if err := checkLabel(fmt.Sprintf("request %d's name", i+1), q.Name); err != nil {
 			return err
 		}
-		if len(q.Text) > maxTestText {
-			return sandboxErr(http.StatusRequestEntityTooLarge, "request %q is longer than %d bytes", q.Name, maxTestText)
+		if len(q.Text)+len(q.Response) > maxTestText {
+			return sandboxErr(http.StatusRequestEntityTooLarge, "request %q and its response are longer than %d bytes", q.Name, maxTestText)
 		}
 		if q.Client != "" {
 			if addr, err := netip.ParseAddr(q.Client); err != nil || addr.Zone() != "" {

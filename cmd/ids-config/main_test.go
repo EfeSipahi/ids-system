@@ -82,8 +82,11 @@ func TestConvertAndCheck(t *testing.T) {
 	if fp := line(out, "Fingerprint:"); fp == fpBefore || fp == "" {
 		t.Errorf("fingerprint %q, before %q", fp, fpBefore)
 	}
-	if line(out, "Rules:") != line(mustCheck(t, path+".format0"), "Rules:") {
-		t.Errorf("the rules differ:\n%s", out)
+	// The rule set by version also loads CRS's response files (B2 of
+	// docs/engine/development-plan-response-rules.md): 155 rules more, and
+	// 13 of file 980 left out; the request's rules are those of before.
+	if before := line(mustCheck(t, path+".format0"), "Rules:"); !strings.Contains(before, "456 run at level 1, 4 left out") || !strings.Contains(line(out, "Rules:"), "611 run at level 1, 17 left out") {
+		t.Errorf("the rules: before %q, after\n%s", before, out)
 	}
 
 	// A second conversion is refused, and nothing is overwritten.
@@ -261,7 +264,7 @@ func TestInstalledStarterConfiguration(t *testing.T) {
 	if code := run([]string{"check", filepath.Join(dir, "ids.machine.json")}, &stdout, &stderr); code != 0 {
 		t.Fatalf("exit %d: %s", code, stderr.String())
 	}
-	for _, want := range []string{"owasp-crs 4.30.0", "456 run at level 1, 4 left out", "/run/ids-live/copies.sock"} {
+	for _, want := range []string{"owasp-crs 4.30.0", "611 run at level 1, 17 left out", "/run/ids-live/copies.sock"} {
 		if !strings.Contains(stdout.String(), want) {
 			t.Errorf("no %q in\n%s", want, stdout.String())
 		}

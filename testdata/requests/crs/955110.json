@@ -1,0 +1,37 @@
+[
+  {
+    "name": "CRS 955110-1: R57 Webshell Test as per https://github.com/r57shell/r57-shell/blob/e85aeeea421b76777e95ae00ae57bba79d5d9389/r57.php#L38",
+    "method": "POST",
+    "uri": "/reflect",
+    "version": "HTTP/1.1",
+    "headers": [
+      [
+        "Host",
+        "localhost"
+      ],
+      [
+        "User-Agent",
+        "OWASP CRS test agent"
+      ],
+      [
+        "Content-Type",
+        "application/json"
+      ],
+      [
+        "Connection",
+        "close"
+      ],
+      [
+        "Content-Length",
+        "166"
+      ]
+    ],
+    "body": "{\"body\": \"<html><head><meta http-equiv=\\\"Content-Type\\\" content=\\\"text/html; charset=windows-1251\\\"><title>r57 Shell Version 1.50</title></head><body></body></html>\"}",
+    "expect_ids": [
+      955110
+    ],
+    "response": {
+      "body": "<html><head><meta http-equiv=\"Content-Type\" content=\"text/html; charset=windows-1251\"><title>r57 Shell Version 1.50</title></head><body></body></html>"
+    }
+  }
+]

@@ -100,7 +100,9 @@ func TestSandboxMixes(t *testing.T) {
 	}
 
 	ids := newMix(t, d, admin, map[string]string{"name": " The IDS's rules "})
-	if ids.Name != "The IDS's rules" || ids.Config != "crs-first-engine.json" || len(ids.Rules) != 160 {
+	// 160 request rules and 54 response rules of level 1 (B10 of
+	// docs/engine/development-plan-response-rules.md).
+	if ids.Name != "The IDS's rules" || ids.Config != "crs-first-engine.json" || len(ids.Rules) != 214 {
 		t.Errorf("from the IDS's rules: %q %q, %d rules", ids.Name, ids.Config, len(ids.Rules))
 	}
 	sqli := newMix(t, d, admin, map[string]string{"name": "SQL injection", "from": "file:942"})
@@ -114,7 +116,9 @@ func TestSandboxMixes(t *testing.T) {
 			levels[r.ID] = r.Level
 		}
 	}
-	if cat.Level != 1 || kinds[ruleMixable] != 286 || kinds[ruleAlways] == 0 || kinds[ruleNotLoaded] != 4 {
+	// 286 request rules and 59 response rules; the 4 rules of file 901
+	// and 13 of file 980 are not loaded.
+	if cat.Level != 1 || kinds[ruleMixable] != 345 || kinds[ruleAlways] == 0 || kinds[ruleNotLoaded] != 17 {
 		t.Errorf("the catalogue: level %d, %v", cat.Level, kinds)
 	}
 	for _, id := range sqli.Rules {
@@ -820,8 +824,16 @@ func crsExamples(t *testing.T, rs *ruleSet) (list []offline.Example, texts []san
 			if !ok {
 				continue
 			}
+			// A response test's request carries its response as text
+			// (docs/engine/development-plan-response-rules.md, B10).
+			var response string
+			if resp := ex.Request.Response; resp != nil {
+				if response, ok = offline.RawResponse(resp.Received); !ok {
+					continue
+				}
+			}
 			list = append(list, ex)
-			texts = append(texts, sandboxRequest{Name: ex.Name, Text: text, BodyCRLF: crlf, Client: ex.Request.Received.RemoteAddr})
+			texts = append(texts, sandboxRequest{Name: ex.Name, Text: text, BodyCRLF: crlf, Client: ex.Request.Received.RemoteAddr, Response: response})
 		}
 	}
 	return list, texts
@@ -856,8 +868,12 @@ func TestSandboxMixOfTheIDSsRules(t *testing.T) {
 			t.Fatalf("%s: %v", q.Name, err)
 		}
 		rec.RemoteAddr = q.Client
-		got, _ := runOneMix(rs, tuning, rec, nil)
-		want := runAsIDS(rs, rec)
+		resp, err := readResponse(q.Response)
+		if err != nil {
+			t.Fatalf("%s: %v", q.Name, err)
+		}
+		got, _ := runOneMix(rs, tuning, rec, resp, nil)
+		want := runAsIDS(rs, rec, resp)
 		if got.Score != want.Score || got.Alert != want.Alert || !reflect.DeepEqual(got.Rules, want.Rules) {
 			t.Errorf("%s: the mix gives %+v, the IDS %+v", q.Name, got, want)
 		}
@@ -865,9 +881,11 @@ func TestSandboxMixOfTheIDSsRules(t *testing.T) {
 			alerts++
 		}
 	}
-	// 2,916 of all 5,072 CRS tests are alerts at level 1; 5 of them are
-	// among the 6 that raw text can't hold.
-	if len(texts) != 5066 || alerts != 2911 {
+	// 2,916 of the 5,072 CRS request tests are alerts at level 1; 5 of
+	// them are among the 6 that raw text can't hold. Of the 102 response
+	// tests, which text holds with their responses, 82 are alerts
+	// (docs/engine/development-plan-response-rules.md).
+	if len(texts) != 5168 || alerts != 2993 {
 		t.Errorf("%d tests, %d alerts", len(texts), alerts)
 	}
 }
@@ -899,6 +917,10 @@ func TestSandboxMixOfOneRule(t *testing.T) {
 			t.Fatal(err)
 		}
 		rec.RemoteAddr = texts[i].Client
+		resp, err := readResponse(texts[i].Response)
+		if err != nil {
+			t.Fatal(err)
+		}
 		for _, id := range ex.ExpectIDs {
 			if !mixable[id] {
 				continue
@@ -908,7 +930,7 @@ func TestSandboxMixOfOneRule(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			out, _ := runOneMix(rs, tunings[id], rec, nil)
+			out, _ := runOneMix(rs, tunings[id], rec, resp, nil)
 			checked++
 			if !slices.Contains(out.Rules, id) {
 				unmet++
@@ -917,7 +939,8 @@ func TestSandboxMixOfOneRule(t *testing.T) {
 		}
 	}
 	t.Logf("%d expectations checked, %d not met", checked, unmet)
-	if checked != 4036 {
+	// 4,036 of the request tests and 80 of the response tests.
+	if checked != 4116 {
 		t.Errorf("only %d expectations checked", checked)
 	}
 }

@@ -53,8 +53,9 @@ func (d *testDashboard) waitJob(t *testing.T, session *http.Cookie) *job {
 }
 
 // W14: every CRS test, analysed from the dashboard with the first
-// configuration at level 1, gives ids-offline's numbers: 2,916 of 5,072
-// flagged (main plan, verification).
+// configuration at level 1, gives ids-offline's numbers: 2,998 of 5,174
+// flagged, the 2,916 of the 5,072 request tests as before and 82 of the
+// 102 response tests (docs/engine/development-plan-response-rules.md).
 func TestAnalyseGivesIDSOfflinesNumbers(t *testing.T) {
 	d := newDashboard(t, "")
 	d.srv.test = newTestTester(t, crsFirst)
@@ -69,14 +70,14 @@ func TestAnalyseGivesIDSOfflinesNumbers(t *testing.T) {
 		t.Errorf("a second analysis: %d", w.Code)
 	}
 	j := d.waitJob(t, session)
-	if j.Error != "" || j.Requests != 5072 {
+	if j.Error != "" || j.Requests != 5174 {
 		t.Fatalf("job: %s, %d requests", j.Error, j.Requests)
 	}
 	flagged := 0
 	for _, g := range j.Summary {
 		flagged += g.Flagged
 	}
-	if flagged != 2916 || len(j.Summary) != 290 || len(j.Rows) != maxAnalyseRows {
+	if flagged != 2998 || len(j.Summary) != 324 || len(j.Rows) != maxAnalyseRows {
 		t.Errorf("%d flagged of %d, %d files, %d rows", flagged, j.Requests, len(j.Summary), len(j.Rows))
 	}
 	if entries, _ := os.ReadDir(d.cfg.RecordsDir); len(entries) != 0 {

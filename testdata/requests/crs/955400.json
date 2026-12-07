@@ -1,0 +1,143 @@
+[
+  {
+    "name": "CRS 955400-1: Matching web shell Akmal archtte id ASPX shell",
+    "method": "POST",
+    "uri": "/reflect",
+    "version": "HTTP/1.1",
+    "headers": [
+      [
+        "Host",
+        "localhost"
+      ],
+      [
+        "User-Agent",
+        "OWASP CRS test agent"
+      ],
+      [
+        "Accept",
+        "text/xml,application/xml,application/xhtml+xml,text/html;q=0.9,text/plain;q=0.8,image/png,*/*;q=0.5"
+      ],
+      [
+        "Accept-Encoding",
+        "gzip,deflate"
+      ],
+      [
+        "Accept-Language",
+        "en-us,en;q=0.5"
+      ],
+      [
+        "Content-Type",
+        "application/json"
+      ],
+      [
+        "Connection",
+        "close"
+      ],
+      [
+        "Content-Length",
+        "52"
+      ]
+    ],
+    "body": "{\"body\": \"<title>Webshell Akmal archtte id</title>\"}",
+    "expect_ids": [
+      955400
+    ],
+    "response": {
+      "body": "<title>Webshell Akmal archtte id</title>"
+    }
+  },
+  {
+    "name": "CRS 955400-2: Matching web shell ASPYDrv shell",
+    "method": "POST",
+    "uri": "/reflect",
+    "version": "HTTP/1.1",
+    "headers": [
+      [
+        "Host",
+        "localhost"
+      ],
+      [
+        "User-Agent",
+        "OWASP CRS test agent"
+      ],
+      [
+        "Accept",
+        "text/xml,application/xml,application/xhtml+xml,text/html;q=0.9,text/plain;q=0.8,image/png,*/*;q=0.5"
+      ],
+      [
+        "Accept-Encoding",
+        "gzip,deflate"
+      ],
+      [
+        "Accept-Language",
+        "en-us,en;q=0.5"
+      ],
+      [
+        "Content-Type",
+        "application/json"
+      ],
+      [
+        "Connection",
+        "close"
+      ],
+      [
+        "Content-Length",
+        "45"
+      ]
+    ],
+    "body": "{\"body\": \"<html><title>ASPYDrvsInfo</title>\"}",
+    "expect_ids": [
+      955400
+    ],
+    "response": {
+      "body": "<html><title>ASPYDrvsInfo</title>"
+    }
+  },
+  {
+    "name": "CRS 955400-3: Matching web shell RHTOOLS shell",
+    "method": "POST",
+    "uri": "/reflect",
+    "version": "HTTP/1.1",
+    "headers": [
+      [
+        "Host",
+        "localhost"
+      ],
+      [
+        "User-Agent",
+        "OWASP CRS test agent"
+      ],
+      [
+        "Accept",
+        "text/xml,application/xml,application/xhtml+xml,text/html;q=0.9,text/plain;q=0.8,image/png,*/*;q=0.5"
+      ],
+      [
+        "Accept-Encoding",
+        "gzip,deflate"
+      ],
+      [
+        "Accept-Language",
+        "en-us,en;q=0.5"
+      ],
+      [
+        "Content-Type",
+        "application/json"
+      ],
+      [
+        "Connection",
+        "close"
+      ],
+      [
+        "Content-Length",
+        "38"
+      ]
+    ],
+    "body": "{\"body\": \"<html><head><title>RHTOOLS\"}",
+    "expect_ids": [
+      955400
+    ],
+    "response": {
+      "body": "<html><head><title>RHTOOLS"
+    }
+  }
+]

@@ -35,7 +35,7 @@ Document role: Primary reference for current architecture decisions, implementat
 | Not yet implemented | The Nginx input, the response rules, the Go feature extractor and ONNX model, the decision mechanism, webhook and syslog alerts, learned profiles |
 | Approved decision count | M01–M21: 21 decisions; implementation status is tracked separately |
 | Open topics | A01–A11: 11 main topics, each potentially containing multiple subdecisions. Three ideas from the user, I1–I3: [section 6.15](#fikirler) |
-| Next step | The user's choice among: turning a false positive into an exception with a preview and a history, settings pages, more views, or the response rules (K8) and alerts by webhook and syslog; each with its decisions first. Installing the IDS, the first part of the user's idea I3 (Z1–Z11), was decided and done on 7 December 2026 (sections 11.47 and 11.48), following [docs/install/development-plan-install.md](install/development-plan-install.md). Marking alerts, users with roles and a change log (G1–G6) were built on 20 November 2026 (sections 11.31 and 11.32), following [docs/dashboard/development-plan-marks-users.md](dashboard/development-plan-marks-users.md). The request test tab (S1–S4) was built the same day (sections 11.29 and 11.30). Then the response rules (K8) and alerts by webhook and syslog, which need their own decisions. `ids-offline` keeps its name (decided 19 November 2026). Live traffic through Caddy (A01, A08) was decided on 26 October 2026 (section 11.27), built on 18 November and closed on 19 November 2026 (section 11.28), following [docs/live/development-plan-proxy.md](live/development-plan-proxy.md) |
+| Next step | The response rules (K8), decisions B1–B11 approved on 7 December 2026 (section 11.49), following [docs/engine/development-plan-response-rules.md](engine/development-plan-response-rules.md). After them, the user's choice among: turning a false positive into an exception with a preview and a history, settings pages, more views, or alerts by webhook and syslog; each with its decisions first. Installing the IDS, the first part of the user's idea I3 (Z1–Z11), was decided and done on 7 December 2026 (sections 11.47 and 11.48), following [docs/install/development-plan-install.md](install/development-plan-install.md). Marking alerts, users with roles and a change log (G1–G6) were built on 20 November 2026 (sections 11.31 and 11.32), following [docs/dashboard/development-plan-marks-users.md](dashboard/development-plan-marks-users.md). The request test tab (S1–S4) was built the same day (sections 11.29 and 11.30). Then the response rules (K8) and alerts by webhook and syslog, which need their own decisions. `ids-offline` keeps its name (decided 19 November 2026). Live traffic through Caddy (A01, A08) was decided on 26 October 2026 (section 11.27), built on 18 November and closed on 19 November 2026 (section 11.28), following [docs/live/development-plan-proxy.md](live/development-plan-proxy.md) |
 
 **For the next agent:** First verify the current status in this document against the relevant files. Then continue from the first unfinished step in section 7.4. The user wants numbered discussions, one decision at a time; do not finalize other proposals or begin application implementation without approval.
 
@@ -1671,6 +1671,49 @@ All five stages of [docs/dashboard/development-plan-marks-users.md](dashboard/de
 **Checks:** every route as no login, viewer, analyst and admin; the last admin, sessions ending, the shared wait; two writers of `users.json` at once (the test catches a lost change without the lock); one log entry per action; no password in any state file; marks by IDs and filter, after a restart and after rotation; 10,000 records marked in 27 ms, 10,001 refused; `FuzzStoreReadsAnyFile` also reads marks; four browser rounds as each role, light and dark, with two layout defects fixed; the records folder unchanged.
 
 **Next in the order:** the user's choice: a false positive turned into an exception (with a preview and a history), settings pages, more views, or the response rules (K8) and alerts by webhook and syslog.
+
+### 11.50. Faster matching of large values — 7 December 2026
+
+The response rules' lab measured their cost: a response of 512 KB adds about 40 ms to a copy's analysis, one of 50 KB about 4 ms, against 0.3 ms for a request (section 11.49). The user asked to make it faster ("Lets make it faster do a plan /plan"). Measured: the phrase matcher itself is quick (about 1 ms a list over 512 KB), but 51 of the 52 response expressions and 7 phrase-list rules each make their own full pass over the body to look for their words, 58 passes in all, and 52 ASCII checks. Hyperscan finds the strings of all patterns in one pass; Rust's `aho-corasick` makes each pass faster at a cost in memory. Approved by the user on 7 December 2026, all as recommended ("go ahead and start i approve your recomendattions"):
+
+1. J1: one shared scan per large value for the words of every rule, a rule whose words are absent passed over and the others run as today; a faster phrase matcher only if the goal is not met.
+2. J2: values of at least 4 KiB; shorter values as today.
+3. J3: the ASCII check once per large value.
+4. J4: at level 1, a 512 KB response at most 10 ms at the median, a 50 KB one at most 1.5 ms, a request no slower.
+5. J5: the same results on every existing check, a differential test of every rule both ways on large values, and fuzzing.
+6. J6: at most 16 MB for the shared automaton and 64 KB a large value.
+
+The plan is [docs/engine/development-plan-faster-matching.md](engine/development-plan-faster-matching.md), with seven choices of how, approved with the decisions, and seven stages.
+
+### 11.49. Response rules — 7 December 2026
+
+The user asked to implement the response rules ("Lets implement response rules /plan"), held back by K8 until a proxy gave copies of responses, which Caddy's copier has done since 18 November 2026. ModSecurity, CRS's decompress plugin, Suricata and Cloudflare's Sensitive Data Detection were read: they keep a response score apart, limit the body's size, read compressed bodies after unzipping where they can, and let an application turn response inspection off. The user asked to be asked only the critical decisions, B4, B5, B9 and B2, and then approved all eleven as recommended on 7 December 2026 ("Approve all and start"):
+
+1. B1: CRS's files 950–956 and 959 run; 980, which only writes ModSecurity's log line at phase 5, is left out with its reason.
+2. B2: on for every policy that names CRS; CRS's own `tx.crs_skip_response_analysis` turns them off for every application or one.
+3. B3: responses from both inputs: live copies, and an optional `response` in request files.
+4. B4: gzip, deflate, br and zstd unzipped, with two new libraries, `github.com/andybalholm/brotli` and `github.com/klauspost/compress`, so that a client asking for br or zstd can't hide a leak.
+5. B5: the copier also copies `application/json` responses by default (T4 amended).
+6. B6: a separate outbound score with CRS's threshold (4); a record is an alert when either score reaches its threshold.
+7. B7: one record per request and its response; each finding says its side.
+8. B8: a response not analysed by design is only counted; one cut at the limit is "partly inspected"; one that can't be read is an incomplete analysis with a record (M05).
+9. B9: a response finding keeps only the part of the body that matched, within 200 bytes; response bodies are never kept.
+10. B10: the dashboard shows and filters the side, the response findings and the outbound score, the response files and settings, the response counts, and takes a response in the Test tab, the Sandbox and Analyse files.
+11. B11: own rules and profiles stay request-only in this step.
+
+The plan is [docs/engine/development-plan-response-rules.md](engine/development-plan-response-rules.md), with fourteen choices of how, approved with the decisions, and nine stages.
+
+Done the same day, all nine stages, committed and pushed as the user asked; each stage's notes are in section 8 of the plan:
+
+1. The engine runs phases 3 and 4 after the request's, only for a request with a response, with the response's variables as Coraza fills them; the request's own scores are kept as phase 2 left them. A rule of phase 5 in a CRS file is left out with its reason. File 959 is protected like 949. With the response files a configuration runs 611 rules at level 1.
+2. `httpmodel.NewResponse` unzips gzip, deflate, br and zstd up to the limit of 512 KiB, which a small body can't grow past; an encoding the IDS does not know or broken data is "not inspected" and makes a record as an incomplete analysis.
+3. Request files take a `response`; `tools/convert_crs_tests.py` converts CRS's response tests, following the test backend's own code; `ids-live` gives a copy's response to the analysis and counts responses every minute.
+4. Records: `outbound_score`, `side` on a finding, only the matched part of a response body, how far the body was read; an alert by either score.
+5. The reference: Coraza runs the same responses; no difference on the 119 requests with a response.
+6. The dashboard: the side of each record, shown and filtered; the response's findings and score on an alert's page and in the Test tab; the response files under their own heading on Rules; the response counts on the Engine page; a response in the Test tab and the Sandbox; the preview works out the outbound score.
+7. The copier copies `application/json` too; the lab's leaking pages give their rules in every encoding through Caddy.
+
+Checks: CRS's 102 response tests pass beside the 5,072 request tests; the request side gives, request by request, the same output as before on the CRS request tests, the CSIC requests and the lab's variants. A response costs a worker about 4 ms for a page of 50 KB and 40 ms for one of 512 KB, against 0.3 ms for a request; most of it is the phrase matcher of `@pm`. Making it faster was decided the same day (section 11.50).
 
 ### 11.48. The IDS installed — 7 December 2026
 

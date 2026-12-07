@@ -163,6 +163,11 @@ type liveStatus struct {
 	// staleAfter: ids-live writes a counts record every minute, so it has
 	// stopped, crashed or hangs (decided by the user, 18 November 2026).
 	Stale bool `json:"stale"`
+	// Responses adds up the run's counts of responses in the period: how
+	// far the response rules read them (choice 10 of
+	// docs/engine/development-plan-response-rules.md). Left out when no
+	// request had a response.
+	Responses *record.ResponseCounts `json:"responses,omitempty"`
 }
 
 // staleAfter is how old a live run's newest counts record may be. ids-live
@@ -373,6 +378,9 @@ func (s *store) liveParts(o *overview, r timeRange) {
 		if c.Run == st.Run && c.To.After(live.LastCounts) {
 			live.LastCounts, live.Copiers = c.To, c.Copiers
 		}
+		if c.Run == st.Run && c.Responses != nil && r.contains(c.To) {
+			live.Responses = addResponseCounts(live.Responses, c.Responses)
+		}
 	}
 	since := live.LastCounts
 	if since.IsZero() {
@@ -380,6 +388,28 @@ func (s *store) liveParts(o *overview, r timeRange) {
 	}
 	live.Stale = r.To.Sub(since) > staleAfter
 	o.Live = live
+}
+
+// addResponseCounts adds b to a, which may be nil.
+func addResponseCounts(a, b *record.ResponseCounts) *record.ResponseCounts {
+	if a == nil {
+		a = &record.ResponseCounts{}
+	}
+	a.Inspected += b.Inspected
+	a.Empty += b.Empty
+	for cause, n := range b.Partly {
+		if a.Partly == nil {
+			a.Partly = map[string]int{}
+		}
+		a.Partly[cause] += n
+	}
+	for cause, n := range b.Not {
+		if a.Not == nil {
+			a.Not = map[string]int{}
+		}
+		a.Not[cause] += n
+	}
+	return a
 }
 
 // bucketWidths are the widths a bar of the chart may have. Round widths
@@ -447,6 +477,10 @@ type filter struct {
 	Page     int
 	// Review is a verdict (G1), "not_reviewed" included; empty for all.
 	Review string
+	// Side is "request" for the records where a request rule found
+	// something, "response" for those where a response rule did (B10 of
+	// docs/engine/development-plan-response-rules.md); empty for all.
+	Side string
 }
 
 func parseFilter(q url.Values, now time.Time) (filter, error) {
@@ -457,6 +491,11 @@ func parseFilter(q url.Values, now time.Time) (filter, error) {
 	f := filter{Range: r, Kind: q.Get("kind"), Group: q.Get("group"), IP: strings.TrimSpace(q.Get("ip")), Location: strings.TrimSpace(q.Get("location")), App: strings.TrimSpace(q.Get("app")), Sort: q.Get("sort"), Page: 1, Review: q.Get("review")}
 	if f.Review != "" && !slices.Contains(verdicts, f.Review) {
 		return filter{}, fmt.Errorf("review %q is not one of %s", f.Review, strings.Join(verdicts, ", "))
+	}
+	switch f.Side = q.Get("side"); f.Side {
+	case "", "request", "response":
+	default:
+		return filter{}, fmt.Errorf("side %q is not one of request, response", f.Side)
 	}
 	if len(f.App) > maxAppName {
 		return filter{}, fmt.Errorf("app is longer than %d characters", maxAppName)
@@ -514,6 +553,8 @@ func (f filter) match(e *entry) bool {
 	case f.IP != "" && e.ip != f.IP:
 	case f.Location != "" && !slices.Contains(e.locations, f.Location):
 	case e.score < f.MinScore:
+	case f.Side == "request" && !e.request:
+	case f.Side == "response" && !e.response:
 	default:
 		return true
 	}
@@ -544,6 +585,10 @@ type row struct {
 	AlertBy      []string `json:"alert_by,omitempty"`
 	// Verdict is the record's mark (G1), "not_reviewed" without one.
 	Verdict string `json:"verdict"`
+	// Response is true when a response rule found something, and
+	// Outbound the response's outbound score (B6, B10).
+	Response bool `json:"response,omitempty"`
+	Outbound int  `json:"outbound,omitempty"`
 }
 
 type list struct {
@@ -585,7 +630,7 @@ func (s *store) list(f filter) list {
 			Path: e.path, UserAgent: e.userAgent, Rules: nonNil(e.rules), Groups: nonNil(e.groups),
 			Locations: nonNil(e.locations), Incomplete: e.incomplete, Tried: e.tried,
 			Application: e.app, ProfileKinds: e.profileKinds, AlertBy: e.alertBy,
-			Verdict: s.marks.verdict(e.id),
+			Verdict: s.marks.verdict(e.id), Response: e.response, Outbound: e.outbound,
 		})
 	}
 	l.Applications = s.appNames()

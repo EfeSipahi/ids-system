@@ -1,0 +1,472 @@
+[
+  {
+    "name": "CRS 952110-1: javax.servlet.ServletException",
+    "method": "POST",
+    "uri": "/reflect",
+    "version": "HTTP/1.1",
+    "headers": [
+      [
+        "Host",
+        "localhost"
+      ],
+      [
+        "User-Agent",
+        "OWASP CRS test agent"
+      ],
+      [
+        "Accept",
+        "text/xml,application/xml,application/xhtml+xml,text/html;q=0.9,text/plain;q=0.8,image/png,*/*;q=0.5"
+      ],
+      [
+        "Accept-Encoding",
+        "gzip,deflate"
+      ],
+      [
+        "Accept-Language",
+        "en-us,en;q=0.5"
+      ],
+      [
+        "Content-Type",
+        "application/json"
+      ],
+      [
+        "Connection",
+        "close"
+      ],
+      [
+        "Content-Length",
+        "84"
+      ]
+    ],
+    "body": "{\"body\": \"javax.servlet.ServletException: Error occurred during request processing\"}",
+    "expect_ids": [
+      952110
+    ],
+    "response": {
+      "body": "javax.servlet.ServletException: Error occurred during request processing"
+    }
+  },
+  {
+    "name": "CRS 952110-2: org.springframework.web.client.HttpClientErrorException",
+    "method": "POST",
+    "uri": "/reflect",
+    "version": "HTTP/1.1",
+    "headers": [
+      [
+        "Host",
+        "localhost"
+      ],
+      [
+        "User-Agent",
+        "OWASP CRS test agent"
+      ],
+      [
+        "Accept",
+        "text/xml,application/xml,application/xhtml+xml,text/html;q=0.9,text/plain;q=0.8,image/png,*/*;q=0.5"
+      ],
+      [
+        "Accept-Encoding",
+        "gzip,deflate"
+      ],
+      [
+        "Accept-Language",
+        "en-us,en;q=0.5"
+      ],
+      [
+        "Content-Type",
+        "application/json"
+      ],
+      [
+        "Connection",
+        "close"
+      ],
+      [
+        "Content-Length",
+        "84"
+      ]
+    ],
+    "body": "{\"body\": \"org.springframework.web.client.HttpClientErrorException: 400 Bad Request\"}",
+    "expect_ids": [
+      952110
+    ],
+    "response": {
+      "body": "org.springframework.web.client.HttpClientErrorException: 400 Bad Request"
+    }
+  },
+  {
+    "name": "CRS 952110-3: org.hibernate.exception.ConstraintViolationException",
+    "method": "POST",
+    "uri": "/reflect",
+    "version": "HTTP/1.1",
+    "headers": [
+      [
+        "Host",
+        "localhost"
+      ],
+      [
+        "User-Agent",
+        "OWASP CRS test agent"
+      ],
+      [
+        "Accept",
+        "text/xml,application/xml,application/xhtml+xml,text/html;q=0.9,text/plain;q=0.8,image/png,*/*;q=0.5"
+      ],
+      [
+        "Accept-Encoding",
+        "gzip,deflate"
+      ],
+      [
+        "Accept-Language",
+        "en-us,en;q=0.5"
+      ],
+      [
+        "Content-Type",
+        "application/json"
+      ],
+      [
+        "Connection",
+        "close"
+      ],
+      [
+        "Content-Length",
+        "93"
+      ]
+    ],
+    "body": "{\"body\": \"org.hibernate.exception.ConstraintViolationException: could not execute statement\"}",
+    "expect_ids": [
+      952110
+    ],
+    "response": {
+      "body": "org.hibernate.exception.ConstraintViolationException: could not execute statement"
+    }
+  },
+  {
+    "name": "CRS 952110-4: java.net.SocketTimeoutException",
+    "method": "POST",
+    "uri": "/reflect",
+    "version": "HTTP/1.1",
+    "headers": [
+      [
+        "Host",
+        "localhost"
+      ],
+      [
+        "User-Agent",
+        "OWASP CRS test agent"
+      ],
+      [
+        "Accept",
+        "text/xml,application/xml,application/xhtml+xml,text/html;q=0.9,text/plain;q=0.8,image/png,*/*;q=0.5"
+      ],
+      [
+        "Accept-Encoding",
+        "gzip,deflate"
+      ],
+      [
+        "Accept-Language",
+        "en-us,en;q=0.5"
+      ],
+      [
+        "Content-Type",
+        "application/json"
+      ],
+      [
+        "Connection",
+        "close"
+      ],
+      [
+        "Content-Length",
+        "59"
+      ]
+    ],
+    "body": "{\"body\": \"java.net.SocketTimeoutException: Read timed out\"}",
+    "expect_ids": [
+      952110
+    ],
+    "response": {
+      "body": "java.net.SocketTimeoutException: Read timed out"
+    }
+  },
+  {
+    "name": "CRS 952110-5: org.springframework.security.access.AccessDeniedException",
+    "method": "POST",
+    "uri": "/reflect",
+    "version": "HTTP/1.1",
+    "headers": [
+      [
+        "Host",
+        "localhost"
+      ],
+      [
+        "User-Agent",
+        "OWASP CRS test agent"
+      ],
+      [
+        "Accept",
+        "text/xml,application/xml,application/xhtml+xml,text/html;q=0.9,text/plain;q=0.8,image/png,*/*;q=0.5"
+      ],
+      [
+        "Accept-Encoding",
+        "gzip,deflate"
+      ],
+      [
+        "Accept-Language",
+        "en-us,en;q=0.5"
+      ],
+      [
+        "Content-Type",
+        "application/json"
+      ],
+      [
+        "Connection",
+        "close"
+      ],
+      [
+        "Content-Length",
+        "87"
+      ]
+    ],
+    "body": "{\"body\": \"org.springframework.security.access.AccessDeniedException: Access is denied\"}",
+    "expect_ids": [
+      952110
+    ],
+    "response": {
+      "body": "org.springframework.security.access.AccessDeniedException: Access is denied"
+    }
+  },
+  {
+    "name": "CRS 952110-6: java.lang.NullPointerException",
+    "method": "POST",
+    "uri": "/reflect",
+    "version": "HTTP/1.1",
+    "headers": [
+      [
+        "Host",
+        "localhost"
+      ],
+      [
+        "User-Agent",
+        "OWASP CRS test agent"
+      ],
+      [
+        "Accept",
+        "text/xml,application/xml,application/xhtml+xml,text/html;q=0.9,text/plain;q=0.8,image/png,*/*;q=0.5"
+      ],
+      [
+        "Accept-Encoding",
+        "gzip,deflate"
+      ],
+      [
+        "Accept-Language",
+        "en-us,en;q=0.5"
+      ],
+      [
+        "Content-Type",
+        "application/json"
+      ],
+      [
+        "Connection",
+        "close"
+      ],
+      [
+        "Content-Length",
+        "42"
+      ]
+    ],
+    "body": "{\"body\": \"java.lang.NullPointerException\"}",
+    "expect_ids": [
+      952110
+    ],
+    "response": {
+      "body": "java.lang.NullPointerException"
+    }
+  },
+  {
+    "name": "CRS 952110-7: com.fasterxml.jackson.databind.JsonMappingException",
+    "method": "POST",
+    "uri": "/reflect",
+    "version": "HTTP/1.1",
+    "headers": [
+      [
+        "Host",
+        "localhost"
+      ],
+      [
+        "User-Agent",
+        "OWASP CRS test agent"
+      ],
+      [
+        "Accept",
+        "text/xml,application/xml,application/xhtml+xml,text/html;q=0.9,text/plain;q=0.8,image/png,*/*;q=0.5"
+      ],
+      [
+        "Accept-Encoding",
+        "gzip,deflate"
+      ],
+      [
+        "Accept-Language",
+        "en-us,en;q=0.5"
+      ],
+      [
+        "Content-Type",
+        "application/json"
+      ],
+      [
+        "Connection",
+        "close"
+      ],
+      [
+        "Content-Length",
+        "150"
+      ]
+    ],
+    "body": "{\"body\": \"com.fasterxml.jackson.databind.JsonMappingException: Unexpected character ('}' (code 125)): was expecting double-quote to start field name\"}",
+    "expect_ids": [
+      952110
+    ],
+    "response": {
+      "body": "com.fasterxml.jackson.databind.JsonMappingException: Unexpected character ('}' (code 125)): was expecting double-quote to start field name"
+    }
+  },
+  {
+    "name": "CRS 952110-8: org.apache.jasper.JasperException",
+    "method": "POST",
+    "uri": "/reflect",
+    "version": "HTTP/1.1",
+    "headers": [
+      [
+        "Host",
+        "localhost"
+      ],
+      [
+        "User-Agent",
+        "OWASP CRS test agent"
+      ],
+      [
+        "Accept",
+        "text/xml,application/xml,application/xhtml+xml,text/html;q=0.9,text/plain;q=0.8,image/png,*/*;q=0.5"
+      ],
+      [
+        "Accept-Encoding",
+        "gzip,deflate"
+      ],
+      [
+        "Accept-Language",
+        "en-us,en;q=0.5"
+      ],
+      [
+        "Content-Type",
+        "application/json"
+      ],
+      [
+        "Connection",
+        "close"
+      ],
+      [
+        "Content-Length",
+        "78"
+      ]
+    ],
+    "body": "{\"body\": \"org.apache.jasper.JasperException: Unable to compile class for JSP\"}",
+    "expect_ids": [
+      952110
+    ],
+    "response": {
+      "body": "org.apache.jasper.JasperException: Unable to compile class for JSP"
+    }
+  },
+  {
+    "name": "CRS 952110-9: org.apache.catalina.LifecycleException",
+    "method": "POST",
+    "uri": "/reflect",
+    "version": "HTTP/1.1",
+    "headers": [
+      [
+        "Host",
+        "localhost"
+      ],
+      [
+        "User-Agent",
+        "OWASP CRS test agent"
+      ],
+      [
+        "Accept",
+        "text/xml,application/xml,application/xhtml+xml,text/html;q=0.9,text/plain;q=0.8,image/png,*/*;q=0.5"
+      ],
+      [
+        "Accept-Encoding",
+        "gzip,deflate"
+      ],
+      [
+        "Accept-Language",
+        "en-us,en;q=0.5"
+      ],
+      [
+        "Content-Type",
+        "application/json"
+      ],
+      [
+        "Connection",
+        "close"
+      ],
+      [
+        "Content-Length",
+        "104"
+      ]
+    ],
+    "body": "{\"body\": \"org.apache.catalina.LifecycleException: Failed to start component [StandardEngine[Catalina]]\"}",
+    "expect_ids": [
+      952110
+    ],
+    "response": {
+      "body": "org.apache.catalina.LifecycleException: Failed to start component [StandardEngine[Catalina]]"
+    }
+  },
+  {
+    "name": "CRS 952110-10: False Positive matching 'at com'",
+    "method": "POST",
+    "uri": "/reflect",
+    "version": "HTTP/1.1",
+    "headers": [
+      [
+        "Host",
+        "localhost"
+      ],
+      [
+        "User-Agent",
+        "OWASP CRS test agent"
+      ],
+      [
+        "Accept",
+        "text/xml,application/xml,application/xhtml+xml,text/html;q=0.9,text/plain;q=0.8,image/png,*/*;q=0.5"
+      ],
+      [
+        "Accept-Encoding",
+        "gzip,deflate"
+      ],
+      [
+        "Accept-Language",
+        "en-us,en;q=0.5"
+      ],
+      [
+        "Content-Type",
+        "application/json"
+      ],
+      [
+        "Connection",
+        "close"
+      ],
+      [
+        "Content-Length",
+        "91"
+      ]
+    ],
+    "body": "{\"body\": \"Clicking on the date/time link will take you to that comment on your live site.\"}",
+    "no_expect_ids": [
+      952110
+    ],
+    "response": {
+      "body": "Clicking on the date/time link will take you to that comment on your live site."
+    }
+  }
+]

@@ -55,8 +55,10 @@ const (
 	DefaultMaxWait           = 10 * time.Second
 )
 
-// DefaultResponseTypes are the response types whose body is copied (T4).
-var DefaultResponseTypes = []string{"text/plain", "text/html", "text/xml"}
+// DefaultResponseTypes are the response types whose body is copied: T4's,
+// and JSON since the response rules (B5 of
+// docs/engine/development-plan-response-rules.md), as APIs answer in it.
+var DefaultResponseTypes = []string{"text/plain", "text/html", "text/xml", "application/json"}
 
 // maxSocketPath is the longest socket path Linux allows.
 const maxSocketPath = 107

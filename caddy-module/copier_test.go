@@ -312,7 +312,8 @@ func TestResponseBody(t *testing.T) {
 		{"text", "text/plain", "hello world", "hello", "", ""},
 		{"html with charset, any case", "Text/HTML; charset=UTF-8", "<p>hi</p>", "<p>hi", "", ""},
 		{"image", "image/png", "\x89PNG....", "", copyframe.NoteTypeNotCopied, ""},
-		{"json", "application/json", `{"a":1}`, "", copyframe.NoteTypeNotCopied, ""},
+		{"json, since the response rules", "application/json", `{"a":1}`, `{"a":`, "", ""},
+		{"javascript", "application/javascript", `var a=1`, "", copyframe.NoteTypeNotCopied, ""},
 		{"sniffed", "-", "<html><body>x</body></html>", "<html", "", "text/html; charset=utf-8"},
 		{"empty", "image/png", "", "", "", ""},
 	} {

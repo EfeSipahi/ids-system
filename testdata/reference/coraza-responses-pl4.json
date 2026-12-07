@@ -1,0 +1,6602 @@
+{
+  "engine": "coraza v3.8.1",
+  "paranoia_level": 4,
+  "removed_rules": [],
+  "skipped_target_updates": [],
+  "results": [
+    {
+      "source": "responses",
+      "index": 1,
+      "name": "An Oracle error in a plain page",
+      "matches": [
+        {
+          "rule_id": 901340,
+          "variables": [
+            "REQBODY_PROCESSOR"
+          ]
+        },
+        {
+          "rule_id": 920320,
+          "variables": [
+            "REQUEST_HEADERS:user-agent"
+          ]
+        },
+        {
+          "rule_id": 932350,
+          "variables": [
+            "ARGS_NAMES:id"
+          ]
+        },
+        {
+          "rule_id": 949110,
+          "variables": [
+            "TX:blocking_inbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 950100,
+          "variables": [
+            "RESPONSE_STATUS"
+          ]
+        },
+        {
+          "rule_id": 951120,
+          "variables": [
+            "RESPONSE_BODY"
+          ]
+        },
+        {
+          "rule_id": 952110,
+          "variables": [
+            "RESPONSE_BODY"
+          ]
+        },
+        {
+          "rule_id": 959100,
+          "variables": [
+            "TX:blocking_outbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 980170,
+          "variables": [
+            "UNKNOWN"
+          ]
+        }
+      ],
+      "score": 7,
+      "outbound_score": 13
+    },
+    {
+      "source": "responses",
+      "index": 2,
+      "name": "An Oracle error, gzip",
+      "matches": [
+        {
+          "rule_id": 901340,
+          "variables": [
+            "REQBODY_PROCESSOR"
+          ]
+        },
+        {
+          "rule_id": 920320,
+          "variables": [
+            "REQUEST_HEADERS:user-agent"
+          ]
+        },
+        {
+          "rule_id": 932350,
+          "variables": [
+            "ARGS_NAMES:id"
+          ]
+        },
+        {
+          "rule_id": 949110,
+          "variables": [
+            "TX:blocking_inbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 951120,
+          "variables": [
+            "RESPONSE_BODY"
+          ]
+        },
+        {
+          "rule_id": 952110,
+          "variables": [
+            "RESPONSE_BODY"
+          ]
+        },
+        {
+          "rule_id": 959100,
+          "variables": [
+            "TX:blocking_outbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 980170,
+          "variables": [
+            "UNKNOWN"
+          ]
+        }
+      ],
+      "score": 7,
+      "outbound_score": 9
+    },
+    {
+      "source": "responses",
+      "index": 3,
+      "name": "A directory listing, gzip",
+      "matches": [
+        {
+          "rule_id": 901340,
+          "variables": [
+            "REQBODY_PROCESSOR"
+          ]
+        },
+        {
+          "rule_id": 920320,
+          "variables": [
+            "REQUEST_HEADERS:user-agent"
+          ]
+        },
+        {
+          "rule_id": 950130,
+          "variables": [
+            "RESPONSE_BODY"
+          ]
+        },
+        {
+          "rule_id": 959100,
+          "variables": [
+            "TX:blocking_outbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 980170,
+          "variables": [
+            "UNKNOWN"
+          ]
+        }
+      ],
+      "score": 0,
+      "outbound_score": 4
+    },
+    {
+      "source": "responses",
+      "index": 4,
+      "name": "A normal page, gzip",
+      "matches": [
+        {
+          "rule_id": 901340,
+          "variables": [
+            "REQBODY_PROCESSOR"
+          ]
+        },
+        {
+          "rule_id": 920320,
+          "variables": [
+            "REQUEST_HEADERS:user-agent"
+          ]
+        },
+        {
+          "rule_id": 980170,
+          "variables": [
+            "UNKNOWN"
+          ]
+        }
+      ],
+      "score": 0
+    },
+    {
+      "source": "responses",
+      "index": 5,
+      "name": "An Oracle error, deflate",
+      "matches": [
+        {
+          "rule_id": 901340,
+          "variables": [
+            "REQBODY_PROCESSOR"
+          ]
+        },
+        {
+          "rule_id": 920320,
+          "variables": [
+            "REQUEST_HEADERS:user-agent"
+          ]
+        },
+        {
+          "rule_id": 932350,
+          "variables": [
+            "ARGS_NAMES:id"
+          ]
+        },
+        {
+          "rule_id": 949110,
+          "variables": [
+            "TX:blocking_inbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 951120,
+          "variables": [
+            "RESPONSE_BODY"
+          ]
+        },
+        {
+          "rule_id": 952110,
+          "variables": [
+            "RESPONSE_BODY"
+          ]
+        },
+        {
+          "rule_id": 959100,
+          "variables": [
+            "TX:blocking_outbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 980170,
+          "variables": [
+            "UNKNOWN"
+          ]
+        }
+      ],
+      "score": 7,
+      "outbound_score": 9
+    },
+    {
+      "source": "responses",
+      "index": 6,
+      "name": "A directory listing, deflate",
+      "matches": [
+        {
+          "rule_id": 901340,
+          "variables": [
+            "REQBODY_PROCESSOR"
+          ]
+        },
+        {
+          "rule_id": 920320,
+          "variables": [
+            "REQUEST_HEADERS:user-agent"
+          ]
+        },
+        {
+          "rule_id": 950130,
+          "variables": [
+            "RESPONSE_BODY"
+          ]
+        },
+        {
+          "rule_id": 959100,
+          "variables": [
+            "TX:blocking_outbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 980170,
+          "variables": [
+            "UNKNOWN"
+          ]
+        }
+      ],
+      "score": 0,
+      "outbound_score": 4
+    },
+    {
+      "source": "responses",
+      "index": 7,
+      "name": "A normal page, deflate",
+      "matches": [
+        {
+          "rule_id": 901340,
+          "variables": [
+            "REQBODY_PROCESSOR"
+          ]
+        },
+        {
+          "rule_id": 920320,
+          "variables": [
+            "REQUEST_HEADERS:user-agent"
+          ]
+        },
+        {
+          "rule_id": 980170,
+          "variables": [
+            "UNKNOWN"
+          ]
+        }
+      ],
+      "score": 0
+    },
+    {
+      "source": "responses",
+      "index": 8,
+      "name": "An Oracle error, br",
+      "matches": [
+        {
+          "rule_id": 901340,
+          "variables": [
+            "REQBODY_PROCESSOR"
+          ]
+        },
+        {
+          "rule_id": 920320,
+          "variables": [
+            "REQUEST_HEADERS:user-agent"
+          ]
+        },
+        {
+          "rule_id": 932350,
+          "variables": [
+            "ARGS_NAMES:id"
+          ]
+        },
+        {
+          "rule_id": 949110,
+          "variables": [
+            "TX:blocking_inbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 951120,
+          "variables": [
+            "RESPONSE_BODY"
+          ]
+        },
+        {
+          "rule_id": 952110,
+          "variables": [
+            "RESPONSE_BODY"
+          ]
+        },
+        {
+          "rule_id": 959100,
+          "variables": [
+            "TX:blocking_outbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 980170,
+          "variables": [
+            "UNKNOWN"
+          ]
+        }
+      ],
+      "score": 7,
+      "outbound_score": 9
+    },
+    {
+      "source": "responses",
+      "index": 9,
+      "name": "A directory listing, br",
+      "matches": [
+        {
+          "rule_id": 901340,
+          "variables": [
+            "REQBODY_PROCESSOR"
+          ]
+        },
+        {
+          "rule_id": 920320,
+          "variables": [
+            "REQUEST_HEADERS:user-agent"
+          ]
+        },
+        {
+          "rule_id": 950130,
+          "variables": [
+            "RESPONSE_BODY"
+          ]
+        },
+        {
+          "rule_id": 959100,
+          "variables": [
+            "TX:blocking_outbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 980170,
+          "variables": [
+            "UNKNOWN"
+          ]
+        }
+      ],
+      "score": 0,
+      "outbound_score": 4
+    },
+    {
+      "source": "responses",
+      "index": 10,
+      "name": "A normal page, br",
+      "matches": [
+        {
+          "rule_id": 901340,
+          "variables": [
+            "REQBODY_PROCESSOR"
+          ]
+        },
+        {
+          "rule_id": 920320,
+          "variables": [
+            "REQUEST_HEADERS:user-agent"
+          ]
+        },
+        {
+          "rule_id": 980170,
+          "variables": [
+            "UNKNOWN"
+          ]
+        }
+      ],
+      "score": 0
+    },
+    {
+      "source": "responses",
+      "index": 11,
+      "name": "An Oracle error, zstd",
+      "matches": [
+        {
+          "rule_id": 901340,
+          "variables": [
+            "REQBODY_PROCESSOR"
+          ]
+        },
+        {
+          "rule_id": 920320,
+          "variables": [
+            "REQUEST_HEADERS:user-agent"
+          ]
+        },
+        {
+          "rule_id": 932350,
+          "variables": [
+            "ARGS_NAMES:id"
+          ]
+        },
+        {
+          "rule_id": 949110,
+          "variables": [
+            "TX:blocking_inbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 951120,
+          "variables": [
+            "RESPONSE_BODY"
+          ]
+        },
+        {
+          "rule_id": 952110,
+          "variables": [
+            "RESPONSE_BODY"
+          ]
+        },
+        {
+          "rule_id": 959100,
+          "variables": [
+            "TX:blocking_outbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 980170,
+          "variables": [
+            "UNKNOWN"
+          ]
+        }
+      ],
+      "score": 7,
+      "outbound_score": 9
+    },
+    {
+      "source": "responses",
+      "index": 12,
+      "name": "A directory listing, zstd",
+      "matches": [
+        {
+          "rule_id": 901340,
+          "variables": [
+            "REQBODY_PROCESSOR"
+          ]
+        },
+        {
+          "rule_id": 920320,
+          "variables": [
+            "REQUEST_HEADERS:user-agent"
+          ]
+        },
+        {
+          "rule_id": 950130,
+          "variables": [
+            "RESPONSE_BODY"
+          ]
+        },
+        {
+          "rule_id": 959100,
+          "variables": [
+            "TX:blocking_outbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 980170,
+          "variables": [
+            "UNKNOWN"
+          ]
+        }
+      ],
+      "score": 0,
+      "outbound_score": 4
+    },
+    {
+      "source": "responses",
+      "index": 13,
+      "name": "A normal page, zstd",
+      "matches": [
+        {
+          "rule_id": 901340,
+          "variables": [
+            "REQBODY_PROCESSOR"
+          ]
+        },
+        {
+          "rule_id": 920320,
+          "variables": [
+            "REQUEST_HEADERS:user-agent"
+          ]
+        },
+        {
+          "rule_id": 980170,
+          "variables": [
+            "UNKNOWN"
+          ]
+        }
+      ],
+      "score": 0
+    },
+    {
+      "source": "responses",
+      "index": 14,
+      "name": "An Oracle error in an encoding the IDS does not know",
+      "matches": [
+        {
+          "rule_id": 901340,
+          "variables": [
+            "REQBODY_PROCESSOR"
+          ]
+        },
+        {
+          "rule_id": 920320,
+          "variables": [
+            "REQUEST_HEADERS:user-agent"
+          ]
+        },
+        {
+          "rule_id": 932350,
+          "variables": [
+            "ARGS_NAMES:id"
+          ]
+        },
+        {
+          "rule_id": 949110,
+          "variables": [
+            "TX:blocking_inbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 980170,
+          "variables": [
+            "UNKNOWN"
+          ]
+        }
+      ],
+      "score": 7
+    },
+    {
+      "source": "responses",
+      "index": 15,
+      "name": "An Oracle error said to be gzip, but not",
+      "matches": [
+        {
+          "rule_id": 901340,
+          "variables": [
+            "REQBODY_PROCESSOR"
+          ]
+        },
+        {
+          "rule_id": 920320,
+          "variables": [
+            "REQUEST_HEADERS:user-agent"
+          ]
+        },
+        {
+          "rule_id": 932350,
+          "variables": [
+            "ARGS_NAMES:id"
+          ]
+        },
+        {
+          "rule_id": 949110,
+          "variables": [
+            "TX:blocking_inbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 980170,
+          "variables": [
+            "UNKNOWN"
+          ]
+        }
+      ],
+      "score": 7
+    },
+    {
+      "source": "responses",
+      "index": 16,
+      "name": "An Oracle error after 560,000 bytes, gzip",
+      "matches": [
+        {
+          "rule_id": 901340,
+          "variables": [
+            "REQBODY_PROCESSOR"
+          ]
+        },
+        {
+          "rule_id": 920320,
+          "variables": [
+            "REQUEST_HEADERS:user-agent"
+          ]
+        },
+        {
+          "rule_id": 980170,
+          "variables": [
+            "UNKNOWN"
+          ]
+        }
+      ],
+      "score": 0
+    },
+    {
+      "source": "responses",
+      "index": 17,
+      "name": "An Oracle error before 560,000 bytes, gzip",
+      "matches": [
+        {
+          "rule_id": 901340,
+          "variables": [
+            "REQBODY_PROCESSOR"
+          ]
+        },
+        {
+          "rule_id": 920320,
+          "variables": [
+            "REQUEST_HEADERS:user-agent"
+          ]
+        },
+        {
+          "rule_id": 951120,
+          "variables": [
+            "RESPONSE_BODY"
+          ]
+        },
+        {
+          "rule_id": 952110,
+          "variables": [
+            "RESPONSE_BODY"
+          ]
+        },
+        {
+          "rule_id": 959100,
+          "variables": [
+            "TX:blocking_outbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 980170,
+          "variables": [
+            "UNKNOWN"
+          ]
+        }
+      ],
+      "score": 0,
+      "outbound_score": 9
+    },
+    {
+      "source": "950020",
+      "index": 1,
+      "name": "CRS 950020-1: Compression should disable response body rules",
+      "matches": [
+        {
+          "rule_id": 920273,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 949110,
+          "variables": [
+            "TX:blocking_inbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 980170,
+          "variables": [
+            "UNKNOWN"
+          ]
+        }
+      ],
+      "score": 5
+    },
+    {
+      "source": "950020",
+      "index": 2,
+      "name": "CRS 950020-2: Compression should NOT disable response headers rules",
+      "matches": [
+        {
+          "rule_id": 950100,
+          "variables": [
+            "RESPONSE_STATUS"
+          ]
+        },
+        {
+          "rule_id": 959100,
+          "variables": [
+            "TX:blocking_outbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 980170,
+          "variables": [
+            "UNKNOWN"
+          ]
+        }
+      ],
+      "score": 0,
+      "outbound_score": 4
+    },
+    {
+      "source": "950100",
+      "index": 1,
+      "name": "CRS 950100-1: Response status 500 should trigger the rule",
+      "matches": [
+        {
+          "rule_id": 950100,
+          "variables": [
+            "RESPONSE_STATUS"
+          ]
+        },
+        {
+          "rule_id": 959100,
+          "variables": [
+            "TX:blocking_outbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 980170,
+          "variables": [
+            "UNKNOWN"
+          ]
+        }
+      ],
+      "score": 0,
+      "outbound_score": 4
+    },
+    {
+      "source": "950100",
+      "index": 2,
+      "name": "CRS 950100-2: Response status 404 should NOT trigger the rule",
+      "matches": [],
+      "score": 0
+    },
+    {
+      "source": "950100",
+      "index": 3,
+      "name": "CRS 950100-3: Response status 200 should NOT trigger the rule",
+      "matches": [],
+      "score": 0
+    },
+    {
+      "source": "950150",
+      "index": 1,
+      "name": "CRS 950150-1: ASP.NET ViewStateException",
+      "matches": [
+        {
+          "rule_id": 920273,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 949110,
+          "variables": [
+            "TX:blocking_inbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 950150,
+          "variables": [
+            "RESPONSE_BODY"
+          ]
+        },
+        {
+          "rule_id": 959100,
+          "variables": [
+            "TX:blocking_outbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 980170,
+          "variables": [
+            "UNKNOWN"
+          ]
+        }
+      ],
+      "score": 5,
+      "outbound_score": 4
+    },
+    {
+      "source": "950150",
+      "index": 2,
+      "name": "CRS 950150-2: ASP.NET HttpRequestValidationException",
+      "matches": [
+        {
+          "rule_id": 920273,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 949110,
+          "variables": [
+            "TX:blocking_inbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 950150,
+          "variables": [
+            "RESPONSE_BODY"
+          ]
+        },
+        {
+          "rule_id": 959100,
+          "variables": [
+            "TX:blocking_outbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 980170,
+          "variables": [
+            "UNKNOWN"
+          ]
+        }
+      ],
+      "score": 5,
+      "outbound_score": 4
+    },
+    {
+      "source": "950150",
+      "index": 3,
+      "name": "CRS 950150-3: ASP.NET HttpCompileException",
+      "matches": [
+        {
+          "rule_id": 920273,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 949110,
+          "variables": [
+            "TX:blocking_inbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 950150,
+          "variables": [
+            "RESPONSE_BODY"
+          ]
+        },
+        {
+          "rule_id": 959100,
+          "variables": [
+            "TX:blocking_outbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 980170,
+          "variables": [
+            "UNKNOWN"
+          ]
+        }
+      ],
+      "score": 5,
+      "outbound_score": 4
+    },
+    {
+      "source": "950150",
+      "index": 4,
+      "name": "CRS 950150-4: ASP.NET HttpParseException",
+      "matches": [
+        {
+          "rule_id": 920273,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 949110,
+          "variables": [
+            "TX:blocking_inbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 950150,
+          "variables": [
+            "RESPONSE_BODY"
+          ]
+        },
+        {
+          "rule_id": 959100,
+          "variables": [
+            "TX:blocking_outbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 980170,
+          "variables": [
+            "UNKNOWN"
+          ]
+        }
+      ],
+      "score": 5,
+      "outbound_score": 4
+    },
+    {
+      "source": "950150",
+      "index": 5,
+      "name": "CRS 950150-5: ASP.NET HttpUnhandledException",
+      "matches": [
+        {
+          "rule_id": 920273,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 949110,
+          "variables": [
+            "TX:blocking_inbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 950150,
+          "variables": [
+            "RESPONSE_BODY"
+          ]
+        },
+        {
+          "rule_id": 959100,
+          "variables": [
+            "TX:blocking_outbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 980170,
+          "variables": [
+            "UNKNOWN"
+          ]
+        }
+      ],
+      "score": 5,
+      "outbound_score": 4
+    },
+    {
+      "source": "950150",
+      "index": 6,
+      "name": "CRS 950150-6: ASP.NET HttpRequestWrapper",
+      "matches": [
+        {
+          "rule_id": 920273,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 949110,
+          "variables": [
+            "TX:blocking_inbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 950150,
+          "variables": [
+            "RESPONSE_BODY"
+          ]
+        },
+        {
+          "rule_id": 959100,
+          "variables": [
+            "TX:blocking_outbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 980170,
+          "variables": [
+            "UNKNOWN"
+          ]
+        }
+      ],
+      "score": 5,
+      "outbound_score": 4
+    },
+    {
+      "source": "950150",
+      "index": 7,
+      "name": "CRS 950150-7: ASP.NET HttpServerUtilityWrapper",
+      "matches": [
+        {
+          "rule_id": 920273,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 949110,
+          "variables": [
+            "TX:blocking_inbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 950150,
+          "variables": [
+            "RESPONSE_BODY"
+          ]
+        },
+        {
+          "rule_id": 959100,
+          "variables": [
+            "TX:blocking_outbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 980170,
+          "variables": [
+            "UNKNOWN"
+          ]
+        }
+      ],
+      "score": 5,
+      "outbound_score": 4
+    },
+    {
+      "source": "950150",
+      "index": 8,
+      "name": "CRS 950150-8: ASP.NET HttpSessionStateWrapper",
+      "matches": [
+        {
+          "rule_id": 920273,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 949110,
+          "variables": [
+            "TX:blocking_inbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 950150,
+          "variables": [
+            "RESPONSE_BODY"
+          ]
+        },
+        {
+          "rule_id": 959100,
+          "variables": [
+            "TX:blocking_outbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 980170,
+          "variables": [
+            "UNKNOWN"
+          ]
+        }
+      ],
+      "score": 5,
+      "outbound_score": 4
+    },
+    {
+      "source": "950150",
+      "index": 9,
+      "name": "CRS 950150-9: ASP.NET HttpStaticObjectsCollectionWrapper",
+      "matches": [
+        {
+          "rule_id": 920273,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 949110,
+          "variables": [
+            "TX:blocking_inbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 950150,
+          "variables": [
+            "RESPONSE_BODY"
+          ]
+        },
+        {
+          "rule_id": 959100,
+          "variables": [
+            "TX:blocking_outbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 980170,
+          "variables": [
+            "UNKNOWN"
+          ]
+        }
+      ],
+      "score": 5,
+      "outbound_score": 4
+    },
+    {
+      "source": "951110",
+      "index": 1,
+      "name": "CRS 951110-1: Matching Microsoft Access SQL Information Leakage",
+      "matches": [
+        {
+          "rule_id": 920273,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 932240,
+          "variables": [
+            "MATCHED_VARS:ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942430,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942431,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942460,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942432,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 949110,
+          "variables": [
+            "TX:blocking_inbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 951110,
+          "variables": [
+            "RESPONSE_BODY"
+          ]
+        },
+        {
+          "rule_id": 951220,
+          "variables": [
+            "RESPONSE_BODY"
+          ]
+        },
+        {
+          "rule_id": 959100,
+          "variables": [
+            "TX:blocking_outbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 980170,
+          "variables": [
+            "UNKNOWN"
+          ]
+        }
+      ],
+      "score": 22,
+      "outbound_score": 10
+    },
+    {
+      "source": "951120",
+      "index": 1,
+      "name": "CRS 951120-1: Matching Oracle SQL Information Leakage",
+      "matches": [
+        {
+          "rule_id": 920273,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 932240,
+          "variables": [
+            "MATCHED_VARS:ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942431,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942432,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 949110,
+          "variables": [
+            "TX:blocking_inbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 951120,
+          "variables": [
+            "RESPONSE_BODY"
+          ]
+        },
+        {
+          "rule_id": 951220,
+          "variables": [
+            "RESPONSE_BODY"
+          ]
+        },
+        {
+          "rule_id": 959100,
+          "variables": [
+            "TX:blocking_outbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 980170,
+          "variables": [
+            "UNKNOWN"
+          ]
+        }
+      ],
+      "score": 16,
+      "outbound_score": 10
+    },
+    {
+      "source": "951130",
+      "index": 1,
+      "name": "CRS 951130-1: Matching DB2 SQL Information Leakage",
+      "matches": [
+        {
+          "rule_id": 920273,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 932240,
+          "variables": [
+            "MATCHED_VARS:ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942431,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942432,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 949110,
+          "variables": [
+            "TX:blocking_inbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 951130,
+          "variables": [
+            "RESPONSE_BODY"
+          ]
+        },
+        {
+          "rule_id": 951220,
+          "variables": [
+            "RESPONSE_BODY"
+          ]
+        },
+        {
+          "rule_id": 959100,
+          "variables": [
+            "TX:blocking_outbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 980170,
+          "variables": [
+            "UNKNOWN"
+          ]
+        }
+      ],
+      "score": 16,
+      "outbound_score": 10
+    },
+    {
+      "source": "951140",
+      "index": 1,
+      "name": "CRS 951140-1: Matching EMC SQL Information Leakage",
+      "matches": [
+        {
+          "rule_id": 920273,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 932200,
+          "variables": [
+            "MATCHED_VARS:ARGS:json.body",
+            "MATCHED_VARS:MATCHED_VARS:ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 932240,
+          "variables": [
+            "MATCHED_VARS:ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942200,
+          "variables": [
+            "MATCHED_VARS:ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942480,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942430,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942431,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942460,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942432,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 949110,
+          "variables": [
+            "TX:blocking_inbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 951140,
+          "variables": [
+            "RESPONSE_BODY"
+          ]
+        },
+        {
+          "rule_id": 951220,
+          "variables": [
+            "RESPONSE_BODY"
+          ]
+        },
+        {
+          "rule_id": 959100,
+          "variables": [
+            "TX:blocking_outbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 980170,
+          "variables": [
+            "UNKNOWN"
+          ]
+        }
+      ],
+      "score": 42,
+      "outbound_score": 10
+    },
+    {
+      "source": "951150",
+      "index": 1,
+      "name": "CRS 951150-1: Matching firebird SQL Information Leakage",
+      "matches": [
+        {
+          "rule_id": 920273,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 932240,
+          "variables": [
+            "MATCHED_VARS:ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942431,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942432,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 949110,
+          "variables": [
+            "TX:blocking_inbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 951150,
+          "variables": [
+            "RESPONSE_BODY"
+          ]
+        },
+        {
+          "rule_id": 951220,
+          "variables": [
+            "RESPONSE_BODY"
+          ]
+        },
+        {
+          "rule_id": 959100,
+          "variables": [
+            "TX:blocking_outbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 980170,
+          "variables": [
+            "UNKNOWN"
+          ]
+        }
+      ],
+      "score": 16,
+      "outbound_score": 10
+    },
+    {
+      "source": "951160",
+      "index": 1,
+      "name": "CRS 951160-1: Matching Frontbase SQL Information Leakage",
+      "matches": [
+        {
+          "rule_id": 920273,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 932231,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 932200,
+          "variables": [
+            "MATCHED_VARS:ARGS:json.body",
+            "MATCHED_VARS:MATCHED_VARS:ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 932240,
+          "variables": [
+            "MATCHED_VARS:ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942120,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942131,
+          "variables": [
+            "TX:1"
+          ]
+        },
+        {
+          "rule_id": 942180,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942200,
+          "variables": [
+            "MATCHED_VARS:ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942480,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942430,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942490,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942431,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942460,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942511,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942530,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942432,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 949110,
+          "variables": [
+            "TX:blocking_inbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 951160,
+          "variables": [
+            "RESPONSE_BODY"
+          ]
+        },
+        {
+          "rule_id": 951220,
+          "variables": [
+            "RESPONSE_BODY"
+          ]
+        },
+        {
+          "rule_id": 959100,
+          "variables": [
+            "TX:blocking_outbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 980170,
+          "variables": [
+            "UNKNOWN"
+          ]
+        }
+      ],
+      "score": 77,
+      "outbound_score": 10
+    },
+    {
+      "source": "951170",
+      "index": 1,
+      "name": "CRS 951170-1: Matching hsqldb SQL Information Leakage",
+      "matches": [
+        {
+          "rule_id": 920273,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 932240,
+          "variables": [
+            "MATCHED_VARS:ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942431,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942432,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 949110,
+          "variables": [
+            "TX:blocking_inbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 951170,
+          "variables": [
+            "RESPONSE_BODY"
+          ]
+        },
+        {
+          "rule_id": 951220,
+          "variables": [
+            "RESPONSE_BODY"
+          ]
+        },
+        {
+          "rule_id": 952110,
+          "variables": [
+            "RESPONSE_BODY"
+          ]
+        },
+        {
+          "rule_id": 959100,
+          "variables": [
+            "TX:blocking_outbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 980170,
+          "variables": [
+            "UNKNOWN"
+          ]
+        }
+      ],
+      "score": 16,
+      "outbound_score": 14
+    },
+    {
+      "source": "951180",
+      "index": 1,
+      "name": "CRS 951180-1: Matching informix SQL Information Leakage",
+      "matches": [
+        {
+          "rule_id": 920273,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 932240,
+          "variables": [
+            "MATCHED_VARS:ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942431,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942432,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 949110,
+          "variables": [
+            "TX:blocking_inbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 951120,
+          "variables": [
+            "RESPONSE_BODY"
+          ]
+        },
+        {
+          "rule_id": 951180,
+          "variables": [
+            "RESPONSE_BODY"
+          ]
+        },
+        {
+          "rule_id": 951220,
+          "variables": [
+            "RESPONSE_BODY"
+          ]
+        },
+        {
+          "rule_id": 952110,
+          "variables": [
+            "RESPONSE_BODY"
+          ]
+        },
+        {
+          "rule_id": 959100,
+          "variables": [
+            "TX:blocking_outbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 980170,
+          "variables": [
+            "UNKNOWN"
+          ]
+        }
+      ],
+      "score": 16,
+      "outbound_score": 19
+    },
+    {
+      "source": "951190",
+      "index": 1,
+      "name": "CRS 951190-1: Matching ingres SQL Information Leakage",
+      "matches": [
+        {
+          "rule_id": 920273,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 932200,
+          "variables": [
+            "MATCHED_VARS:ARGS:json.body",
+            "MATCHED_VARS:MATCHED_VARS:ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 932240,
+          "variables": [
+            "MATCHED_VARS:ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 933211,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942430,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942431,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942460,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942432,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 949110,
+          "variables": [
+            "TX:blocking_inbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 951190,
+          "variables": [
+            "RESPONSE_BODY"
+          ]
+        },
+        {
+          "rule_id": 951220,
+          "variables": [
+            "RESPONSE_BODY"
+          ]
+        },
+        {
+          "rule_id": 953100,
+          "variables": [
+            "RESPONSE_BODY"
+          ]
+        },
+        {
+          "rule_id": 959100,
+          "variables": [
+            "TX:blocking_outbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 980170,
+          "variables": [
+            "UNKNOWN"
+          ]
+        }
+      ],
+      "score": 37,
+      "outbound_score": 14
+    },
+    {
+      "source": "951200",
+      "index": 1,
+      "name": "CRS 951200-1: Matching interbase SQL Information Leakage",
+      "matches": [
+        {
+          "rule_id": 920273,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 932200,
+          "variables": [
+            "MATCHED_VARS:ARGS:json.body",
+            "MATCHED_VARS:MATCHED_VARS:ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 932240,
+          "variables": [
+            "MATCHED_VARS:ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 932236,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942180,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942200,
+          "variables": [
+            "MATCHED_VARS:ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942330,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942340,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942370,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942400,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942480,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942430,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942520,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942490,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942431,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942460,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942511,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942432,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 949110,
+          "variables": [
+            "TX:blocking_inbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 951200,
+          "variables": [
+            "RESPONSE_BODY"
+          ]
+        },
+        {
+          "rule_id": 951220,
+          "variables": [
+            "RESPONSE_BODY"
+          ]
+        },
+        {
+          "rule_id": 959100,
+          "variables": [
+            "TX:blocking_outbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 980170,
+          "variables": [
+            "UNKNOWN"
+          ]
+        }
+      ],
+      "score": 87,
+      "outbound_score": 10
+    },
+    {
+      "source": "951210",
+      "index": 1,
+      "name": "CRS 951210-1: Matching maxDB SQL Information Leakage",
+      "matches": [
+        {
+          "rule_id": 920273,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 932240,
+          "variables": [
+            "MATCHED_VARS:ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942430,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942431,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942460,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942432,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 949110,
+          "variables": [
+            "TX:blocking_inbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 951210,
+          "variables": [
+            "RESPONSE_BODY"
+          ]
+        },
+        {
+          "rule_id": 951220,
+          "variables": [
+            "RESPONSE_BODY"
+          ]
+        },
+        {
+          "rule_id": 959100,
+          "variables": [
+            "TX:blocking_outbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 980170,
+          "variables": [
+            "UNKNOWN"
+          ]
+        }
+      ],
+      "score": 22,
+      "outbound_score": 10
+    },
+    {
+      "source": "951210",
+      "index": 2,
+      "name": "CRS 951210-2: Matching maxDB SQL Information Leakage with double colon syntax",
+      "matches": [
+        {
+          "rule_id": 920273,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 932240,
+          "variables": [
+            "MATCHED_VARS:ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942430,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942431,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942460,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942432,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 949110,
+          "variables": [
+            "TX:blocking_inbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 951210,
+          "variables": [
+            "RESPONSE_BODY"
+          ]
+        },
+        {
+          "rule_id": 951220,
+          "variables": [
+            "RESPONSE_BODY"
+          ]
+        },
+        {
+          "rule_id": 959100,
+          "variables": [
+            "TX:blocking_outbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 980170,
+          "variables": [
+            "UNKNOWN"
+          ]
+        }
+      ],
+      "score": 22,
+      "outbound_score": 10
+    },
+    {
+      "source": "951220",
+      "index": 1,
+      "name": "CRS 951220-1: Matching mssql SQL Information Leakage",
+      "matches": [
+        {
+          "rule_id": 920273,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 932200,
+          "variables": [
+            "MATCHED_VARS:ARGS:json.body",
+            "MATCHED_VARS:MATCHED_VARS:ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 932240,
+          "variables": [
+            "MATCHED_VARS:ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942430,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942431,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942460,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942432,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 949110,
+          "variables": [
+            "TX:blocking_inbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 951220,
+          "variables": [
+            "RESPONSE_BODY"
+          ]
+        },
+        {
+          "rule_id": 959100,
+          "variables": [
+            "TX:blocking_outbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 980170,
+          "variables": [
+            "UNKNOWN"
+          ]
+        }
+      ],
+      "score": 32,
+      "outbound_score": 5
+    },
+    {
+      "source": "951220",
+      "index": 2,
+      "name": "CRS 951220-2: Matching mssql SQL Information Leakage",
+      "matches": [
+        {
+          "rule_id": 920273,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 932200,
+          "variables": [
+            "MATCHED_VARS:ARGS:json.body",
+            "MATCHED_VARS:MATCHED_VARS:ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 932240,
+          "variables": [
+            "MATCHED_VARS:ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942470,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942431,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942511,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942432,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 949110,
+          "variables": [
+            "TX:blocking_inbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 951220,
+          "variables": [
+            "RESPONSE_BODY"
+          ]
+        },
+        {
+          "rule_id": 959100,
+          "variables": [
+            "TX:blocking_outbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 980170,
+          "variables": [
+            "UNKNOWN"
+          ]
+        }
+      ],
+      "score": 36,
+      "outbound_score": 5
+    },
+    {
+      "source": "951230",
+      "index": 1,
+      "name": "CRS 951230-1: Matching MySQL SQL Information Leakage",
+      "matches": [
+        {
+          "rule_id": 920273,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 932200,
+          "variables": [
+            "MATCHED_VARS:ARGS:json.body",
+            "MATCHED_VARS:MATCHED_VARS:ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 932240,
+          "variables": [
+            "MATCHED_VARS:ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942431,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942511,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942432,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 949110,
+          "variables": [
+            "TX:blocking_inbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 951220,
+          "variables": [
+            "RESPONSE_BODY"
+          ]
+        },
+        {
+          "rule_id": 951230,
+          "variables": [
+            "RESPONSE_BODY"
+          ]
+        },
+        {
+          "rule_id": 959100,
+          "variables": [
+            "TX:blocking_outbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 980170,
+          "variables": [
+            "UNKNOWN"
+          ]
+        }
+      ],
+      "score": 31,
+      "outbound_score": 10
+    },
+    {
+      "source": "951230",
+      "index": 2,
+      "name": "CRS 951230-2: Matching MySQL SQL Information Leakage",
+      "matches": [
+        {
+          "rule_id": 920273,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 932200,
+          "variables": [
+            "MATCHED_VARS:MATCHED_VARS:ARGS:json.body",
+            "MATCHED_VARS:ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 932240,
+          "variables": [
+            "MATCHED_VARS:ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942430,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942431,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942460,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942432,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 949110,
+          "variables": [
+            "TX:blocking_inbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 951220,
+          "variables": [
+            "RESPONSE_BODY"
+          ]
+        },
+        {
+          "rule_id": 951230,
+          "variables": [
+            "RESPONSE_BODY"
+          ]
+        },
+        {
+          "rule_id": 959100,
+          "variables": [
+            "TX:blocking_outbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 980170,
+          "variables": [
+            "UNKNOWN"
+          ]
+        }
+      ],
+      "score": 32,
+      "outbound_score": 10
+    },
+    {
+      "source": "951230",
+      "index": 3,
+      "name": "CRS 951230-3: Matching MySQL SQL Information Leakage",
+      "matches": [
+        {
+          "rule_id": 920273,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942131,
+          "variables": [
+            "TX:1"
+          ]
+        },
+        {
+          "rule_id": 942460,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942432,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 949110,
+          "variables": [
+            "TX:blocking_inbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 951230,
+          "variables": [
+            "RESPONSE_BODY"
+          ]
+        },
+        {
+          "rule_id": 953100,
+          "variables": [
+            "RESPONSE_BODY"
+          ]
+        },
+        {
+          "rule_id": 959100,
+          "variables": [
+            "TX:blocking_outbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 980170,
+          "variables": [
+            "UNKNOWN"
+          ]
+        }
+      ],
+      "score": 16,
+      "outbound_score": 9
+    },
+    {
+      "source": "951230",
+      "index": 4,
+      "name": "CRS 951230-4: Do not match common text",
+      "matches": [
+        {
+          "rule_id": 920273,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 932240,
+          "variables": [
+            "MATCHED_VARS:ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942431,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942432,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 949110,
+          "variables": [
+            "TX:blocking_inbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 951220,
+          "variables": [
+            "RESPONSE_BODY"
+          ]
+        },
+        {
+          "rule_id": 959100,
+          "variables": [
+            "TX:blocking_outbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 980170,
+          "variables": [
+            "UNKNOWN"
+          ]
+        }
+      ],
+      "score": 16,
+      "outbound_score": 5
+    },
+    {
+      "source": "951240",
+      "index": 1,
+      "name": "CRS 951240-1: Matching PostgreSQL Information Leakage",
+      "matches": [
+        {
+          "rule_id": 920273,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 930120,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 932240,
+          "variables": [
+            "MATCHED_VARS:ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 933150,
+          "variables": [
+            "MATCHED_VARS:ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 933152,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942131,
+          "variables": [
+            "TX:1"
+          ]
+        },
+        {
+          "rule_id": 942431,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942460,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942432,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 949110,
+          "variables": [
+            "TX:blocking_inbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 951220,
+          "variables": [
+            "RESPONSE_BODY"
+          ]
+        },
+        {
+          "rule_id": 951240,
+          "variables": [
+            "RESPONSE_BODY"
+          ]
+        },
+        {
+          "rule_id": 953100,
+          "variables": [
+            "RESPONSE_BODY"
+          ]
+        },
+        {
+          "rule_id": 959100,
+          "variables": [
+            "TX:blocking_outbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 980170,
+          "variables": [
+            "UNKNOWN"
+          ]
+        }
+      ],
+      "score": 39,
+      "outbound_score": 14
+    },
+    {
+      "source": "951240",
+      "index": 2,
+      "name": "CRS 951240-2: Matching PostgreSQL Information Leakage",
+      "matches": [
+        {
+          "rule_id": 920273,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 932240,
+          "variables": [
+            "MATCHED_VARS:ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942431,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942432,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 949110,
+          "variables": [
+            "TX:blocking_inbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 951220,
+          "variables": [
+            "RESPONSE_BODY"
+          ]
+        },
+        {
+          "rule_id": 951240,
+          "variables": [
+            "RESPONSE_BODY"
+          ]
+        },
+        {
+          "rule_id": 959100,
+          "variables": [
+            "TX:blocking_outbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 980170,
+          "variables": [
+            "UNKNOWN"
+          ]
+        }
+      ],
+      "score": 16,
+      "outbound_score": 10
+    },
+    {
+      "source": "951250",
+      "index": 1,
+      "name": "CRS 951250-1: Matching SQLite SQL Information Leakage",
+      "matches": [
+        {
+          "rule_id": 920273,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 932240,
+          "variables": [
+            "MATCHED_VARS:ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942430,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942431,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942460,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942432,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 949110,
+          "variables": [
+            "TX:blocking_inbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 951220,
+          "variables": [
+            "RESPONSE_BODY"
+          ]
+        },
+        {
+          "rule_id": 951250,
+          "variables": [
+            "RESPONSE_BODY"
+          ]
+        },
+        {
+          "rule_id": 959100,
+          "variables": [
+            "TX:blocking_outbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 980170,
+          "variables": [
+            "UNKNOWN"
+          ]
+        }
+      ],
+      "score": 22,
+      "outbound_score": 10
+    },
+    {
+      "source": "951260",
+      "index": 1,
+      "name": "CRS 951260-1: Matching Sybase SQL Information Leakage",
+      "matches": [
+        {
+          "rule_id": 920273,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 932200,
+          "variables": [
+            "MATCHED_VARS:ARGS:json.body",
+            "MATCHED_VARS:MATCHED_VARS:ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 932240,
+          "variables": [
+            "MATCHED_VARS:ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942430,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942431,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942460,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942511,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942432,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 949110,
+          "variables": [
+            "TX:blocking_inbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 951220,
+          "variables": [
+            "RESPONSE_BODY"
+          ]
+        },
+        {
+          "rule_id": 951260,
+          "variables": [
+            "RESPONSE_BODY"
+          ]
+        },
+        {
+          "rule_id": 959100,
+          "variables": [
+            "TX:blocking_outbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 980170,
+          "variables": [
+            "UNKNOWN"
+          ]
+        }
+      ],
+      "score": 37,
+      "outbound_score": 10
+    },
+    {
+      "source": "952110",
+      "index": 1,
+      "name": "CRS 952110-1: javax.servlet.ServletException",
+      "matches": [
+        {
+          "rule_id": 920273,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 949110,
+          "variables": [
+            "TX:blocking_inbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 952110,
+          "variables": [
+            "RESPONSE_BODY"
+          ]
+        },
+        {
+          "rule_id": 959100,
+          "variables": [
+            "TX:blocking_outbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 980170,
+          "variables": [
+            "UNKNOWN"
+          ]
+        }
+      ],
+      "score": 5,
+      "outbound_score": 4
+    },
+    {
+      "source": "952110",
+      "index": 2,
+      "name": "CRS 952110-2: org.springframework.web.client.HttpClientErrorException",
+      "matches": [
+        {
+          "rule_id": 920273,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 949110,
+          "variables": [
+            "TX:blocking_inbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 952110,
+          "variables": [
+            "RESPONSE_BODY"
+          ]
+        },
+        {
+          "rule_id": 959100,
+          "variables": [
+            "TX:blocking_outbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 980170,
+          "variables": [
+            "UNKNOWN"
+          ]
+        }
+      ],
+      "score": 5,
+      "outbound_score": 4
+    },
+    {
+      "source": "952110",
+      "index": 3,
+      "name": "CRS 952110-3: org.hibernate.exception.ConstraintViolationException",
+      "matches": [
+        {
+          "rule_id": 920273,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942380,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 949110,
+          "variables": [
+            "TX:blocking_inbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 952110,
+          "variables": [
+            "RESPONSE_BODY"
+          ]
+        },
+        {
+          "rule_id": 959100,
+          "variables": [
+            "TX:blocking_outbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 980170,
+          "variables": [
+            "UNKNOWN"
+          ]
+        }
+      ],
+      "score": 10,
+      "outbound_score": 4
+    },
+    {
+      "source": "952110",
+      "index": 4,
+      "name": "CRS 952110-4: java.net.SocketTimeoutException",
+      "matches": [
+        {
+          "rule_id": 920273,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 944130,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 949110,
+          "variables": [
+            "TX:blocking_inbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 952110,
+          "variables": [
+            "RESPONSE_BODY"
+          ]
+        },
+        {
+          "rule_id": 959100,
+          "variables": [
+            "TX:blocking_outbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 980170,
+          "variables": [
+            "UNKNOWN"
+          ]
+        }
+      ],
+      "score": 10,
+      "outbound_score": 4
+    },
+    {
+      "source": "952110",
+      "index": 5,
+      "name": "CRS 952110-5: org.springframework.security.access.AccessDeniedException",
+      "matches": [
+        {
+          "rule_id": 920273,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 949110,
+          "variables": [
+            "TX:blocking_inbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 952110,
+          "variables": [
+            "RESPONSE_BODY"
+          ]
+        },
+        {
+          "rule_id": 959100,
+          "variables": [
+            "TX:blocking_outbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 980170,
+          "variables": [
+            "UNKNOWN"
+          ]
+        }
+      ],
+      "score": 5,
+      "outbound_score": 4
+    },
+    {
+      "source": "952110",
+      "index": 6,
+      "name": "CRS 952110-6: java.lang.NullPointerException",
+      "matches": [
+        {
+          "rule_id": 952110,
+          "variables": [
+            "RESPONSE_BODY"
+          ]
+        },
+        {
+          "rule_id": 959100,
+          "variables": [
+            "TX:blocking_outbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 980170,
+          "variables": [
+            "UNKNOWN"
+          ]
+        }
+      ],
+      "score": 0,
+      "outbound_score": 4
+    },
+    {
+      "source": "952110",
+      "index": 7,
+      "name": "CRS 952110-7: com.fasterxml.jackson.databind.JsonMappingException",
+      "matches": [
+        {
+          "rule_id": 920273,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942431,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942460,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942432,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 949110,
+          "variables": [
+            "TX:blocking_inbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 952110,
+          "variables": [
+            "RESPONSE_BODY"
+          ]
+        },
+        {
+          "rule_id": 953100,
+          "variables": [
+            "RESPONSE_BODY"
+          ]
+        },
+        {
+          "rule_id": 959100,
+          "variables": [
+            "TX:blocking_outbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 980170,
+          "variables": [
+            "UNKNOWN"
+          ]
+        }
+      ],
+      "score": 14,
+      "outbound_score": 8
+    },
+    {
+      "source": "952110",
+      "index": 8,
+      "name": "CRS 952110-8: org.apache.jasper.JasperException",
+      "matches": [
+        {
+          "rule_id": 920273,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 949110,
+          "variables": [
+            "TX:blocking_inbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 952110,
+          "variables": [
+            "RESPONSE_BODY"
+          ]
+        },
+        {
+          "rule_id": 959100,
+          "variables": [
+            "TX:blocking_outbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 980170,
+          "variables": [
+            "UNKNOWN"
+          ]
+        }
+      ],
+      "score": 5,
+      "outbound_score": 4
+    },
+    {
+      "source": "952110",
+      "index": 9,
+      "name": "CRS 952110-9: org.apache.catalina.LifecycleException",
+      "matches": [
+        {
+          "rule_id": 920273,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 932240,
+          "variables": [
+            "MATCHED_VARS:ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942432,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 949110,
+          "variables": [
+            "TX:blocking_inbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 952110,
+          "variables": [
+            "RESPONSE_BODY"
+          ]
+        },
+        {
+          "rule_id": 959100,
+          "variables": [
+            "TX:blocking_outbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 980170,
+          "variables": [
+            "UNKNOWN"
+          ]
+        }
+      ],
+      "score": 13,
+      "outbound_score": 4
+    },
+    {
+      "source": "952110",
+      "index": 10,
+      "name": "CRS 952110-10: False Positive matching 'at com'",
+      "matches": [
+        {
+          "rule_id": 920273,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 932236,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 949110,
+          "variables": [
+            "TX:blocking_inbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 980170,
+          "variables": [
+            "UNKNOWN"
+          ]
+        }
+      ],
+      "score": 10
+    },
+    {
+      "source": "953100",
+      "index": 1,
+      "name": "CRS 953100-1: 'File size is' leads to FPs, it should not match at PL1",
+      "matches": [
+        {
+          "rule_id": 901340,
+          "variables": [
+            "REQBODY_PROCESSOR"
+          ]
+        },
+        {
+          "rule_id": 920420,
+          "variables": [
+            "TX:content_type"
+          ]
+        },
+        {
+          "rule_id": 920273,
+          "variables": [
+            "ARGS_NAMES:Maximum allowed file size is 10 MB",
+            "REQUEST_BODY"
+          ]
+        },
+        {
+          "rule_id": 949110,
+          "variables": [
+            "TX:blocking_inbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 980170,
+          "variables": [
+            "UNKNOWN"
+          ]
+        }
+      ],
+      "score": 15
+    },
+    {
+      "source": "953100",
+      "index": 2,
+      "name": "CRS 953100-2: 'Invalid date' Wordpress FP, it should not match at PL1",
+      "matches": [
+        {
+          "rule_id": 901340,
+          "variables": [
+            "REQBODY_PROCESSOR"
+          ]
+        },
+        {
+          "rule_id": 920420,
+          "variables": [
+            "TX:content_type"
+          ]
+        },
+        {
+          "rule_id": 920273,
+          "variables": [
+            "ARGS_NAMES:Invalid date selected",
+            "REQUEST_BODY"
+          ]
+        },
+        {
+          "rule_id": 949110,
+          "variables": [
+            "TX:blocking_inbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 980170,
+          "variables": [
+            "UNKNOWN"
+          ]
+        }
+      ],
+      "score": 15
+    },
+    {
+      "source": "953100",
+      "index": 3,
+      "name": "CRS 953100-3: 'The function' might lead to FPs, it should not match at PL1",
+      "matches": [
+        {
+          "rule_id": 901340,
+          "variables": [
+            "REQBODY_PROCESSOR"
+          ]
+        },
+        {
+          "rule_id": 920420,
+          "variables": [
+            "TX:content_type"
+          ]
+        },
+        {
+          "rule_id": 920273,
+          "variables": [
+            "ARGS_NAMES:please review the function",
+            "REQUEST_BODY"
+          ]
+        },
+        {
+          "rule_id": 949110,
+          "variables": [
+            "TX:blocking_inbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 980170,
+          "variables": [
+            "UNKNOWN"
+          ]
+        }
+      ],
+      "score": 15
+    },
+    {
+      "source": "953100",
+      "index": 4,
+      "name": "CRS 953100-4: 'Static function' might lead to FPs, it should not match at PL1",
+      "matches": [
+        {
+          "rule_id": 901340,
+          "variables": [
+            "REQBODY_PROCESSOR"
+          ]
+        },
+        {
+          "rule_id": 920420,
+          "variables": [
+            "TX:content_type"
+          ]
+        },
+        {
+          "rule_id": 920273,
+          "variables": [
+            "ARGS_NAMES:This is a static function",
+            "REQUEST_BODY"
+          ]
+        },
+        {
+          "rule_id": 949110,
+          "variables": [
+            "TX:blocking_inbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 980170,
+          "variables": [
+            "UNKNOWN"
+          ]
+        }
+      ],
+      "score": 15
+    },
+    {
+      "source": "953100",
+      "index": 5,
+      "name": "CRS 953100-5: 'cannot be empty is too common for PL1 GH isue #3399",
+      "matches": [
+        {
+          "rule_id": 901340,
+          "variables": [
+            "REQBODY_PROCESSOR"
+          ]
+        },
+        {
+          "rule_id": 920420,
+          "variables": [
+            "TX:content_type"
+          ]
+        },
+        {
+          "rule_id": 920273,
+          "variables": [
+            "ARGS_NAMES:Field cannot be empty.",
+            "REQUEST_BODY"
+          ]
+        },
+        {
+          "rule_id": 949110,
+          "variables": [
+            "TX:blocking_inbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 980170,
+          "variables": [
+            "UNKNOWN"
+          ]
+        }
+      ],
+      "score": 15
+    },
+    {
+      "source": "953100",
+      "index": 6,
+      "name": "CRS 953100-6: '\u003e in all' is causing FPs",
+      "matches": [
+        {
+          "rule_id": 901340,
+          "variables": [
+            "REQBODY_PROCESSOR"
+          ]
+        },
+        {
+          "rule_id": 920420,
+          "variables": [
+            "TX:content_type"
+          ]
+        },
+        {
+          "rule_id": 920360,
+          "variables": [
+            "ARGS_NAMES:This will delete and unassign the \u003cstrong\u003e%1$s\u003c/strong\u003e preset across your entire site, and assign the \u003cstrong\u003eDefault %2$s Preset\u003c/strong\u003e in all instances."
+          ]
+        },
+        {
+          "rule_id": 920240,
+          "variables": [
+            "REQUEST_BODY"
+          ]
+        },
+        {
+          "rule_id": 920272,
+          "variables": [
+            "ARGS_NAMES:This will delete and unassign the \u003cstrong\u003e%1$s\u003c/strong\u003e preset across your entire site, and assign the \u003cstrong\u003eDefault %2$s Preset\u003c/strong\u003e in all instances.",
+            "REQUEST_BODY"
+          ]
+        },
+        {
+          "rule_id": 920273,
+          "variables": [
+            "ARGS_NAMES:This will delete and unassign the \u003cstrong\u003e%1$s\u003c/strong\u003e preset across your entire site, and assign the \u003cstrong\u003eDefault %2$s Preset\u003c/strong\u003e in all instances.",
+            "REQUEST_BODY"
+          ]
+        },
+        {
+          "rule_id": 932200,
+          "variables": [
+            "MATCHED_VARS:ARGS_NAMES:This will delete and unassign the \u003cstrong\u003e%1$s\u003c/strong\u003e preset across your entire site, and assign the \u003cstrong\u003eDefault %2$s Preset\u003c/strong\u003e in all instances.",
+            "MATCHED_VARS:MATCHED_VARS:ARGS_NAMES:This will delete and unassign the \u003cstrong\u003e%1$s\u003c/strong\u003e preset across your entire site, and assign the \u003cstrong\u003eDefault %2$s Preset\u003c/strong\u003e in all instances."
+          ]
+        },
+        {
+          "rule_id": 941320,
+          "variables": [
+            "ARGS_NAMES:This will delete and unassign the \u003cstrong\u003e%1$s\u003c/strong\u003e preset across your entire site, and assign the \u003cstrong\u003eDefault %2$s Preset\u003c/strong\u003e in all instances."
+          ]
+        },
+        {
+          "rule_id": 942131,
+          "variables": [
+            "TX:1"
+          ]
+        },
+        {
+          "rule_id": 942430,
+          "variables": [
+            "ARGS_NAMES:This will delete and unassign the \u003cstrong\u003e%1$s\u003c/strong\u003e preset across your entire site, and assign the \u003cstrong\u003eDefault %2$s Preset\u003c/strong\u003e in all instances."
+          ]
+        },
+        {
+          "rule_id": 942431,
+          "variables": [
+            "ARGS_NAMES:This will delete and unassign the \u003cstrong\u003e%1$s\u003c/strong\u003e preset across your entire site, and assign the \u003cstrong\u003eDefault %2$s Preset\u003c/strong\u003e in all instances."
+          ]
+        },
+        {
+          "rule_id": 942432,
+          "variables": [
+            "ARGS_NAMES:This will delete and unassign the \u003cstrong\u003e%1$s\u003c/strong\u003e preset across your entire site, and assign the \u003cstrong\u003eDefault %2$s Preset\u003c/strong\u003e in all instances."
+          ]
+        },
+        {
+          "rule_id": 949110,
+          "variables": [
+            "TX:blocking_inbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 980170,
+          "variables": [
+            "UNKNOWN"
+          ]
+        }
+      ],
+      "score": 62
+    },
+    {
+      "source": "953101",
+      "index": 1,
+      "name": "CRS 953101-1: 'File size is' leads to FPs at PL1, it should match at PL2",
+      "matches": [
+        {
+          "rule_id": 920273,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 949110,
+          "variables": [
+            "TX:blocking_inbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 953101,
+          "variables": [
+            "RESPONSE_BODY"
+          ]
+        },
+        {
+          "rule_id": 959100,
+          "variables": [
+            "TX:blocking_outbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 980170,
+          "variables": [
+            "UNKNOWN"
+          ]
+        }
+      ],
+      "score": 5,
+      "outbound_score": 4
+    },
+    {
+      "source": "953101",
+      "index": 2,
+      "name": "CRS 953101-2: 'Invalid date' leads to FPs at PL1, it should match at PL2",
+      "matches": [
+        {
+          "rule_id": 920273,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 949110,
+          "variables": [
+            "TX:blocking_inbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 953101,
+          "variables": [
+            "RESPONSE_BODY"
+          ]
+        },
+        {
+          "rule_id": 959100,
+          "variables": [
+            "TX:blocking_outbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 980170,
+          "variables": [
+            "UNKNOWN"
+          ]
+        }
+      ],
+      "score": 5,
+      "outbound_score": 4
+    },
+    {
+      "source": "953101",
+      "index": 3,
+      "name": "CRS 953101-3: 'The function' might lead to FPs at PL1, it should match at PL2",
+      "matches": [
+        {
+          "rule_id": 920273,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 949110,
+          "variables": [
+            "TX:blocking_inbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 953101,
+          "variables": [
+            "RESPONSE_BODY"
+          ]
+        },
+        {
+          "rule_id": 959100,
+          "variables": [
+            "TX:blocking_outbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 980170,
+          "variables": [
+            "UNKNOWN"
+          ]
+        }
+      ],
+      "score": 5,
+      "outbound_score": 4
+    },
+    {
+      "source": "953101",
+      "index": 4,
+      "name": "CRS 953101-4: 'Static function' might lead to FPs at PL1, it should match at PL2",
+      "matches": [
+        {
+          "rule_id": 920273,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 949110,
+          "variables": [
+            "TX:blocking_inbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 953101,
+          "variables": [
+            "RESPONSE_BODY"
+          ]
+        },
+        {
+          "rule_id": 959100,
+          "variables": [
+            "TX:blocking_outbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 980170,
+          "variables": [
+            "UNKNOWN"
+          ]
+        }
+      ],
+      "score": 5,
+      "outbound_score": 4
+    },
+    {
+      "source": "953101",
+      "index": 5,
+      "name": "CRS 953101-5: 'cannot be empty is too common for PL1, it should match at PL2 GH isue #3399",
+      "matches": [
+        {
+          "rule_id": 920273,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 949110,
+          "variables": [
+            "TX:blocking_inbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 953101,
+          "variables": [
+            "RESPONSE_BODY"
+          ]
+        },
+        {
+          "rule_id": 959100,
+          "variables": [
+            "TX:blocking_outbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 980170,
+          "variables": [
+            "UNKNOWN"
+          ]
+        }
+      ],
+      "score": 5,
+      "outbound_score": 4
+    },
+    {
+      "source": "953101",
+      "index": 6,
+      "name": "CRS 953101-6: Use a word boundary on 'The function' to reduce false alarms at PL-2",
+      "matches": [
+        {
+          "rule_id": 920273,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 949110,
+          "variables": [
+            "TX:blocking_inbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 980170,
+          "variables": [
+            "UNKNOWN"
+          ]
+        }
+      ],
+      "score": 5
+    },
+    {
+      "source": "953120",
+      "index": 1,
+      "name": "CRS 953120-1: Just something that returns \u003c?php",
+      "matches": [
+        {
+          "rule_id": 920272,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 920273,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 933100,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 933190,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942460,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942432,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 949110,
+          "variables": [
+            "TX:blocking_inbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 953120,
+          "variables": [
+            "RESPONSE_BODY"
+          ]
+        },
+        {
+          "rule_id": 959100,
+          "variables": [
+            "TX:blocking_outbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 980170,
+          "variables": [
+            "UNKNOWN"
+          ]
+        }
+      ],
+      "score": 26,
+      "outbound_score": 4
+    },
+    {
+      "source": "953120",
+      "index": 2,
+      "name": "CRS 953120-2: Negative test, returns \u003c?php12345, should not match",
+      "matches": [
+        {
+          "rule_id": 920273,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 949110,
+          "variables": [
+            "TX:blocking_inbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 980170,
+          "variables": [
+            "UNKNOWN"
+          ]
+        }
+      ],
+      "score": 5
+    },
+    {
+      "source": "953120",
+      "index": 3,
+      "name": "CRS 953120-3: Positive test, returns \u003c?",
+      "matches": [
+        {
+          "rule_id": 920273,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 933100,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 949110,
+          "variables": [
+            "TX:blocking_inbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 953120,
+          "variables": [
+            "RESPONSE_BODY"
+          ]
+        },
+        {
+          "rule_id": 959100,
+          "variables": [
+            "TX:blocking_outbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 980170,
+          "variables": [
+            "UNKNOWN"
+          ]
+        }
+      ],
+      "score": 10,
+      "outbound_score": 4
+    },
+    {
+      "source": "953120",
+      "index": 4,
+      "name": "CRS 953120-4: Negative test, returns \u003c?1234",
+      "matches": [
+        {
+          "rule_id": 920273,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 949110,
+          "variables": [
+            "TX:blocking_inbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 980170,
+          "variables": [
+            "UNKNOWN"
+          ]
+        }
+      ],
+      "score": 5
+    },
+    {
+      "source": "953120",
+      "index": 5,
+      "name": "CRS 953120-5: Positive test, returns \u003c?=",
+      "matches": [
+        {
+          "rule_id": 920272,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 920273,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 933100,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 933190,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942520,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942431,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942460,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942432,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 949110,
+          "variables": [
+            "TX:blocking_inbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 953120,
+          "variables": [
+            "RESPONSE_BODY"
+          ]
+        },
+        {
+          "rule_id": 959100,
+          "variables": [
+            "TX:blocking_outbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 980170,
+          "variables": [
+            "UNKNOWN"
+          ]
+        }
+      ],
+      "score": 34,
+      "outbound_score": 4
+    },
+    {
+      "source": "953120",
+      "index": 6,
+      "name": "CRS 953120-6: Negative test, returns \u003c?=!@#$%^\u0026",
+      "matches": [
+        {
+          "rule_id": 920272,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 920273,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 933100,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942431,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942460,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942432,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 949110,
+          "variables": [
+            "TX:blocking_inbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 980170,
+          "variables": [
+            "UNKNOWN"
+          ]
+        }
+      ],
+      "score": 24
+    },
+    {
+      "source": "953120",
+      "index": 7,
+      "name": "CRS 953120-7: Case insensitive test \u003c?PhP",
+      "matches": [
+        {
+          "rule_id": 920272,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 920273,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 933100,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 933190,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942460,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942432,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 949110,
+          "variables": [
+            "TX:blocking_inbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 953120,
+          "variables": [
+            "RESPONSE_BODY"
+          ]
+        },
+        {
+          "rule_id": 959100,
+          "variables": [
+            "TX:blocking_outbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 980170,
+          "variables": [
+            "UNKNOWN"
+          ]
+        }
+      ],
+      "score": 26,
+      "outbound_score": 4
+    },
+    {
+      "source": "954100",
+      "index": 1,
+      "name": "CRS 954100-1: Returns C:\\inetpub in the response body",
+      "matches": [
+        {
+          "rule_id": 920272,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 920273,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 920460,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 949110,
+          "variables": [
+            "TX:blocking_inbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 954100,
+          "variables": [
+            "RESPONSE_BODY"
+          ]
+        },
+        {
+          "rule_id": 954101,
+          "variables": [
+            "RESPONSE_BODY"
+          ]
+        },
+        {
+          "rule_id": 959100,
+          "variables": [
+            "TX:blocking_outbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 980170,
+          "variables": [
+            "UNKNOWN"
+          ]
+        }
+      ],
+      "score": 15,
+      "outbound_score": 8
+    },
+    {
+      "source": "954100",
+      "index": 2,
+      "name": "CRS 954100-2: Returns C:/inetpub in the response body",
+      "matches": [
+        {
+          "rule_id": 920272,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 920273,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 949110,
+          "variables": [
+            "TX:blocking_inbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 954100,
+          "variables": [
+            "RESPONSE_BODY"
+          ]
+        },
+        {
+          "rule_id": 954101,
+          "variables": [
+            "RESPONSE_BODY"
+          ]
+        },
+        {
+          "rule_id": 959100,
+          "variables": [
+            "TX:blocking_outbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 980170,
+          "variables": [
+            "UNKNOWN"
+          ]
+        }
+      ],
+      "score": 10,
+      "outbound_score": 8
+    },
+    {
+      "source": "954100",
+      "index": 3,
+      "name": "CRS 954100-3: Returns c:/inetpub(lower case) in the response body",
+      "matches": [
+        {
+          "rule_id": 920272,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 920273,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 949110,
+          "variables": [
+            "TX:blocking_inbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 954100,
+          "variables": [
+            "RESPONSE_BODY"
+          ]
+        },
+        {
+          "rule_id": 954101,
+          "variables": [
+            "RESPONSE_BODY"
+          ]
+        },
+        {
+          "rule_id": 959100,
+          "variables": [
+            "TX:blocking_outbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 980170,
+          "variables": [
+            "UNKNOWN"
+          ]
+        }
+      ],
+      "score": 10,
+      "outbound_score": 8
+    },
+    {
+      "source": "954101",
+      "index": 1,
+      "name": "CRS 954101-1: Returns \\inetpub in the response body",
+      "matches": [
+        {
+          "rule_id": 920272,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 920273,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 920460,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 949110,
+          "variables": [
+            "TX:blocking_inbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 954101,
+          "variables": [
+            "RESPONSE_BODY"
+          ]
+        },
+        {
+          "rule_id": 959100,
+          "variables": [
+            "TX:blocking_outbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 980170,
+          "variables": [
+            "UNKNOWN"
+          ]
+        }
+      ],
+      "score": 15,
+      "outbound_score": 4
+    },
+    {
+      "source": "954101",
+      "index": 2,
+      "name": "CRS 954101-2: Returns /inetpub in the response body",
+      "matches": [
+        {
+          "rule_id": 920272,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 920273,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 949110,
+          "variables": [
+            "TX:blocking_inbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 954101,
+          "variables": [
+            "RESPONSE_BODY"
+          ]
+        },
+        {
+          "rule_id": 959100,
+          "variables": [
+            "TX:blocking_outbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 980170,
+          "variables": [
+            "UNKNOWN"
+          ]
+        }
+      ],
+      "score": 10,
+      "outbound_score": 4
+    },
+    {
+      "source": "954120",
+      "index": 1,
+      "name": "CRS 954120-1: Match IIS error page",
+      "matches": [
+        {
+          "rule_id": 920273,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 941320,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942131,
+          "variables": [
+            "TX:1"
+          ]
+        },
+        {
+          "rule_id": 942431,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942432,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 949110,
+          "variables": [
+            "TX:blocking_inbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 954120,
+          "variables": [
+            "RESPONSE_BODY"
+          ]
+        },
+        {
+          "rule_id": 959100,
+          "variables": [
+            "TX:blocking_outbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 980170,
+          "variables": [
+            "UNKNOWN"
+          ]
+        }
+      ],
+      "score": 21,
+      "outbound_score": 4
+    },
+    {
+      "source": "954120",
+      "index": 2,
+      "name": "CRS 954120-2: Match IIS error page",
+      "matches": [
+        {
+          "rule_id": 920273,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 941320,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942131,
+          "variables": [
+            "TX:1"
+          ]
+        },
+        {
+          "rule_id": 942431,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942432,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 949110,
+          "variables": [
+            "TX:blocking_inbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 954120,
+          "variables": [
+            "RESPONSE_BODY"
+          ]
+        },
+        {
+          "rule_id": 959100,
+          "variables": [
+            "TX:blocking_outbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 980170,
+          "variables": [
+            "UNKNOWN"
+          ]
+        }
+      ],
+      "score": 21,
+      "outbound_score": 4
+    },
+    {
+      "source": "955100",
+      "index": 1,
+      "name": "CRS 955100-1: Matching web shell NCC Shell",
+      "matches": [
+        {
+          "rule_id": 920273,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 941320,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942432,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 949110,
+          "variables": [
+            "TX:blocking_inbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 955100,
+          "variables": [
+            "RESPONSE_BODY"
+          ]
+        },
+        {
+          "rule_id": 959100,
+          "variables": [
+            "TX:blocking_outbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 980170,
+          "variables": [
+            "UNKNOWN"
+          ]
+        }
+      ],
+      "score": 13,
+      "outbound_score": 5
+    },
+    {
+      "source": "955100",
+      "index": 2,
+      "name": "CRS 955100-2: Matching web shell Simple PHP backdoor",
+      "matches": [
+        {
+          "rule_id": 920273,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 931130,
+          "variables": [
+            "TX:rfi_parameter_args:json.body"
+          ]
+        },
+        {
+          "rule_id": 941180,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 941181,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942120,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942440,
+          "variables": [
+            "MATCHED_VARS:ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942431,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942460,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942432,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 949110,
+          "variables": [
+            "TX:blocking_inbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 955100,
+          "variables": [
+            "RESPONSE_BODY"
+          ]
+        },
+        {
+          "rule_id": 959100,
+          "variables": [
+            "TX:blocking_outbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 980170,
+          "variables": [
+            "UNKNOWN"
+          ]
+        }
+      ],
+      "score": 39,
+      "outbound_score": 5
+    },
+    {
+      "source": "955100",
+      "index": 3,
+      "name": "CRS 955100-3: Matching web shell WinX Shell",
+      "matches": [
+        {
+          "rule_id": 920273,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 921130,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 941320,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942430,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942431,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942460,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942432,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 949110,
+          "variables": [
+            "TX:blocking_inbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 955100,
+          "variables": [
+            "RESPONSE_BODY"
+          ]
+        },
+        {
+          "rule_id": 959100,
+          "variables": [
+            "TX:blocking_outbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 980170,
+          "variables": [
+            "UNKNOWN"
+          ]
+        }
+      ],
+      "score": 27,
+      "outbound_score": 5
+    },
+    {
+      "source": "955110",
+      "index": 1,
+      "name": "CRS 955110-1: R57 Webshell Test as per https://github.com/r57shell/r57-shell/blob/e85aeeea421b76777e95ae00ae57bba79d5d9389/r57.php#L38",
+      "matches": [
+        {
+          "rule_id": 920300,
+          "variables": [
+            "REQUEST_HEADERS:User-Agent"
+          ]
+        },
+        {
+          "rule_id": 920273,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 921130,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 941100,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 941160,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 941250,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 941260,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 941320,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942131,
+          "variables": [
+            "TX:1"
+          ]
+        },
+        {
+          "rule_id": 942370,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942430,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942520,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942431,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942432,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 949110,
+          "variables": [
+            "TX:blocking_inbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 955110,
+          "variables": [
+            "RESPONSE_BODY"
+          ]
+        },
+        {
+          "rule_id": 959100,
+          "variables": [
+            "TX:blocking_outbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 980170,
+          "variables": [
+            "UNKNOWN"
+          ]
+        }
+      ],
+      "score": 61,
+      "outbound_score": 5
+    },
+    {
+      "source": "955120",
+      "index": 1,
+      "name": "CRS 955120-1: Matching web shell NCC Shell",
+      "matches": [
+        {
+          "rule_id": 920273,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 921130,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 932200,
+          "variables": [
+            "MATCHED_VARS:ARGS:json.body",
+            "MATCHED_VARS:MATCHED_VARS:ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 941100,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 941160,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 941250,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 941260,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 941320,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942131,
+          "variables": [
+            "TX:1"
+          ]
+        },
+        {
+          "rule_id": 942370,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942430,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942520,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942431,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942511,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942432,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 949110,
+          "variables": [
+            "TX:blocking_inbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 955120,
+          "variables": [
+            "RESPONSE_BODY"
+          ]
+        },
+        {
+          "rule_id": 959100,
+          "variables": [
+            "TX:blocking_outbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 980170,
+          "variables": [
+            "UNKNOWN"
+          ]
+        }
+      ],
+      "score": 74,
+      "outbound_score": 5
+    },
+    {
+      "source": "955120",
+      "index": 2,
+      "name": "CRS 955120-2: Matching web shell Simple PHP backdoor",
+      "matches": [
+        {
+          "rule_id": 920273,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 921130,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 932200,
+          "variables": [
+            "MATCHED_VARS:ARGS:json.body",
+            "MATCHED_VARS:MATCHED_VARS:ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 941100,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 941160,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 941250,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 941260,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 941320,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942131,
+          "variables": [
+            "TX:1"
+          ]
+        },
+        {
+          "rule_id": 942370,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942430,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942520,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942431,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942460,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942511,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942432,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 949110,
+          "variables": [
+            "TX:blocking_inbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 955120,
+          "variables": [
+            "RESPONSE_BODY"
+          ]
+        },
+        {
+          "rule_id": 959100,
+          "variables": [
+            "TX:blocking_outbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 980170,
+          "variables": [
+            "UNKNOWN"
+          ]
+        }
+      ],
+      "score": 77,
+      "outbound_score": 5
+    },
+    {
+      "source": "955260",
+      "index": 1,
+      "name": "CRS 955260-1: Matching web shell Ru24PostWebShell. Our test infrastructure, currently, cannot run this test properly because of multiline output, so it's disabled.",
+      "matches": [
+        {
+          "rule_id": 901340,
+          "variables": [
+            "REQBODY_PROCESSOR"
+          ]
+        },
+        {
+          "rule_id": 920420,
+          "variables": [
+            "TX:content_type"
+          ]
+        },
+        {
+          "rule_id": 920273,
+          "variables": [
+            "ARGS_NAMES:{\"body\": \"\u003chtml\u003e\\n\u003chead\u003e\\n\u003ctitle\u003eRu24PostWebShell -\"}",
+            "REQUEST_BODY"
+          ]
+        },
+        {
+          "rule_id": 921130,
+          "variables": [
+            "ARGS_NAMES:{\"body\": \"\u003chtml\u003e\\n\u003chead\u003e\\n\u003ctitle\u003eRu24PostWebShell -\"}"
+          ]
+        },
+        {
+          "rule_id": 941320,
+          "variables": [
+            "ARGS_NAMES:{\"body\": \"\u003chtml\u003e\\n\u003chead\u003e\\n\u003ctitle\u003eRu24PostWebShell -\"}"
+          ]
+        },
+        {
+          "rule_id": 942131,
+          "variables": [
+            "TX:1"
+          ]
+        },
+        {
+          "rule_id": 942430,
+          "variables": [
+            "ARGS_NAMES:{\"body\": \"\u003chtml\u003e\\n\u003chead\u003e\\n\u003ctitle\u003eRu24PostWebShell -\"}"
+          ]
+        },
+        {
+          "rule_id": 942520,
+          "variables": [
+            "ARGS_NAMES:{\"body\": \"\u003chtml\u003e\\n\u003chead\u003e\\n\u003ctitle\u003eRu24PostWebShell -\"}"
+          ]
+        },
+        {
+          "rule_id": 942431,
+          "variables": [
+            "ARGS_NAMES:{\"body\": \"\u003chtml\u003e\\n\u003chead\u003e\\n\u003ctitle\u003eRu24PostWebShell -\"}"
+          ]
+        },
+        {
+          "rule_id": 942432,
+          "variables": [
+            "ARGS_NAMES:{\"body\": \"\u003chtml\u003e\\n\u003chead\u003e\\n\u003ctitle\u003eRu24PostWebShell -\"}"
+          ]
+        },
+        {
+          "rule_id": 949110,
+          "variables": [
+            "TX:blocking_inbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 955100,
+          "variables": [
+            "RESPONSE_BODY"
+          ]
+        },
+        {
+          "rule_id": 955260,
+          "variables": [
+            "RESPONSE_BODY"
+          ]
+        },
+        {
+          "rule_id": 959100,
+          "variables": [
+            "TX:blocking_outbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 980170,
+          "variables": [
+            "UNKNOWN"
+          ]
+        }
+      ],
+      "score": 44,
+      "outbound_score": 10
+    },
+    {
+      "source": "955400",
+      "index": 1,
+      "name": "CRS 955400-1: Matching web shell Akmal archtte id ASPX shell",
+      "matches": [
+        {
+          "rule_id": 920273,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 941320,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942131,
+          "variables": [
+            "TX:1"
+          ]
+        },
+        {
+          "rule_id": 942432,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 949110,
+          "variables": [
+            "TX:blocking_inbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 955400,
+          "variables": [
+            "RESPONSE_BODY"
+          ]
+        },
+        {
+          "rule_id": 959100,
+          "variables": [
+            "TX:blocking_outbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 980170,
+          "variables": [
+            "UNKNOWN"
+          ]
+        }
+      ],
+      "score": 18,
+      "outbound_score": 5
+    },
+    {
+      "source": "955400",
+      "index": 2,
+      "name": "CRS 955400-2: Matching web shell ASPYDrv shell",
+      "matches": [
+        {
+          "rule_id": 920273,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 921130,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 941320,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942131,
+          "variables": [
+            "TX:1"
+          ]
+        },
+        {
+          "rule_id": 942431,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942432,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 949110,
+          "variables": [
+            "TX:blocking_inbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 955400,
+          "variables": [
+            "RESPONSE_BODY"
+          ]
+        },
+        {
+          "rule_id": 959100,
+          "variables": [
+            "TX:blocking_outbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 980170,
+          "variables": [
+            "UNKNOWN"
+          ]
+        }
+      ],
+      "score": 26,
+      "outbound_score": 5
+    },
+    {
+      "source": "955400",
+      "index": 3,
+      "name": "CRS 955400-3: Matching web shell RHTOOLS shell",
+      "matches": [
+        {
+          "rule_id": 920273,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 921130,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 941320,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942131,
+          "variables": [
+            "TX:1"
+          ]
+        },
+        {
+          "rule_id": 942431,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942432,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 949110,
+          "variables": [
+            "TX:blocking_inbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 955400,
+          "variables": [
+            "RESPONSE_BODY"
+          ]
+        },
+        {
+          "rule_id": 959100,
+          "variables": [
+            "TX:blocking_outbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 980170,
+          "variables": [
+            "UNKNOWN"
+          ]
+        }
+      ],
+      "score": 26,
+      "outbound_score": 5
+    },
+    {
+      "source": "956100",
+      "index": 1,
+      "name": "CRS 956100-1: Ruby SyntaxError",
+      "matches": [
+        {
+          "rule_id": 920273,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942432,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 949110,
+          "variables": [
+            "TX:blocking_inbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 956100,
+          "variables": [
+            "RESPONSE_BODY"
+          ]
+        },
+        {
+          "rule_id": 959100,
+          "variables": [
+            "TX:blocking_outbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 980170,
+          "variables": [
+            "UNKNOWN"
+          ]
+        }
+      ],
+      "score": 8,
+      "outbound_score": 4
+    },
+    {
+      "source": "956100",
+      "index": 2,
+      "name": "CRS 956100-2: Ruby NameError",
+      "matches": [
+        {
+          "rule_id": 920273,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942450,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942431,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942460,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942432,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 949110,
+          "variables": [
+            "TX:blocking_inbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 956100,
+          "variables": [
+            "RESPONSE_BODY"
+          ]
+        },
+        {
+          "rule_id": 959100,
+          "variables": [
+            "TX:blocking_outbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 980170,
+          "variables": [
+            "UNKNOWN"
+          ]
+        }
+      ],
+      "score": 19,
+      "outbound_score": 4
+    },
+    {
+      "source": "956100",
+      "index": 3,
+      "name": "CRS 956100-3: Ruby ActiveRecord::RecordNotFound",
+      "matches": [
+        {
+          "rule_id": 920273,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942310,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942520,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942490,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942431,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942511,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942432,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 949110,
+          "variables": [
+            "TX:blocking_inbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 956100,
+          "variables": [
+            "RESPONSE_BODY"
+          ]
+        },
+        {
+          "rule_id": 959100,
+          "variables": [
+            "TX:blocking_outbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 980170,
+          "variables": [
+            "UNKNOWN"
+          ]
+        }
+      ],
+      "score": 31,
+      "outbound_score": 4
+    },
+    {
+      "source": "956100",
+      "index": 4,
+      "name": "CRS 956100-4: Ruby ActionView::Template::Error",
+      "matches": [
+        {
+          "rule_id": 920273,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942431,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942511,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942432,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 949110,
+          "variables": [
+            "TX:blocking_inbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 956100,
+          "variables": [
+            "RESPONSE_BODY"
+          ]
+        },
+        {
+          "rule_id": 959100,
+          "variables": [
+            "TX:blocking_outbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 980170,
+          "variables": [
+            "UNKNOWN"
+          ]
+        }
+      ],
+      "score": 16,
+      "outbound_score": 4
+    },
+    {
+      "source": "956100",
+      "index": 5,
+      "name": "CRS 956100-5: Ruby TypeError",
+      "matches": [
+        {
+          "rule_id": 920273,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 949110,
+          "variables": [
+            "TX:blocking_inbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 956100,
+          "variables": [
+            "RESPONSE_BODY"
+          ]
+        },
+        {
+          "rule_id": 959100,
+          "variables": [
+            "TX:blocking_outbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 980170,
+          "variables": [
+            "UNKNOWN"
+          ]
+        }
+      ],
+      "score": 5,
+      "outbound_score": 4
+    },
+    {
+      "source": "956100",
+      "index": 6,
+      "name": "CRS 956100-6: Ruby NoMethodError",
+      "matches": [
+        {
+          "rule_id": 920273,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942450,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942431,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942460,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942511,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942432,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 949110,
+          "variables": [
+            "TX:blocking_inbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 956100,
+          "variables": [
+            "RESPONSE_BODY"
+          ]
+        },
+        {
+          "rule_id": 959100,
+          "variables": [
+            "TX:blocking_outbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 980170,
+          "variables": [
+            "UNKNOWN"
+          ]
+        }
+      ],
+      "score": 24,
+      "outbound_score": 4
+    },
+    {
+      "source": "956100",
+      "index": 7,
+      "name": "CRS 956100-7: Ruby ArgumentError",
+      "matches": [
+        {
+          "rule_id": 920273,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942432,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 949110,
+          "variables": [
+            "TX:blocking_inbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 956100,
+          "variables": [
+            "RESPONSE_BODY"
+          ]
+        },
+        {
+          "rule_id": 959100,
+          "variables": [
+            "TX:blocking_outbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 980170,
+          "variables": [
+            "UNKNOWN"
+          ]
+        }
+      ],
+      "score": 8,
+      "outbound_score": 4
+    },
+    {
+      "source": "956100",
+      "index": 8,
+      "name": "CRS 956100-8: Ruby ActionController::RoutingError",
+      "matches": [
+        {
+          "rule_id": 920273,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942432,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 949110,
+          "variables": [
+            "TX:blocking_inbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 956100,
+          "variables": [
+            "RESPONSE_BODY"
+          ]
+        },
+        {
+          "rule_id": 959100,
+          "variables": [
+            "TX:blocking_outbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 980170,
+          "variables": [
+            "UNKNOWN"
+          ]
+        }
+      ],
+      "score": 8,
+      "outbound_score": 4
+    },
+    {
+      "source": "956100",
+      "index": 9,
+      "name": "CRS 956100-9: Ruby ActionController::ParameterMissing",
+      "matches": [
+        {
+          "rule_id": 920273,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942432,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 949110,
+          "variables": [
+            "TX:blocking_inbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 956100,
+          "variables": [
+            "RESPONSE_BODY"
+          ]
+        },
+        {
+          "rule_id": 959100,
+          "variables": [
+            "TX:blocking_outbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 980170,
+          "variables": [
+            "UNKNOWN"
+          ]
+        }
+      ],
+      "score": 8,
+      "outbound_score": 4
+    },
+    {
+      "source": "956100",
+      "index": 10,
+      "name": "CRS 956100-10: False Positive: Roundcube defining error message for frontend, matching `loaderror` in `fileuploaderror`",
+      "matches": [
+        {
+          "rule_id": 901340,
+          "variables": [
+            "REQBODY_PROCESSOR"
+          ]
+        },
+        {
+          "rule_id": 920420,
+          "variables": [
+            "TX:content_type"
+          ]
+        },
+        {
+          "rule_id": 920273,
+          "variables": [
+            "ARGS_NAMES:{\"fileuploaderror\":\"File upload failed.\"}",
+            "REQUEST_BODY"
+          ]
+        },
+        {
+          "rule_id": 942340,
+          "variables": [
+            "ARGS_NAMES:{\"fileuploaderror\":\"File upload failed.\"}"
+          ]
+        },
+        {
+          "rule_id": 942431,
+          "variables": [
+            "ARGS_NAMES:{\"fileuploaderror\":\"File upload failed.\"}"
+          ]
+        },
+        {
+          "rule_id": 942432,
+          "variables": [
+            "ARGS_NAMES:{\"fileuploaderror\":\"File upload failed.\"}"
+          ]
+        },
+        {
+          "rule_id": 949110,
+          "variables": [
+            "TX:blocking_inbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 980170,
+          "variables": [
+            "UNKNOWN"
+          ]
+        }
+      ],
+      "score": 26
+    },
+    {
+      "source": "956100",
+      "index": 11,
+      "name": "CRS 956100-11: False Positive: SOGo defining error message for frontend, matching `scriptError` in `noJavascriptError`",
+      "matches": [
+        {
+          "rule_id": 901340,
+          "variables": [
+            "REQBODY_PROCESSOR"
+          ]
+        },
+        {
+          "rule_id": 920420,
+          "variables": [
+            "TX:content_type"
+          ]
+        },
+        {
+          "rule_id": 920360,
+          "variables": [
+            "ARGS_NAMES:{ \"noJavascriptError\":\"SOGo requires Javascript to run. Please make sure this option is available and activated within your browser preferences.\" }"
+          ]
+        },
+        {
+          "rule_id": 920273,
+          "variables": [
+            "ARGS_NAMES:{ \"noJavascriptError\":\"SOGo requires Javascript to run. Please make sure this option is available and activated within your browser preferences.\" }",
+            "REQUEST_BODY"
+          ]
+        },
+        {
+          "rule_id": 942340,
+          "variables": [
+            "ARGS_NAMES:{ \"noJavascriptError\":\"SOGo requires Javascript to run. Please make sure this option is available and activated within your browser preferences.\" }"
+          ]
+        },
+        {
+          "rule_id": 942431,
+          "variables": [
+            "ARGS_NAMES:{ \"noJavascriptError\":\"SOGo requires Javascript to run. Please make sure this option is available and activated within your browser preferences.\" }"
+          ]
+        },
+        {
+          "rule_id": 942432,
+          "variables": [
+            "ARGS_NAMES:{ \"noJavascriptError\":\"SOGo requires Javascript to run. Please make sure this option is available and activated within your browser preferences.\" }"
+          ]
+        },
+        {
+          "rule_id": 949110,
+          "variables": [
+            "TX:blocking_inbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 980170,
+          "variables": [
+            "UNKNOWN"
+          ]
+        }
+      ],
+      "score": 31
+    },
+    {
+      "source": "956100",
+      "index": 12,
+      "name": "CRS 956100-12: False Positive with keyword 'EOFError' inside JavaScript",
+      "matches": [
+        {
+          "rule_id": 901340,
+          "variables": [
+            "REQBODY_PROCESSOR"
+          ]
+        },
+        {
+          "rule_id": 920420,
+          "variables": [
+            "TX:content_type"
+          ]
+        },
+        {
+          "rule_id": 920273,
+          "variables": [
+            "ARGS_NAMES:ajaxRequest.useCallbackInCaseOfError()",
+            "REQUEST_BODY"
+          ]
+        },
+        {
+          "rule_id": 942432,
+          "variables": [
+            "ARGS_NAMES:ajaxRequest.useCallbackInCaseOfError()"
+          ]
+        },
+        {
+          "rule_id": 949110,
+          "variables": [
+            "TX:blocking_inbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 980170,
+          "variables": [
+            "UNKNOWN"
+          ]
+        }
+      ],
+      "score": 18
+    },
+    {
+      "source": "956100",
+      "index": 13,
+      "name": "CRS 956100-13: Match real EOFError error",
+      "matches": [
+        {
+          "rule_id": 920273,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 949110,
+          "variables": [
+            "TX:blocking_inbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 956100,
+          "variables": [
+            "RESPONSE_BODY"
+          ]
+        },
+        {
+          "rule_id": 959100,
+          "variables": [
+            "TX:blocking_outbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 980170,
+          "variables": [
+            "UNKNOWN"
+          ]
+        }
+      ],
+      "score": 5,
+      "outbound_score": 4
+    },
+    {
+      "source": "956110",
+      "index": 1,
+      "name": "CRS 956110-1: Ruby ERB Template leakage",
+      "matches": [
+        {
+          "rule_id": 920272,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 920273,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 934180,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942432,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 949110,
+          "variables": [
+            "TX:blocking_inbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 956110,
+          "variables": [
+            "RESPONSE_BODY"
+          ]
+        },
+        {
+          "rule_id": 959100,
+          "variables": [
+            "TX:blocking_outbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 980170,
+          "variables": [
+            "UNKNOWN"
+          ]
+        }
+      ],
+      "score": 18,
+      "outbound_score": 4
+    },
+    {
+      "source": "956110",
+      "index": 2,
+      "name": "CRS 956110-2: Ruby ERB Template leakage",
+      "matches": [
+        {
+          "rule_id": 920272,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 920273,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 934180,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 941320,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942131,
+          "variables": [
+            "TX:1"
+          ]
+        },
+        {
+          "rule_id": 942431,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942460,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942432,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 949110,
+          "variables": [
+            "TX:blocking_inbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 956110,
+          "variables": [
+            "RESPONSE_BODY"
+          ]
+        },
+        {
+          "rule_id": 959100,
+          "variables": [
+            "TX:blocking_outbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 980170,
+          "variables": [
+            "UNKNOWN"
+          ]
+        }
+      ],
+      "score": 34,
+      "outbound_score": 4
+    },
+    {
+      "source": "956110",
+      "index": 3,
+      "name": "CRS 956110-3: Ruby Slim Interpolation",
+      "matches": [
+        {
+          "rule_id": 920273,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942460,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942432,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 949110,
+          "variables": [
+            "TX:blocking_inbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 956110,
+          "variables": [
+            "RESPONSE_BODY"
+          ]
+        },
+        {
+          "rule_id": 959100,
+          "variables": [
+            "TX:blocking_outbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 980170,
+          "variables": [
+            "UNKNOWN"
+          ]
+        }
+      ],
+      "score": 11,
+      "outbound_score": 4
+    },
+    {
+      "source": "956110",
+      "index": 4,
+      "name": "CRS 956110-4: False Positive: Don't match templates for WordPress site customizer",
+      "matches": [
+        {
+          "rule_id": 901340,
+          "variables": [
+            "REQBODY_PROCESSOR"
+          ]
+        },
+        {
+          "rule_id": 920420,
+          "variables": [
+            "TX:content_type"
+          ]
+        },
+        {
+          "rule_id": 920240,
+          "variables": [
+            "REQUEST_BODY"
+          ]
+        },
+        {
+          "rule_id": 920272,
+          "variables": [
+            "ARGS_NAMES:\u003c%- sidebar.id %\u003e",
+            "REQUEST_BODY"
+          ]
+        },
+        {
+          "rule_id": 920273,
+          "variables": [
+            "ARGS_NAMES:\u003c%- sidebar.id %\u003e",
+            "REQUEST_BODY"
+          ]
+        },
+        {
+          "rule_id": 934180,
+          "variables": [
+            "ARGS_NAMES:\u003c%- sidebar.id %\u003e"
+          ]
+        },
+        {
+          "rule_id": 942432,
+          "variables": [
+            "ARGS_NAMES:\u003c%- sidebar.id %\u003e"
+          ]
+        },
+        {
+          "rule_id": 949110,
+          "variables": [
+            "TX:blocking_inbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 980170,
+          "variables": [
+            "UNKNOWN"
+          ]
+        }
+      ],
+      "score": 36
+    },
+    {
+      "source": "959100",
+      "index": 1,
+      "name": "CRS 959100-1: Test is basically identical to 953120-1 (PHP leakage positive test in phase 4) but here we assert that the outbound blocking mechanism is triggered",
+      "matches": [
+        {
+          "rule_id": 920272,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 920273,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 933100,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 933190,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942460,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942432,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 949110,
+          "variables": [
+            "TX:blocking_inbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 953120,
+          "variables": [
+            "RESPONSE_BODY"
+          ]
+        },
+        {
+          "rule_id": 959100,
+          "variables": [
+            "TX:blocking_outbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 980170,
+          "variables": [
+            "UNKNOWN"
+          ]
+        }
+      ],
+      "score": 26,
+      "outbound_score": 4
+    },
+    {
+      "source": "959100",
+      "index": 2,
+      "name": "CRS 959100-2: Test is basically identical to 953120-1 (PHP leakage negative test in phase 4) but here we assert that the outbound blocking mechanism is not triggered",
+      "matches": [
+        {
+          "rule_id": 920273,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 949110,
+          "variables": [
+            "TX:blocking_inbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 980170,
+          "variables": [
+            "UNKNOWN"
+          ]
+        }
+      ],
+      "score": 5
+    },
+    {
+      "source": "959100",
+      "index": 3,
+      "name": "CRS 959100-3: Test is basically identical to 959100-1 (see above) but here we assert that the scores are summed up and reported properly",
+      "matches": [
+        {
+          "rule_id": 920272,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 920273,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 933100,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 933190,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942460,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 942432,
+          "variables": [
+            "ARGS:json.body"
+          ]
+        },
+        {
+          "rule_id": 949110,
+          "variables": [
+            "TX:blocking_inbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 953120,
+          "variables": [
+            "RESPONSE_BODY"
+          ]
+        },
+        {
+          "rule_id": 959100,
+          "variables": [
+            "TX:blocking_outbound_anomaly_score"
+          ]
+        },
+        {
+          "rule_id": 980170,
+          "variables": [
+            "UNKNOWN"
+          ]
+        }
+      ],
+      "score": 26,
+      "outbound_score": 4
+    }
+  ]
+}

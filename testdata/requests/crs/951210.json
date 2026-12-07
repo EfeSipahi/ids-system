@@ -1,0 +1,96 @@
+[
+  {
+    "name": "CRS 951210-1: Matching maxDB SQL Information Leakage",
+    "method": "POST",
+    "uri": "/reflect",
+    "version": "HTTP/1.1",
+    "headers": [
+      [
+        "Host",
+        "localhost"
+      ],
+      [
+        "User-Agent",
+        "OWASP CRS test agent"
+      ],
+      [
+        "Accept",
+        "text/xml,application/xml,application/xhtml+xml,text/html;q=0.9,text/plain;q=0.8,image/png,*/*;q=0.5"
+      ],
+      [
+        "Accept-Encoding",
+        "gzip,deflate"
+      ],
+      [
+        "Accept-Language",
+        "en-us,en;q=0.5"
+      ],
+      [
+        "Content-Type",
+        "application/json"
+      ],
+      [
+        "Connection",
+        "close"
+      ],
+      [
+        "Content-Length",
+        "197"
+      ]
+    ],
+    "body": "{\"body\": \"[match sql-errors.data]the used select statements have different number of columns[/match]: Warning: maxdb_query(): -8004 POS(62) Constant must be compatible with column type and length\"}",
+    "expect_ids": [
+      951210
+    ],
+    "response": {
+      "body": "[match sql-errors.data]the used select statements have different number of columns[/match]: Warning: maxdb_query(): -8004 POS(62) Constant must be compatible with column type and length"
+    }
+  },
+  {
+    "name": "CRS 951210-2: Matching maxDB SQL Information Leakage with double colon syntax",
+    "method": "POST",
+    "uri": "/reflect",
+    "version": "HTTP/1.1",
+    "headers": [
+      [
+        "Host",
+        "localhost"
+      ],
+      [
+        "User-Agent",
+        "OWASP CRS test agent"
+      ],
+      [
+        "Accept",
+        "text/xml,application/xml,application/xhtml+xml,text/html;q=0.9,text/plain;q=0.8,image/png,*/*;q=0.5"
+      ],
+      [
+        "Accept-Encoding",
+        "gzip,deflate"
+      ],
+      [
+        "Accept-Language",
+        "en-us,en;q=0.5"
+      ],
+      [
+        "Content-Type",
+        "application/json"
+      ],
+      [
+        "Connection",
+        "close"
+      ],
+      [
+        "Content-Length",
+        "187"
+      ]
+    ],
+    "body": "{\"body\": \"[match sql-errors.data]the used select statements have different number of columns[/match]: Warning: maxdb::query():  -4004 POS(15) Unknown table name:CALCULATE_RETURN [42000]\"}",
+    "expect_ids": [
+      951210
+    ],
+    "response": {
+      "body": "[match sql-errors.data]the used select statements have different number of columns[/match]: Warning: maxdb::query():  -4004 POS(15) Unknown table name:CALCULATE_RETURN [42000]"
+    }
+  }
+]

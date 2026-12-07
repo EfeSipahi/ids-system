@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"strconv"
 	"unicode/utf8"
 
 	"github.com/EfeSipahi/ids-system/internal/engine/operator"
@@ -52,8 +53,10 @@ type RuleTrace struct {
 	// Links are the rules of the chain that ran, the first one first. When
 	// the chain did not match, the last one is the rule that failed.
 	Links []LinkTrace `json:"links,omitempty"`
-	// Score is what the chain added to the inbound anomaly score, the sum
-	// of tx.inbound_anomaly_score_pl1 to pl4.
+	// Score is what the chain added to the anomaly score of its side: the
+	// sum of tx.inbound_anomaly_score_pl1 to pl4 for a rule of the
+	// request's phases, of tx.outbound_anomaly_score_pl1 to pl4 for one of
+	// the response's.
 	Score int `json:"score,omitempty"`
 }
 
@@ -141,12 +144,17 @@ func (lt *LinkTrace) add(name, value string, matched bool) {
 	lt.Values = append(lt.Values, v)
 }
 
-// inboundScore is the sum of the inbound anomaly scores of the four
-// levels, as rule 949110 adds them up.
-func (tx *transaction) inboundScore() int {
+// sideScore is the sum of the anomaly scores of the four levels of the
+// phase's side, as rule 949110 adds up the inbound ones and file 959 the
+// outbound ones.
+func (tx *transaction) sideScore() int {
+	side := "inbound"
+	if tx.phase >= phaseResponseHeaders {
+		side = "outbound"
+	}
 	n := 0
-	for _, name := range [...]string{"inbound_anomaly_score_pl1", "inbound_anomaly_score_pl2", "inbound_anomaly_score_pl3", "inbound_anomaly_score_pl4"} {
-		n += int(operator.ParseInt(tx.vars[name]))
+	for level := 1; level <= 4; level++ {
+		n += int(operator.ParseInt(tx.vars[side+"_anomaly_score_pl"+strconv.Itoa(level)]))
 	}
 	return n
 }

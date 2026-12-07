@@ -357,7 +357,7 @@ func TestCopiesAreAnalysedAndRecorded(t *testing.T) {
 		"connection": map[string]any{"ip": "10.0.0.2", "port": 40000.0},
 		"server":     map[string]any{"host": "shop.example.com", "ip": "10.0.0.5", "port": 443.0},
 		"tls":        map[string]any{"version": "TLS 1.3", "cipher": "TLS_AES_128_GCM_SHA256", "server_name": "shop.example.com", "alpn": "http/1.1"},
-		"response":   map[string]any{"status": 200.0, "content_type": "text/plain", "body_length": 11.0, "body_copied": 11.0},
+		"response":   map[string]any{"status": 200.0, "content_type": "text/plain", "body_length": 11.0, "body_copied": 11.0, "analysis": "inspected"},
 		"alert":      true,
 		"alert_by":   []any{"rules"},
 	}

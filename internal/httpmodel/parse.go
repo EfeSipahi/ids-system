@@ -43,9 +43,12 @@ func NewWith(rec Received, opt Options) *Request {
 // "xml") whatever the Content-Type says. The request itself is not changed.
 //
 // It is for the rule ctl:requestBodyProcessor, with which CRS chooses the
-// reader for some content types. An unknown format reads nothing.
+// reader for some content types. An unknown format reads nothing. The
+// response, if any, is the same one.
 func (r *Request) WithBodyFormat(format string) *Request {
-	return build(r.Received, r.opt, format)
+	out := build(r.Received, r.opt, format)
+	out.Response = r.Response
+	return out
 }
 
 func build(rec Received, opt Options, forced string) *Request {

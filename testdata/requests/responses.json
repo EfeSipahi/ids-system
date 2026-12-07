@@ -1,0 +1,541 @@
+[
+  {
+    "name": "An Oracle error in a plain page",
+    "method": "GET",
+    "uri": "/item?id=1",
+    "headers": [
+      [
+        "Host",
+        "shop.example.com"
+      ],
+      [
+        "Accept-Encoding",
+        "gzip, deflate, br, zstd"
+      ]
+    ],
+    "expect_ids": [
+      951120,
+      959100
+    ],
+    "response": {
+      "status": 500,
+      "headers": [
+        [
+          "Content-Type",
+          "text/html; charset=utf-8"
+        ]
+      ],
+      "body": "<html><body><h1>Error</h1><p>java.sql.SQLException: ORA-00933: SQL command not properly ended</p></body></html>"
+    }
+  },
+  {
+    "name": "An Oracle error, gzip",
+    "method": "GET",
+    "uri": "/item?id=1",
+    "headers": [
+      [
+        "Host",
+        "shop.example.com"
+      ],
+      [
+        "Accept-Encoding",
+        "gzip, deflate, br, zstd"
+      ]
+    ],
+    "expect_ids": [
+      951120,
+      959100
+    ],
+    "response": {
+      "headers": [
+        [
+          "Content-Type",
+          "text/html; charset=utf-8"
+        ],
+        [
+          "Content-Encoding",
+          "gzip"
+        ]
+      ],
+      "body_base64": "H4sIAAAAAAAA/yTNUQrCMAwA0KvkAq4b+3KEgB/7G8jcCepaqNImMRaxtxfcBd7DVEsmvEtohGmg2UwMXRoIlZ7+47v3K3fbuszfPWp9CE9wvV1OfX8exwm2dYFdSvEcgKWCmmi03CByiAGdErrDdv/oFwAA//+3YvuSbwAAAA=="
+    }
+  },
+  {
+    "name": "A directory listing, gzip",
+    "method": "GET",
+    "uri": "/backup/",
+    "headers": [
+      [
+        "Host",
+        "shop.example.com"
+      ],
+      [
+        "Accept-Encoding",
+        "gzip, deflate, br, zstd"
+      ]
+    ],
+    "expect_ids": [
+      950130
+    ],
+    "response": {
+      "headers": [
+        [
+          "Content-Type",
+          "text/html; charset=utf-8"
+        ],
+        [
+          "Content-Encoding",
+          "gzip"
+        ]
+      ],
+      "body_base64": "H4sIAAAAAAAA/7LJKMnNsbPJSE1MsbMpySzJSbXzzEtJrVDIT1PQT0pMzi4tsNGHiNvoQ1Ql5adU2tlkGGJRmGFoZ5OokFGUmmarlJKkV1yYo2QHoW30E+1s9CFa9cF2AgIAAP//5XjypXoAAAA="
+    }
+  },
+  {
+    "name": "A normal page, gzip",
+    "method": "GET",
+    "uri": "/",
+    "headers": [
+      [
+        "Host",
+        "shop.example.com"
+      ],
+      [
+        "Accept-Encoding",
+        "gzip, deflate, br, zstd"
+      ]
+    ],
+    "no_expect_ids": [
+      951120,
+      950130,
+      959100
+    ],
+    "response": {
+      "headers": [
+        [
+          "Content-Type",
+          "text/html; charset=utf-8"
+        ],
+        [
+          "Content-Encoding",
+          "gzip"
+        ]
+      ],
+      "body_base64": "H4sIAAAAAAAA/ySMwQmFQAwFW9kKfhp4vCb+wbO6gQhZEjAXuxfMbWCGgdVywnSfRF3lyr9FQpohbY6YD5Hc1M9YOipGmY7bIn+QJKQL+XZvAAAA///4PLxqVQAAAA=="
+    }
+  },
+  {
+    "name": "An Oracle error, deflate",
+    "method": "GET",
+    "uri": "/item?id=1",
+    "headers": [
+      [
+        "Host",
+        "shop.example.com"
+      ],
+      [
+        "Accept-Encoding",
+        "gzip, deflate, br, zstd"
+      ]
+    ],
+    "expect_ids": [
+      951120,
+      959100
+    ],
+    "response": {
+      "headers": [
+        [
+          "Content-Type",
+          "text/html; charset=utf-8"
+        ],
+        [
+          "Content-Encoding",
+          "deflate"
+        ]
+      ],
+      "body_base64": "eJwkzVEKwjAMANCr5AKuG/tyhIAf+xvI3AnqWqjSJjEWsbcX3AXew1RLJrxLaIRpoNlMDF0aCJWe/uO79yt327rM3z1qfQhPcL1dTn1/HscJtnWBXUrxHIClgppotNwgcogBnRK6w3b/6BcAAP//ICQlOw=="
+    }
+  },
+  {
+    "name": "A directory listing, deflate",
+    "method": "GET",
+    "uri": "/backup/",
+    "headers": [
+      [
+        "Host",
+        "shop.example.com"
+      ],
+      [
+        "Accept-Encoding",
+        "gzip, deflate, br, zstd"
+      ]
+    ],
+    "expect_ids": [
+      950130
+    ],
+    "response": {
+      "headers": [
+        [
+          "Content-Type",
+          "text/html; charset=utf-8"
+        ],
+        [
+          "Content-Encoding",
+          "deflate"
+        ]
+      ],
+      "body_base64": "eJyyySjJzbGzyUhNTLGzKcksyUm188xLSa1QyE9T0E9KTM4uLbDRh4jb6ENUJeWnVNrZZBhiUZhhaGeTqJBRlJpmq5SSpFdcmKNkB6Ft9BPtbPQhWvXBdgICAAD//xNaKSc="
+    }
+  },
+  {
+    "name": "A normal page, deflate",
+    "method": "GET",
+    "uri": "/",
+    "headers": [
+      [
+        "Host",
+        "shop.example.com"
+      ],
+      [
+        "Accept-Encoding",
+        "gzip, deflate, br, zstd"
+      ]
+    ],
+    "no_expect_ids": [
+      951120,
+      950130,
+      959100
+    ],
+    "response": {
+      "headers": [
+        [
+          "Content-Type",
+          "text/html; charset=utf-8"
+        ],
+        [
+          "Content-Encoding",
+          "deflate"
+        ]
+      ],
+      "body_base64": "eJwkjMEJhUAMBVvZCn4aeLwm/sGzuoEIWRIwF7sXzG1ghoHVcsJ0n0Rd5cq/RUKaIW2OmA+R3NTPWDoqRpmO2yJ/kCSkC/l2bwAAAP//CzgdkA=="
+    }
+  },
+  {
+    "name": "An Oracle error, br",
+    "method": "GET",
+    "uri": "/item?id=1",
+    "headers": [
+      [
+        "Host",
+        "shop.example.com"
+      ],
+      [
+        "Accept-Encoding",
+        "gzip, deflate, br, zstd"
+      ]
+    ],
+    "expect_ids": [
+      951120,
+      959100
+    ],
+    "response": {
+      "headers": [
+        [
+          "Content-Type",
+          "text/html; charset=utf-8"
+        ],
+        [
+          "Content-Encoding",
+          "br"
+        ]
+      ],
+      "body_base64": "G24AAGRpXaoL5ZxealBIAJ1y4JIVWIABt12vduCD2xCfTyGkLxYoCdJJD9TPTeIdx3oU66Vu+pA/OT73CWeJ731lvfX+kiFKLUSpJIQqS3wo13leaBuIBp5+GMT4ihT+JGE="
+    }
+  },
+  {
+    "name": "A directory listing, br",
+    "method": "GET",
+    "uri": "/backup/",
+    "headers": [
+      [
+        "Host",
+        "shop.example.com"
+      ],
+      [
+        "Accept-Encoding",
+        "gzip, deflate, br, zstd"
+      ]
+    ],
+    "expect_ids": [
+      950130
+    ],
+    "response": {
+      "headers": [
+        [
+          "Content-Type",
+          "text/html; charset=utf-8"
+        ],
+        [
+          "Content-Encoding",
+          "br"
+        ]
+      ],
+      "body_base64": "G3kAAES3eb0iv+Iv+33esOiIKiLIKQcutaAtpNvlGPLBTRY6G6gh4UFJCNhv9J6YWT+tRpqqt0lh13cb1ZQl3N2KOiOL3DMYWg/zMW69Cw=="
+    }
+  },
+  {
+    "name": "A normal page, br",
+    "method": "GET",
+    "uri": "/",
+    "headers": [
+      [
+        "Host",
+        "shop.example.com"
+      ],
+      [
+        "Accept-Encoding",
+        "gzip, deflate, br, zstd"
+      ]
+    ],
+    "no_expect_ids": [
+      951120,
+      950130,
+      959100
+    ],
+    "response": {
+      "headers": [
+        [
+          "Content-Type",
+          "text/html; charset=utf-8"
+        ],
+        [
+          "Content-Encoding",
+          "br"
+        ]
+      ],
+      "body_base64": "G1QAAERPlqqQCOV7KYJ1swkMxzhgv6dr5QUH0sFDVhKzCemQkhCy36SN9z0drJF3Ec+oyduS0/noX7p9lC5bJA=="
+    }
+  },
+  {
+    "name": "An Oracle error, zstd",
+    "method": "GET",
+    "uri": "/item?id=1",
+    "headers": [
+      [
+        "Host",
+        "shop.example.com"
+      ],
+      [
+        "Accept-Encoding",
+        "gzip, deflate, br, zstd"
+      ]
+    ],
+    "expect_ids": [
+      951120,
+      959100
+    ],
+    "response": {
+      "headers": [
+        [
+          "Content-Type",
+          "text/html; charset=utf-8"
+        ],
+        [
+          "Content-Encoding",
+          "zstd"
+        ]
+      ],
+      "body_base64": "KLUv/QQAeQMAPGh0bWw+PGJvZHk+PGgxPkVycm9yPC9oMT48cD5qYXZhLnNxbC5TUUxFeGNlcHRpb246IE9SQS0wMDkzMzogU1FMIGNvbW1hbmQgbm90IHByb3Blcmx5IGVuZGVkPC9wPjwvYm9keT48L2h0bWw+zGmbhQ=="
+    }
+  },
+  {
+    "name": "A directory listing, zstd",
+    "method": "GET",
+    "uri": "/backup/",
+    "headers": [
+      [
+        "Host",
+        "shop.example.com"
+      ],
+      [
+        "Accept-Encoding",
+        "gzip, deflate, br, zstd"
+      ]
+    ],
+    "expect_ids": [
+      950130
+    ],
+    "response": {
+      "headers": [
+        [
+          "Content-Type",
+          "text/html; charset=utf-8"
+        ],
+        [
+          "Content-Encoding",
+          "zstd"
+        ]
+      ],
+      "body_base64": "KLUv/QQAzQIA8oQRGICJDbiKAdnjAkltxBoJ6u5pIFBPkkBmAde0WeVb+UURCsC5EkCYSGK+SZN+445TLh8WhYGdIuggDDyD4KhLWP8M09e06QUAXo1iZWBMJZ7UwN1hPgFxcGP0"
+    }
+  },
+  {
+    "name": "A normal page, zstd",
+    "method": "GET",
+    "uri": "/",
+    "headers": [
+      [
+        "Host",
+        "shop.example.com"
+      ],
+      [
+        "Accept-Encoding",
+        "gzip, deflate, br, zstd"
+      ]
+    ],
+    "no_expect_ids": [
+      951120,
+      950130,
+      959100
+    ],
+    "response": {
+      "headers": [
+        [
+          "Content-Type",
+          "text/html; charset=utf-8"
+        ],
+        [
+          "Content-Encoding",
+          "zstd"
+        ]
+      ],
+      "body_base64": "KLUv/QQALQIAMgQOFKAxBojOSeDmNum01YvqSiYWo0ADtpInqpEa4B0w9ZzLqXKG1WCsA+QKKhXvgsvyyJoQ9dpKvgEDBAMq6vXEvYwB9zWIug=="
+    }
+  },
+  {
+    "name": "An Oracle error in an encoding the IDS does not know",
+    "method": "GET",
+    "uri": "/item?id=1",
+    "headers": [
+      [
+        "Host",
+        "shop.example.com"
+      ],
+      [
+        "Accept-Encoding",
+        "gzip, deflate, br, zstd"
+      ]
+    ],
+    "no_expect_ids": [
+      951120,
+      959100
+    ],
+    "response": {
+      "headers": [
+        [
+          "Content-Type",
+          "text/html; charset=utf-8"
+        ],
+        [
+          "Content-Encoding",
+          "compress"
+        ]
+      ],
+      "body": "<html><body><h1>Error</h1><p>java.sql.SQLException: ORA-00933: SQL command not properly ended</p></body></html>"
+    }
+  },
+  {
+    "name": "An Oracle error said to be gzip, but not",
+    "method": "GET",
+    "uri": "/item?id=1",
+    "headers": [
+      [
+        "Host",
+        "shop.example.com"
+      ],
+      [
+        "Accept-Encoding",
+        "gzip, deflate, br, zstd"
+      ]
+    ],
+    "no_expect_ids": [
+      951120,
+      959100
+    ],
+    "response": {
+      "headers": [
+        [
+          "Content-Type",
+          "text/html; charset=utf-8"
+        ],
+        [
+          "Content-Encoding",
+          "gzip"
+        ]
+      ],
+      "body": "<html><body><h1>Error</h1><p>java.sql.SQLException: ORA-00933: SQL command not properly ended</p></body></html>"
+    }
+  },
+  {
+    "name": "An Oracle error after 560,000 bytes, gzip",
+    "method": "GET",
+    "uri": "/report",
+    "headers": [
+      [
+        "Host",
+        "shop.example.com"
+      ],
+      [
+        "Accept-Encoding",
+        "gzip, deflate, br, zstd"
+      ]
+    ],
+    "no_expect_ids": [
+      951120
+    ],
+    "response": {
+      "headers": [
+        [
+          "Content-Type",
+          "text/html; charset=utf-8"
+        ],
+        [
+          "Content-Encoding",
+          "gzip"
+        ]
+      ],
+      "body_base64": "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"
+    }
+  },
+  {
+    "name": "An Oracle error before 560,000 bytes, gzip",
+    "method": "GET",
+    "uri": "/report",
+    "headers": [
+      [
+        "Host",
+        "shop.example.com"
+      ],
+      [
+        "Accept-Encoding",
+        "gzip, deflate, br, zstd"
+      ]
+    ],
+    "expect_ids": [
+      951120
+    ],
+    "response": {
+      "headers": [
+        [
+          "Content-Type",
+          "text/html; charset=utf-8"
+        ],
+        [
+          "Content-Encoding",
+          "gzip"
+        ]
+      ],
+      "body_base64": "H4sIAAAAAAAA/+zNQU7yQACG4f1/irnATyGsJJNJXLAjMcgJKq0W03bGoVG5vTHcwdWzfr58bxyWaUzxJXe3FIdN2teaa2yGTYolvbef7er6Ma5Ox8P++9yX5ZLnXXh6fvy/Xj9st7twOh7COU9TO3dhzksoNZe+jrfQz13fxaak2Ny/m3uopDbU/BXya1iGPoyX63KZ336H/xhjjDHGGGOMMcYYY4wxxhhjjDHGGGOMMcYYY4wxxhhjjDHGGGOMMcYYY4wxxhhjjDHGGGOMMcYYY4wxxhhjjDHGGGOMMcYYY4wxxhhjjDHGGGOMMcYYY4wxxhhjjDHGGGOMMcYYY4wxxhhjjDHGGGOMMcYYY4wxxhhjjDHGGGOMMcYYY4wxxhhjjDHGGGOMMcYYY4wxxhhjjDHGGGOMMcYYY4wxxhhjjDHGGGOMMcYYY4wxxhhjjDHGGGOMMcYYY4wxxhhjjDHGGGOMMcYYY4wxxhhjjDHGGGOMMcYYY4wxxhhjjDHGGGOMMcYYY4wxxhhjjDHGGGOMMcYYY4wxxhhjjDHGGGOMMcYYY4wxxhhjjDHGGGOMMcYYY4wxxhhjjDHGGGOMMcYYY4wxxhhjjDHGGGOMMcYYY4wxxhhjjDHGGGOMMcYYY4wxxhhjjDHGGGOMMcYYY4wxxhhjjDHGGGOMMcYYY4wxxhhjjDHGGGOMMcYYY4wxxhhjjDHGGGOMMcYYY4wxxhhjjDHGGGOMMcYYY4wxxhhjjDHGGGOMMcYYY4wxxhhjjDHGGGOMMcYYY4wxxhhjjDHGGGOMMcYYY4wxxhhjjDHGGGOMMcYYY4wxxhhjjDHGGGOMMcYYY4wxxhhjjDHGGGOMMcYYY4wxxhhjjDHGGGOMMcYYY4wxxhhjjDHGGGOMMcYYY4wxxhhjjDHGGGOMMcYYY4wxxhhjjDHGGGOMMcYYY4wxxhhjjDHGGGOMMcYYY4wxxhhjjDHGGGOMMcYYY4wxxhhjjDHGGGOMMcYYY4wxxhhjjDHGGGOMMcYYY4wxxhhjjDHGGGOMMcYYY4wxxhhjjDHGGGOMMcYYY4wxxhhjjDHGGGOMMcYYY4wxxhhjjDHGGGOMMcYYY4wxxhhjjDHGGGOMMcYYY4wxxhhjjDHGGGOMMcYYY4wxxhhjjDHGGGOMMcYYY4wxxhhjjDHGGGOMMcYYY4wxxhhjjDHGGGOMMcYYY4wxxhhjjDHGGGOMMcYYY4wxxhhjjDHGGGOMMcYYY4wxxhhjjDHGGGOMMcYYY4wxxhhjjDHGGGOMMcYYY4wxxhhjjDHGGGOMMcYYY4wxxhhjjDHGGGOMMcYYY4wxxhhjjDHGGGOMMcYYY4wxxhhjjDHGGGOMMcYYY4wxxhhjjDHGGGOMMcYYY4wxxhhjjDHGGGOMMcYYY4wxxhhjjDHGGGOMMcYYY4wxxhhjjDHGGGOMMcYYY4wxxhhjjDHGGGOMMcYYY4wxxhhjjDHGGGOMMcYYY4wxxhhjjDHGGGOMMcYYY4wxxhhjjDHGGGOMMcYYY4wxxhhjjDHGGGOMMcYYY4wxxhhjjDHGGGOMMcYYY4wxxhhjjDHGGGOMMcYYY4wxxhhjjDHGGGOMMcYYY4wxxhhjjDHGGGOMMcYYY4wxxhhjjDHGGGOMMcYYY4wxxhhjjDHGGGOMMcYYY4wxxhhjjDHGGGOMMcYYY4wxxhhjjDHGGGOMMcYYY4wxxhhjjDHGGGOMMcYYY4wxxhhjjDHGGGOMMcYYY4wxxhhjjDHGGGOMMcYYY4wxxhhjjDHGGGOMMcYYY4wxxhhjjDHGGGOMMcYYY4wxxhhjjDHGGGOMMcYYY4wxxhhjjDHGGGOMMcYYY4wxxhhjjDHGGGOMMcYYY4wxxhhjjDHGGGOMMcYYY4wxxhhjjDHGGGOMMcYYY4wxxhhjjDHGGGOMMcYYY4wxxhhjjDHGGGOMMcYYY4wxxhhjjDHGGGOMMcYYY4wxxhhjjDHGGGOMMcYYY4wxxhhjjDHGGGOMMcYYY4wxxhhjjDHGGPtr+wkAAP//Yshd+++LCAA="
+    }
+  }
+]

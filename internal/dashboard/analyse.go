@@ -516,7 +516,7 @@ func (a *analyser) run(ctx context.Context, j *job, cfg *config.Product, level i
 		}
 		an := result.NewAnalysed(res, prof, app, rules.ParanoiaLevel(), result.Options{})
 		exp := batch.Check(q.ex, res)
-		it := batch.Item{Source: q.source, Exceeded: an.Score.Exceeded, Complete: an.Analysis.Complete, ByProfile: slices.Contains(an.AlertBy, result.AlertByProfile), Expectation: exp}
+		it := batch.Item{Source: q.source, Exceeded: an.RulesAlert(), Complete: an.Analysis.Complete, ByProfile: slices.Contains(an.AlertBy, result.AlertByProfile), Expectation: exp}
 		if an.Application != nil {
 			it.Application = an.Application.Name
 		}
@@ -524,7 +524,7 @@ func (a *analyser) run(ctx context.Context, j *job, cfg *config.Product, level i
 			it.Findings = an.Profile.Findings
 		}
 		items = append(items, it)
-		alert := an.Score.Exceeded || it.ByProfile
+		alert := an.RulesAlert() || it.ByProfile
 		if alert {
 			alerts++
 		}
@@ -716,7 +716,7 @@ func (s *Server) apiAnalyseTry(w http.ResponseWriter, r *http.Request) {
 			if a != nil {
 				name = a.Name
 			}
-			return an.Score.Exceeded || slices.Contains(an.AlertBy, result.AlertByProfile), an.Score.Total, res.MatchedIDs(), name
+			return an.RulesAlert() || slices.Contains(an.AlertBy, result.AlertByProfile), an.Score.Total, res.MatchedIDs(), name
 		}
 		wasAlert, oldScore, oldRules, oldApp := run(old)
 		isAlert, newScore, newRules, newApp := run(now)

@@ -91,7 +91,7 @@ func TestConvert(t *testing.T) {
 	if got, want := keys(t, c.Machine), []string{"format", "policy", "records", "live"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("machine keys %q, want %q", got, want)
 	}
-	if len(c.Moves) != 4 {
+	if len(c.Moves) != 5 || !strings.Contains(c.Moves[1], "response files") {
 		t.Errorf("moves = %q", c.Moves)
 	}
 	// Written as the dashboard writes JSON, so its first change of a
@@ -135,7 +135,7 @@ func TestConvertMachine(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c.Machine != nil || c.MachinePath != "" || len(c.Moves) != 1 {
+	if c.Machine != nil || c.MachinePath != "" || len(c.Moves) != 2 {
 		t.Errorf("machine %s at %q, moves %q", c.Machine, c.MachinePath, c.Moves)
 	}
 

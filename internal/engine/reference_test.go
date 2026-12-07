@@ -24,17 +24,32 @@ import (
 var referenceFiles = []string{
 	"../../testdata/reference/coraza-first-engine.json",
 	"../../testdata/reference/coraza-first-engine-pl4.json",
+	// The requests with a response
+	// (docs/engine/development-plan-response-rules.md, stage 6).
+	"../../testdata/reference/coraza-responses.json",
+	"../../testdata/reference/coraza-responses-pl4.json",
+}
+
+// minimumCompared is how many requests of each reference file must be
+// compared, and how many of them with a match, so that the comparison
+// does not shrink without notice.
+var minimumCompared = map[string][2]int{
+	"coraza-first-engine.json":     {3900, 2200},
+	"coraza-first-engine-pl4.json": {3900, 2200},
+	"coraza-responses.json":        {119, 70},
+	"coraza-responses-pl4.json":    {119, 70},
 }
 
 type referenceDoc struct {
 	Engine        string `json:"engine"`
 	ParanoiaLevel int    `json:"paranoia_level"`
 	Results       []struct {
-		Source  string `json:"source"`
-		Index   int    `json:"index"`
-		Name    string `json:"name"`
-		Score   int    `json:"score"`
-		Matches []struct {
+		Source        string `json:"source"`
+		Index         int    `json:"index"`
+		Name          string `json:"name"`
+		Score         int    `json:"score"`
+		OutboundScore int    `json:"outbound_score"`
+		Matches       []struct {
 			RuleID    int      `json:"rule_id"`
 			Variables []string `json:"variables"`
 		} `json:"matches"`
@@ -47,8 +62,12 @@ type referenceDoc struct {
 // configuration, and the reference lists some that only log in Coraza.
 func compared(ruleID int) bool {
 	// The detection rules of files 911 to 944, and the one rule of 949
-	// that reports the total.
-	return (ruleID/1000 >= 911 && ruleID/1000 <= 944) || ruleID == 949110
+	// that reports the total; of the response files 950 to 956, and the
+	// one rule of 959 that reports the outbound total. File 980 is left
+	// out: its rules of phase 5 only write ModSecurity's log line, which
+	// the IDS does not run (B1).
+	file := ruleID / 1000
+	return (file >= 911 && file <= 944) || ruleID == 949110 || (file >= 950 && file <= 956) || ruleID == 959100
 }
 
 // TestAgainstCoraza compares our engine with the reference engine, request
@@ -124,7 +143,7 @@ func compareWithCoraza(t *testing.T, referenceFile string) {
 		t.Fatalf("reference engine = %q", ref.Engine)
 	}
 
-	rs := loadConfigAt(t, crsTestConfig, ref.ParanoiaLevel)
+	rs := loadWithResponsesAt(t, crsTestConfig, ref.ParanoiaLevel)
 	examples := map[string][]offline.Example{}
 	load := func(source string) []offline.Example {
 		if list, ok := examples[source]; ok {
@@ -198,7 +217,12 @@ func compareWithCoraza(t *testing.T, referenceFile string) {
 		if gotScore < res.Score("inbound_anomaly_score_threshold") {
 			gotScore = 0
 		}
-		same := strings.Join(gotMatches, " ") == strings.Join(wantMatches, " ") && gotScore == want.Score
+		// The same for the outbound score, which rule 959100 reports.
+		gotOutbound := res.Score("blocking_outbound_anomaly_score")
+		if gotOutbound < res.Score("outbound_anomaly_score_threshold") {
+			gotOutbound = 0
+		}
+		same := strings.Join(gotMatches, " ") == strings.Join(wantMatches, " ") && gotScore == want.Score && gotOutbound == want.OutboundScore
 
 		if hasInvalidUTF8(ex.Request) {
 			invalidUTF8++
@@ -232,7 +256,11 @@ func compareWithCoraza(t *testing.T, referenceFile string) {
 				// TX variable that its first rule captured.
 				fromScore := id == "949110" && gotScore < want.Score
 				fromChain := strings.HasPrefix(variable, "tx:")
-				if !fromScore && !fromChain && !strings.HasPrefix(variable, "args:") && !strings.HasPrefix(variable, "args_names:") {
+				// Rule 920240 looks at REQUEST_BODY only when it is read
+				// as a form, which Coraza does with such a body and we
+				// don't (CRS tests 953100-6 and 956110-4).
+				asForm := id == "920240" && variable == "request_body"
+				if !fromScore && !fromChain && !asForm && !strings.HasPrefix(variable, "args:") && !strings.HasPrefix(variable, "args_names:") {
 					t.Errorf("%s #%d (%s), a body without a reader: Coraza alone has %s", want.Source, want.Index, ex.Name, m)
 				}
 			}
@@ -262,7 +290,7 @@ func compareWithCoraza(t *testing.T, referenceFile string) {
 		if !same {
 			differences++
 			if differences <= 15 {
-				t.Errorf("%s #%d (%s)\n  ours:   score %d, %v\n  coraza: score %d, %v", want.Source, want.Index, ex.Name, gotScore, gotMatches, want.Score, wantMatches)
+				t.Errorf("%s #%d (%s)\n  ours:   score %d, outbound %d, %v\n  coraza: score %d, outbound %d, %v", want.Source, want.Index, ex.Name, gotScore, gotOutbound, gotMatches, want.Score, want.OutboundScore, wantMatches)
 			}
 		}
 	}
@@ -275,14 +303,19 @@ func compareWithCoraza(t *testing.T, referenceFile string) {
 	t.Logf("%s at paranoia level %d: %d requests compared (%d with a match), %d differences; %d of them have invalid UTF-8, of which %d differ in match count only; %d skipped because their body was not read to its end",
 		ref.Engine, ref.ParanoiaLevel, comparedCount, withMatches, differences, invalidUTF8, invalidUTF8Differ, skipped)
 
+	sources := map[string]bool{}
+	for _, r := range ref.Results {
+		sources[r.Source] = true
+	}
 	for key := range knownDifferences {
-		if !seenKnown[key] {
+		source, _, _ := strings.Cut(key, "#")
+		if sources[source] && !seenKnown[key] {
 			t.Errorf("known difference %s is not in the reference file any more; remove it", key)
 		}
 	}
 
 	// The comparison must not shrink without notice.
-	if comparedCount < 3900 || withMatches < 2200 {
+	if least := minimumCompared[filepath.Base(referenceFile)]; comparedCount < least[0] || withMatches < least[1] {
 		t.Errorf("only %d requests compared, %d with a match", comparedCount, withMatches)
 	}
 }

@@ -456,7 +456,7 @@ func requestFiles(path string) ([]string, error) {
 func summarize(requests []requestOutput, statuses []engine.RuleStatus, profiled bool) []groupSummary {
 	items := make([]batch.Item, 0, len(requests))
 	for _, r := range requests {
-		it := batch.Item{Source: r.Source, Exceeded: r.Score.Exceeded, Complete: r.Analysis.Complete,
+		it := batch.Item{Source: r.Source, Exceeded: r.RulesAlert(), Complete: r.Analysis.Complete,
 			ByProfile: slices.Contains(r.AlertBy, result.AlertByProfile), Expectation: r.Expectation}
 		if r.Application != nil {
 			it.Application = r.Application.Name
@@ -575,6 +575,19 @@ func writeText(w io.Writer, out output) {
 			verdict = "ALERT (" + record.DecidedBy + ")"
 		}
 		fmt.Fprintf(w, "    score %d, threshold %d: %s\n", r.Score.Total, r.Score.Threshold, verdict)
+		if o := r.Outbound; o != nil && r.Response != nil {
+			// The response's own score (B6 of
+			// docs/engine/development-plan-response-rules.md).
+			outVerdict := "below threshold"
+			if o.Exceeded {
+				outVerdict = "ALERT (" + result.AlertByResponse + ")"
+			}
+			body := r.Response.Body
+			if r.Response.Reason != "" {
+				body += ": " + r.Response.Reason
+			}
+			fmt.Fprintf(w, "    response %d, body %s\n    outbound score %d, threshold %d: %s\n", r.Response.Status, body, o.Total, o.Threshold, outVerdict)
+		}
 		writeProfile(w, r)
 
 		if e := r.Expectation; e != nil {

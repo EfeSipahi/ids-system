@@ -2,7 +2,11 @@ module github.com/EfeSipahi/ids-system/tools/coraza-reference
 
 go 1.26
 
-require github.com/corazawaf/coraza/v3 v3.8.1
+require (
+	github.com/andybalholm/brotli v1.3.0
+	github.com/corazawaf/coraza/v3 v3.8.1
+	github.com/klauspost/compress v1.20.1
+)
 
 require (
 	github.com/corazawaf/libinjection-go v0.3.3 // indirect

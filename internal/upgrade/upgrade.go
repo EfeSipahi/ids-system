@@ -205,7 +205,7 @@ type chain struct {
 	rule  Rule
 	group int
 	// scoped is true for a rule a group or tag may name (outside files
-	// 901 and 949).
+	// 901, 949 and 959).
 	scoped bool
 	tags   []string
 	// text is the chain as parsed, without its position and its ver

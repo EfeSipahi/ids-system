@@ -278,6 +278,10 @@ var settings = map[string]string{
 	"max_num_args":                         "number",
 	"max_file_size":                        "number",
 	"combined_file_sizes":                  "number",
+	// The response rules (choice 14 of
+	// docs/engine/development-plan-response-rules.md).
+	"outbound_anomaly_score_threshold": "number",
+	"crs_skip_response_analysis":       "flag",
 }
 
 // SettingNames returns the CRS settings a profile may change, sorted.
@@ -294,8 +298,9 @@ func SettingKind(name string) string {
 // protected are the CRS files whose rules no exception may touch (5c), with
 // what to tell the user.
 var protected = map[string]string{
-	"REQUEST-901-": "It is in %s, which sets up CRS: the alert threshold and the starting values. Without it the rules would not work as written for this application.",
-	"REQUEST-949-": "It is in %s, which adds up the attack score; without it this application would never raise an alert.",
+	"REQUEST-901-":  "It is in %s, which sets up CRS: the alert threshold and the starting values. Without it the rules would not work as written for this application.",
+	"REQUEST-949-":  "It is in %s, which adds up the attack score; without it this application would never raise an alert.",
+	"RESPONSE-959-": "It is in %s, which adds up the outbound score of the responses; without it no response of this application would raise an alert.",
 }
 
 // prepareExceptions checks a profile's exceptions against the loaded rules
@@ -392,7 +397,7 @@ func prepareExceptions(rs *engine.RuleSet, p *Profile) (engine.TuningSpec, []pat
 			case found == 0 && ex.Group != 0:
 				return spec, nil, nil, nil, fail(i, "no loaded CRS file has the number %d", ex.Group)
 			case found == 0:
-				return spec, nil, nil, nil, fail(i, "no CRS rule outside files 901 and 949 has the tag %s", ex.Tag)
+				return spec, nil, nil, nil, fail(i, "no CRS rule outside files 901, 949 and 959 has the tag %s", ex.Tag)
 			case len(ids) == 0:
 				status.NoEffect = fmt.Sprintf("every rule of %s is excluded by the configuration, so this exception changes nothing", what)
 			case atLevel == 0:
@@ -461,7 +466,7 @@ func Target(ex Exception) string {
 }
 
 // inScope reports whether a group or tag exception names the rule: a CRS
-// request rule outside files 901 and 949 of that file, or with that tag.
+// rule outside files 901, 949 and 959 of that file, or with that tag.
 func inScope(st engine.RuleStatus, ex Exception) bool {
 	n := engine.FileNumber(st.Pos.File)
 	if st.Own || n == 0 || engine.Protected(n) {

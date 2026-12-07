@@ -48,6 +48,13 @@ const (
 	colXML
 	colMatchedVars
 	colTX
+	colResponseStatus
+	colResponseProtocol
+	colResponseHeaders
+	colResponseHeadersNames
+	colResponseContentType
+	colResponseContentLength
+	colResponseBody
 )
 
 // collections maps a variable name to its source. single is true for a
@@ -88,6 +95,16 @@ var collections = map[string]struct {
 	"XML":                    {col: colXML},
 	"MATCHED_VARS":           {col: colMatchedVars},
 	"TX":                     {col: colTX},
+	// The response's variables (B3 of
+	// docs/engine/development-plan-response-rules.md). They have no value
+	// for a request without a response.
+	"RESPONSE_STATUS":         {col: colResponseStatus, single: true},
+	"RESPONSE_PROTOCOL":       {col: colResponseProtocol, single: true},
+	"RESPONSE_HEADERS":        {col: colResponseHeaders},
+	"RESPONSE_HEADERS_NAMES":  {col: colResponseHeadersNames},
+	"RESPONSE_CONTENT_TYPE":   {col: colResponseContentType, single: true},
+	"RESPONSE_CONTENT_LENGTH": {col: colResponseContentLength, single: true},
+	"RESPONSE_BODY":           {col: colResponseBody, single: true},
 }
 
 // target is one compiled entry of a rule's variable list.
@@ -220,8 +237,10 @@ func (tx *transaction) namedValuesOf(t target) []keyedValue {
 	for i, v := range values {
 		out[i] = keyedValue{key: v.key, namedValue: namedValue{name: t.name + v.suffix(), value: v.value}}
 	}
-	switch t.col {
-	case colTX, colMatchedVars, colMatchedVar, colMatchedVarName, colReqbodyProcessor:
+	switch {
+	case t.col == colTX, t.col == colMatchedVars, t.col == colMatchedVar, t.col == colMatchedVarName, t.col == colReqbodyProcessor:
+	case (t.col == colResponseBody || t.col == colResponseContentLength) && tx.phase < phaseResponseBody:
+		// These have a value only from phase 4 on, as in Coraza.
 	default:
 		if tx.valueCache == nil {
 			tx.valueCache = map[targetKey][]keyedValue{}
@@ -397,6 +416,9 @@ func (tx *transaction) valuesOf(t target) []keyValue {
 		for _, m := range tx.matchedVars {
 			add(m.name, m.value)
 		}
+	case colResponseStatus, colResponseProtocol, colResponseHeaders, colResponseHeadersNames,
+		colResponseContentType, colResponseContentLength, colResponseBody:
+		out = tx.responseValues(t)
 	case colTX:
 		if t.re == nil {
 			if value, ok := tx.vars[strings.ToLower(t.selector)]; ok {
@@ -416,6 +438,60 @@ func (tx *transaction) valuesOf(t target) []keyValue {
 		sort.Strings(names)
 		for _, name := range names {
 			out = append(out, keyValue{key: name, value: tx.vars[name]})
+		}
+	}
+	return out
+}
+
+// responseValues returns the entries of a response variable, filled as
+// Coraza fills them: RESPONSE_STATUS and RESPONSE_PROTOCOL from the status
+// line; RESPONSE_HEADERS from the headers the rules read (without
+// Content-Encoding when the IDS unzipped the body); RESPONSE_CONTENT_TYPE the
+// last Content-Type up to its ";"; RESPONSE_BODY and
+// RESPONSE_CONTENT_LENGTH the plain body and its length, from phase 4 on and
+// only when there is a body to read.
+func (tx *transaction) responseValues(t target) []keyValue {
+	resp := tx.req.Response
+	if resp == nil {
+		return nil
+	}
+	var out []keyValue
+	add := func(key, value string) {
+		if t.matches(key) {
+			out = append(out, keyValue{key: key, value: value})
+		}
+	}
+	switch t.col {
+	case colResponseStatus:
+		out = append(out, keyValue{value: strconv.Itoa(resp.Received.Status)})
+	case colResponseProtocol:
+		out = append(out, keyValue{value: resp.Received.Protocol})
+	case colResponseHeaders:
+		for _, h := range resp.Headers {
+			add(h.Name, h.Value)
+		}
+	case colResponseHeadersNames:
+		for _, h := range resp.Headers {
+			add(h.Name, h.Name)
+		}
+	case colResponseContentType:
+		found, value := false, ""
+		for _, h := range resp.Headers {
+			if strings.EqualFold(h.Name, "Content-Type") {
+				found = true
+				value, _, _ = strings.Cut(h.Value, ";")
+			}
+		}
+		if found {
+			out = append(out, keyValue{value: value})
+		}
+	case colResponseContentLength:
+		if tx.phase >= phaseResponseBody && resp.Body != "" {
+			out = append(out, keyValue{value: strconv.Itoa(len(resp.Body))})
+		}
+	case colResponseBody:
+		if tx.phase >= phaseResponseBody && resp.Body != "" {
+			out = append(out, keyValue{value: resp.Body})
 		}
 	}
 	return out

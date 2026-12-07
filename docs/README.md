@@ -21,6 +21,8 @@ The documents of this repository, by section. Start with [context.md](../context
 | [policy-format.md](engine/policy-format.md) | The configuration format: the policy and the machine file of format 1, format 0, and `ids-config` |
 | [development-plan-own-rules.md](engine/development-plan-own-rules.md) | The plan for own rules, written in the dashboard and checked by the engine (N1–N9) |
 | [development-plan-config-format.md](engine/development-plan-config-format.md) | The plan for a standard configuration format (finished 6 December 2026): policy and machine apart, the rule set by version, exception scopes, try-out, upgrade report (Q1–Q6), notes per stage |
+| [development-plan-response-rules.md](engine/development-plan-response-rules.md) | The plan for CRS's response rules (K8, finished 7 December 2026): responses from both inputs, unzipping, the outbound score, the dashboard (B1–B11), notes per stage with the lab's measurements |
+| [development-plan-faster-matching.md](engine/development-plan-faster-matching.md) | The plan for matching large values faster: one shared scan for the words of all rules (J1–J6, approved 7 December 2026) |
 
 ## Live traffic: [live/](live/)
 

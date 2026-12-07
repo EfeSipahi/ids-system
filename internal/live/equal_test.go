@@ -33,6 +33,9 @@ var exampleFiles = []string{
 	"../../testdata/requests/generated/file-access-variants.json",
 	"../../testdata/requests/generated/injection-variants.json",
 	"../../testdata/requests/generated/traversal-variants.json",
+	// Responses, plain and in every encoding the IDS unzips
+	// (docs/engine/development-plan-response-rules.md).
+	"../../testdata/requests/responses.json",
 }
 
 // The live input gives the same request records as ids-offline for the
@@ -58,8 +61,12 @@ func TestLiveMatchesOffline(t *testing.T) {
 	}
 	eng := record.NewEngine(rules, "sha256:test")
 
+	responses, err := filepath.Glob("../../testdata/requests/crs/95*.json")
+	if err != nil || len(responses) != 34 {
+		t.Fatalf("CRS response tests: %d files, %v", len(responses), err)
+	}
 	var examples []offline.Example
-	for _, f := range exampleFiles {
+	for _, f := range append(slices.Clone(exampleFiles), responses...) {
 		ex, err := offline.LoadFileWith(f, cfg.Parsing())
 		if err != nil {
 			t.Fatal(err)
@@ -69,8 +76,10 @@ func TestLiveMatchesOffline(t *testing.T) {
 	// A request line without a version (HTTP/0.9) can't be a copy: Go's
 	// server, and so Caddy, never passes one on.
 	examples = slices.DeleteFunc(examples, func(ex offline.Example) bool { return ex.Request.Received.Version == "" })
-	if len(examples) != 1318 {
-		t.Fatalf("%d examples, want 1318", len(examples))
+	// 1,318 requests, 17 with a hand-made response and 102 of CRS's
+	// response tests.
+	if len(examples) != 1437 {
+		t.Fatalf("%d examples, want 1437", len(examples))
 	}
 
 	// ids-offline's way.
@@ -187,6 +196,16 @@ func asCopy(i int, req *httpmodel.Request) *copyframe.Copy {
 	}
 	for _, h := range r.Headers {
 		c.Headers = append(c.Headers, copyframe.Header{Name: h.Name, Value: h.Value})
+	}
+	// The response as the copier copies it: its body as the application
+	// sent it, compressed or not.
+	if resp := req.Response; resp != nil {
+		rr := resp.Received
+		c.Meta.Response = &copyframe.ResponseMeta{Status: rr.Status, BodyLength: int64(len(rr.Body))}
+		c.ResponseBody = rr.Body
+		for _, h := range rr.Headers {
+			c.ResponseHeaders = append(c.ResponseHeaders, copyframe.Header{Name: h.Name, Value: h.Value})
+		}
 	}
 	return c
 }

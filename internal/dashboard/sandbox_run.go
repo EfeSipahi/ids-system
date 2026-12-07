@@ -224,6 +224,10 @@ type sandboxOutcome struct {
 	Threshold int   `json:"threshold"`
 	Alert     bool  `json:"alert"`
 	Rules     []int `json:"rules"`
+	// Outbound is the response's outbound score and OutboundThreshold its
+	// threshold, when the request has a response (B6).
+	Outbound          *int `json:"outbound,omitempty"`
+	OutboundThreshold int  `json:"outbound_threshold,omitempty"`
 	// Application and AlertBy are the IDS's: the request's application
 	// and what made it an alert.
 	Application string   `json:"application,omitempty"`
@@ -268,10 +272,12 @@ type sandboxRunAnswer struct {
 	Millis  float64  `json:"millis"`
 }
 
-// mixRequest is a request of a mix, read from its text.
+// mixRequest is a request of a mix, read from its text, with its
+// response when it has one.
 type mixRequest struct {
-	rec httpmodel.Received
-	err error
+	rec  httpmodel.Received
+	resp *httpmodel.ReceivedResponse
+	err  error
 }
 
 func readMixRequests(mix sandboxMix) []mixRequest {
@@ -279,7 +285,11 @@ func readMixRequests(mix sandboxMix) []mixRequest {
 	for i, q := range mix.Requests {
 		rec, err := offline.ParseRaw(q.Text, q.BodyCRLF)
 		rec.RemoteAddr = q.Client
-		out[i] = mixRequest{rec: rec, err: err}
+		var resp *httpmodel.ReceivedResponse
+		if err == nil {
+			resp, err = readResponse(q.Response)
+		}
+		out[i] = mixRequest{rec: rec, resp: resp, err: err}
 	}
 	return out
 }
@@ -322,9 +332,9 @@ func (s *Server) runMix(ctx context.Context, mix sandboxMix) (sandboxRunAnswer, 
 			a.Rows = append(a.Rows, row)
 			continue
 		}
-		mixOut, _ := runOneMix(ms.mix, tuning, reqs[i].rec, nil)
+		mixOut, _ := runOneMix(ms.mix, tuning, reqs[i].rec, reqs[i].resp, nil)
 		row.Mix = &mixOut
-		idsOut := runAsIDS(ms.disk, reqs[i].rec)
+		idsOut := runAsIDS(ms.disk, reqs[i].rec, reqs[i].resp)
 		row.IDS = &idsOut
 		row.Met, row.Missed = expectation(q, mixOut, in)
 		var ofMix []int
@@ -352,9 +362,10 @@ func (s *Server) runMix(ctx context.Context, mix sandboxMix) (sandboxRunAnswer, 
 	return a, nil
 }
 
-// runOneMix runs one request with a mix; with tr, traced.
-func runOneMix(rs *ruleSet, tuning *engine.Tuning, rec httpmodel.Received, tr *engine.Trace) (sandboxOutcome, result.Record) {
-	req := httpmodel.NewWith(rec, rs.parsing)
+// runOneMix runs one request, with its response when resp is not nil,
+// with a mix; with tr, traced.
+func runOneMix(rs *ruleSet, tuning *engine.Tuning, rec httpmodel.Received, resp *httpmodel.ReceivedResponse, tr *engine.Trace) (sandboxOutcome, result.Record) {
+	req := withResponse(httpmodel.NewWith(rec, rs.parsing), resp)
 	var res *engine.Result
 	if tr != nil {
 		res = rs.rules.EvaluateTraced(req, tuning, tr)
@@ -362,17 +373,29 @@ func runOneMix(rs *ruleSet, tuning *engine.Tuning, rec httpmodel.Received, tr *e
 		res = rs.rules.EvaluateWith(req, tuning)
 	}
 	r := result.NewRecord(res.Request, res, result.Options{ShowValues: true})
-	return sandboxOutcome{Score: r.Score.Total, Threshold: r.Score.Threshold, Alert: r.Score.Exceeded, Rules: nonNilInts(res.MatchedIDs())}, r
+	out := sandboxOutcome{Score: r.Score.Total, Threshold: r.Score.Threshold, Alert: r.RulesAlert(), Rules: nonNilInts(res.MatchedIDs())}
+	out.outbound(r.Outbound)
+	return out, r
+}
+
+// outbound adds the response's outbound score, when the response rules
+// ran (B6).
+func (o *sandboxOutcome) outbound(s *result.Score) {
+	if s != nil {
+		o.Outbound, o.OutboundThreshold = &s.Total, s.Threshold
+	}
 }
 
 // runAsIDS runs one request as the IDS runs it: its application by Host
-// and path, with the application's exceptions and profile.
-func runAsIDS(rs *ruleSet, rec httpmodel.Received) sandboxOutcome {
-	req := httpmodel.NewWith(rec, rs.parsing)
+// and path, with the application's exceptions and profile; with its
+// response when resp is not nil.
+func runAsIDS(rs *ruleSet, rec httpmodel.Received, resp *httpmodel.ReceivedResponse) sandboxOutcome {
+	req := withResponse(httpmodel.NewWith(rec, rs.parsing), resp)
 	app := rs.apps.Match(req)
 	res, prof := analysis.Run(rs.rules, rs.apps, req, app)
 	a := result.NewAnalysed(res, prof, app, rs.level, result.Options{})
-	out := sandboxOutcome{Score: a.Score.Total, Threshold: a.Score.Threshold, Alert: a.Score.Exceeded || len(a.AlertBy) > 0, Rules: nonNilInts(res.MatchedIDs()), AlertBy: a.AlertBy}
+	out := sandboxOutcome{Score: a.Score.Total, Threshold: a.Score.Threshold, Alert: a.RulesAlert() || len(a.AlertBy) > 0, Rules: nonNilInts(res.MatchedIDs()), AlertBy: a.AlertBy}
+	out.outbound(a.Outbound)
 	if app != nil {
 		out.Application = app.Name
 	}
@@ -444,6 +467,10 @@ func (s *Server) traceMix(ctx context.Context, mix sandboxMix, index int) (sandb
 		return sandboxTraceAnswer{}, sandboxErr(http.StatusBadRequest, "request %q can't be read: %v", q.Name, err)
 	}
 	rec.RemoteAddr = q.Client
+	resp, err := readResponse(q.Response)
+	if err != nil {
+		return sandboxTraceAnswer{}, sandboxErr(http.StatusBadRequest, "request %q: %v", q.Name, err)
+	}
 	ms, err := s.sandboxSets(mix)
 	if err != nil {
 		return sandboxTraceAnswer{}, err
@@ -460,9 +487,9 @@ func (s *Server) traceMix(ctx context.Context, mix sandboxMix, index int) (sandb
 
 	start := time.Now()
 	tr := &engine.Trace{Only: in}
-	out, record := runOneMix(ms.mix, tuning, rec, tr)
+	out, record := runOneMix(ms.mix, tuning, rec, resp, tr)
 	took := time.Since(start)
-	ids := runAsIDS(ms.disk, rec)
+	ids := runAsIDS(ms.disk, rec, resp)
 	a := sandboxTraceAnswer{Index: index, Row: sandboxRow{Name: q.Name, Mix: &out, IDS: &ids}, Findings: record.Findings, BuildUp: []sandboxPoints{},
 		Trace: tr.Rules, Read: newTestRead(httpmodel.NewWith(rec, ms.mix.parsing)), Millis: float64(took.Microseconds()) / 1000}
 	if a.Findings == nil {

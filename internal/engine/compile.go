@@ -67,7 +67,7 @@ func Load(cfg Config) (*RuleSet, error) {
 	}
 	for i, ex := range cfg.ExcludeScopes {
 		if !c.usedScoped[i] {
-			c.errs = append(c.errs, fmt.Errorf("%s leaves out no rule: no CRS rule outside files 901 and 949 is in it", ex.what()))
+			c.errs = append(c.errs, fmt.Errorf("%s leaves out no rule: no CRS rule outside files 901, 949 and 959 is in it", ex.what()))
 		}
 	}
 	c.addSkips(cfg)
@@ -118,7 +118,7 @@ func (c *compiler) addSkips(cfg Config) {
 }
 
 // addTagSkips applies the configuration's TagSkips to every active CRS
-// rule with the tag, outside files 901 and 949.
+// rule with the tag, outside files 901, 949 and 959.
 func (c *compiler) addTagSkips(cfg Config) {
 	tags := make([]string, 0, len(cfg.TagSkips))
 	for tag := range cfg.TagSkips {
@@ -133,7 +133,7 @@ func (c *compiler) addTagSkips(cfg Config) {
 			}
 		}
 		if len(rules) == 0 {
-			c.errs = append(c.errs, fmt.Errorf("tag %s, which should skip variables, is on no active CRS rule outside files 901 and 949", tag))
+			c.errs = append(c.errs, fmt.Errorf("tag %s, which should skip variables, is on no active CRS rule outside files 901, 949 and 959", tag))
 			continue
 		}
 		for _, s := range cfg.TagSkips[tag] {
@@ -191,7 +191,7 @@ func (c *compiler) addTryOut(cfg Config) {
 			}
 		}
 		if !found {
-			c.errs = append(c.errs, fmt.Errorf("%s tries out no rule: no active CRS rule outside files 901 and 949 is in it", sc.what()))
+			c.errs = append(c.errs, fmt.Errorf("%s tries out no rule: no active CRS rule outside files 901, 949 and 959 is in it", sc.what()))
 		}
 	}
 	for i, st := range c.rs.statuses {
@@ -396,6 +396,14 @@ func (c *compiler) addRule(chain []seclang.Directive) {
 		status.Own, status.Applications = true, applicationsOf(first)
 	}
 	status.Tags = first.ActionValues("tag")
+	if status.Phase == phaseLogging && FileNumber(first.Pos.File) != 0 {
+		// CRS's file 980 uses phase 5 only to write ModSecurity's log line
+		// with both scores, which every record carries anyway (B1 of
+		// docs/engine/development-plan-response-rules.md).
+		status.Reason = LoggingReason
+		c.rs.statuses = append(c.rs.statuses, status)
+		return
+	}
 	if reason, ok := c.excluded[first.ID]; ok {
 		c.usedExcl[first.ID] = true
 		status.Reason = reason
@@ -474,9 +482,9 @@ func (c *compiler) compileOne(d, first seclang.Directive, chained bool) *rule {
 		c.errorf(d.Pos, "rule %d: %s", first.ID, fmt.Sprintf(format, args...))
 	}
 	r := &rule{id: first.ID, pos: d.Pos, phase: phaseOf(first)}
-	if r.phase != phaseRequestHeaders && r.phase != phaseRequestBody {
+	if r.phase < phaseRequestHeaders || r.phase > phaseResponseBody {
 		if !chained {
-			fail("phase %d is not supported; only request phases 1 and 2 are", r.phase)
+			fail("phase %d is not supported; phases 1 to 4 are", r.phase)
 		}
 		r.phase = phaseRequestBody
 	}
@@ -495,6 +503,12 @@ func (c *compiler) compileOne(d, first seclang.Directive, chained bool) *rule {
 		c.rs.opTexts[r] = operatorText(d.Operator.Name, d.Operator.Argument, d.Operator.Negated)
 		if r.opArg, err = parseTemplate(d.Operator.Argument); err != nil {
 			fail("operator argument: %v", err)
+		}
+		switch strings.ToLower(d.Operator.Name) {
+		case "contains", "containsword", "beginswith", "endswith", "streq":
+			if !d.Operator.Negated && !r.opArg.macro {
+				r.literal = d.Operator.Argument
+			}
 		}
 	}
 

@@ -1,0 +1,108 @@
+[
+  {
+    "name": "CRS 950020-1: Compression should disable response body rules",
+    "method": "POST",
+    "uri": "/reflect",
+    "version": "HTTP/1.1",
+    "headers": [
+      [
+        "Host",
+        "localhost"
+      ],
+      [
+        "User-Agent",
+        "OWASP CRS test agent"
+      ],
+      [
+        "Accept",
+        "text/xml,application/xml,application/xhtml+xml,text/html;q=0.9,text/plain;q=0.8,image/png,*/*;q=0.5"
+      ],
+      [
+        "Accept-Encoding",
+        "gzip,deflate"
+      ],
+      [
+        "Accept-Language",
+        "en-us,en;q=0.5"
+      ],
+      [
+        "Content-Type",
+        "application/json"
+      ],
+      [
+        "Connection",
+        "close"
+      ],
+      [
+        "Content-Length",
+        "100"
+      ]
+    ],
+    "body": "{\"headers\": {\"Content-Encoding\": \"gzip\"}, \"body\": \"ViewStateException: Invalid viewstate detected.\"}",
+    "no_expect_ids": [
+      950150
+    ],
+    "response": {
+      "headers": [
+        [
+          "Content-Encoding",
+          "gzip"
+        ]
+      ],
+      "body": "ViewStateException: Invalid viewstate detected."
+    }
+  },
+  {
+    "name": "CRS 950020-2: Compression should NOT disable response headers rules",
+    "method": "POST",
+    "uri": "/reflect",
+    "version": "HTTP/1.1",
+    "headers": [
+      [
+        "Host",
+        "localhost"
+      ],
+      [
+        "User-Agent",
+        "OWASP CRS test agent"
+      ],
+      [
+        "Accept",
+        "text/xml,application/xml,application/xhtml+xml,text/html;q=0.9,text/plain;q=0.8,image/png,*/*;q=0.5"
+      ],
+      [
+        "Accept-Encoding",
+        "gzip,deflate"
+      ],
+      [
+        "Accept-Language",
+        "en-us,en;q=0.5"
+      ],
+      [
+        "Content-Type",
+        "application/json"
+      ],
+      [
+        "Connection",
+        "close"
+      ],
+      [
+        "Content-Length",
+        "56"
+      ]
+    ],
+    "body": "{\"status\": 500, \"headers\": {\"Content-Encoding\": \"gzip\"}}",
+    "expect_ids": [
+      950100
+    ],
+    "response": {
+      "status": 500,
+      "headers": [
+        [
+          "Content-Encoding",
+          "gzip"
+        ]
+      ]
+    }
+  }
+]

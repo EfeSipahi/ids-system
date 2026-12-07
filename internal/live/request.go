@@ -33,12 +33,47 @@ func Request(c *copyframe.Copy, opt httpmodel.Options) *httpmodel.Request {
 			rec.Headers[i] = httpmodel.Header{Name: h.Name, Value: h.Value}
 		}
 	}
-	return httpmodel.NewWith(rec, opt)
+	req := httpmodel.NewWith(rec, opt)
+	req.Response = Response(c)
+	return req
+}
+
+// Response turns the copy's response into the one the rules of phases 3
+// and 4 read (B3 of docs/engine/development-plan-response-rules.md), or
+// returns nil when the copy has none.
+func Response(c *copyframe.Copy) *httpmodel.Response {
+	r := c.Meta.Response
+	if r == nil {
+		return nil
+	}
+	rec := httpmodel.ReceivedResponse{
+		Status:   r.Status,
+		Protocol: c.Proto,
+		Body:     c.ResponseBody,
+	}
+	if len(c.ResponseHeaders) > 0 {
+		rec.Headers = make([]httpmodel.Header, len(c.ResponseHeaders))
+		for i, h := range c.ResponseHeaders {
+			rec.Headers[i] = httpmodel.Header{Name: h.Name, Value: h.Value}
+		}
+	}
+	if r.BodyLength > int64(len(c.ResponseBody)) {
+		rec.BodyLength = r.BodyLength
+	}
+	switch r.Note {
+	case copyframe.NoteNotFinished:
+		rec.BodyUnfinished = true
+	case copyframe.NoteTypeNotCopied, copyframe.NoteUpgraded, copyframe.NoteHandlerError:
+		// The body was left out on purpose, or the copier never saw it.
+		rec.NotCopied = r.Note
+	}
+	return httpmodel.NewResponse(rec, httpmodel.ResponseOptions{})
 }
 
 // NewLive returns what the records keep of a copy besides the request: the
-// proxy's ID and time, the connection, TLS and the response (T10, C6). The
-// response's body is carried but not read until the response rules (K8).
+// proxy's ID and time, the connection, TLS and what the copy says of the
+// response (T10, C6). The response rules read the response itself, which
+// Request gives the request.
 func NewLive(c *copyframe.Copy) *record.Live {
 	m := c.Meta
 	l := &record.Live{

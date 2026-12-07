@@ -326,11 +326,26 @@ func (p *Product) prepareFormat1(dir string, m *Machine) error {
 	return p.policyExceptions()
 }
 
+// IsRequestFile and IsResponseFile report whether a file name is one of a
+// rule set's request files (REQUEST-*.conf) or response files
+// (RESPONSE-*.conf).
+func IsRequestFile(name string) bool {
+	name = filepath.Base(name)
+	return strings.HasPrefix(name, "REQUEST-") && strings.HasSuffix(name, ".conf")
+}
+
+func IsResponseFile(name string) bool {
+	name = filepath.Base(name)
+	return strings.HasPrefix(name, "RESPONSE-") && strings.HasSuffix(name, ".conf")
+}
+
 var versionPattern = regexp.MustCompile(`^[0-9]+\.[0-9]+\.[0-9]+(-[a-z0-9.]+)?$`)
 
 // files lists the rule set's files: crs-setup.conf.example, the setup
-// files, then every rules/REQUEST-*.conf in name order. Response rules
-// (files 950 to 980) are not loaded, as before (K8). The paths are made
+// files, then every rules/REQUEST-*.conf and rules/RESPONSE-*.conf in name
+// order, which puts the response files (950 to 980) after the request
+// files. The response rules run only on a request that has a response (B2
+// of docs/engine/development-plan-response-rules.md). The paths are made
 // absolute, so they don't depend on the folder they were found from.
 func (r *RuleSetRef) files(policyDir, ruleSets string) ([]string, string, error) {
 	if r.Name != CRSName {
@@ -352,12 +367,20 @@ func (r *RuleSetRef) files(policyDir, ruleSets string) ([]string, string, error)
 		return nil, "", fmt.Errorf("%s %s: %w", r.Name, r.Version, err)
 	}
 	var rules []string
+	requests := 0
 	for _, e := range entries {
-		if name := e.Name(); !e.IsDir() && strings.HasPrefix(name, "REQUEST-") && strings.HasSuffix(name, ".conf") {
+		name := e.Name()
+		if e.IsDir() || !strings.HasSuffix(name, ".conf") {
+			continue
+		}
+		if IsRequestFile(name) || IsResponseFile(name) {
 			rules = append(rules, filepath.Join(folder, "rules", name))
 		}
+		if IsRequestFile(name) {
+			requests++
+		}
 	}
-	if len(rules) == 0 {
+	if requests == 0 {
 		return nil, "", fmt.Errorf("%s %s: %s has no REQUEST-*.conf files", r.Name, r.Version, filepath.Join(folder, "rules"))
 	}
 	slices.Sort(rules)

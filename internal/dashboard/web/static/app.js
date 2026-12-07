@@ -264,8 +264,13 @@
     930: "Path traversal and file access", 931: "Remote file inclusion", 932: "Remote command execution",
     933: "PHP injection", 934: "Generic attack", 941: "Cross-site scripting", 942: "SQL injection",
     943: "Session fixation", 944: "Java attack", 949: "Anomaly score",
+    // The response files (docs/engine/development-plan-response-rules.md).
+    950: "Data leakage", 951: "SQL error leakage", 952: "Java error leakage", 953: "PHP leakage",
+    954: "IIS leakage", 955: "Web shell", 956: "Ruby error leakage", 959: "Outbound score", 980: "Correlation",
   };
-  const notAttacks = [901, 905, 949];
+  const notAttacks = [901, 905, 949, 959, 980];
+  // isResponseRule is true for a rule of CRS's response files, 950 and up.
+  const isResponseRule = (id) => Math.floor(id / 1000) >= 950 && Math.floor(id / 1000) <= 999;
   // Own rules have ids 1,000 to 99,999 (engine.OwnFirstID, OwnLastID; a Go
   // test checks them) and a group of their own.
   const ownIDs = [1000, 99999];
@@ -279,7 +284,9 @@
   // forWhom says which requests an own rule is for.
   const forWhom = (apps) => !apps || !apps.length ? "every request" :
     apps.map((a) => a === "none" ? "requests of no application" : a).join(", ");
-  const scoring = (id) => Math.floor(id / 1000) === 949;
+  // scoring is true for the rules that add up a score: 949 the request's,
+  // 959 the response's.
+  const scoring = (id) => [949, 959].includes(Math.floor(id / 1000));
 
   // categories names the per-attack scores of CRS after the rule files that
   // raise them in CRS 4.30.0: rce is raised by files 932, 934 and 944, and
@@ -480,7 +487,7 @@
   // alertBy says what made a record an alert (F6): "by the rules and the
   // profile". It is empty for a run without applications.
   function alertBy(by) {
-    const names = { rules: "the rules", profile: "the profile" };
+    const names = { rules: "the rules", "response rules": "the response rules", profile: "the profile" };
     return by && by.length ? "Alert by " + by.map((b) => names[b] || b).join(" and ") : "";
   }
 
@@ -488,6 +495,13 @@
   // names the kinds of finding.
   function profileBadge(kinds) {
     return kinds && kinds.length ? el("span", { class: "badge profile", title: "Profile findings: " + kinds.join(", ") }, "Profile") : null;
+  }
+
+  // responseBadge says that a response rule found something in the
+  // record's response (B7 of docs/engine/development-plan-response-rules.md);
+  // its tooltip gives the outbound score.
+  function responseBadge(r) {
+    return r.response ? el("span", { class: "badge response", title: `A response rule found something; the response's score is ${nf.format(r.outbound || 0)}` }, "Response") : null;
   }
 
   // Verdicts of marks (G1): their names and a badge for each.
@@ -881,7 +895,7 @@
           })) : null,
           el("td", {}, el("a", { class: "row-link", href: link, onclick: remember }, fmtTime(r.time))),
           el("td", { class: "num" }, r.incomplete ? el("span", { class: "badge incomplete", title: "The analysis could not inspect every part" }, "Incomplete") : null,
-            profileBadge(r.profile_kinds), " ", nf.format(r.score)),
+            profileBadge(r.profile_kinds), responseBadge(r), " ", nf.format(r.score)),
           opts.status ? el("td", {}, badge(r, false)) : null,
           opts.verdict ? el("td", {}, verdictBadge(r.verdict)) : null,
           el("td", { class: "mono", title: r.ip || null }, r.ip || "–"),
@@ -2207,7 +2221,7 @@
       page: Number(params.get("page")) || 1,
     };
     if (!state.from || !state.to) state.from = state.to = "";
-    const fields = ["rule", "group", "app", "ip", "location", "min_score", "review", "sort"];
+    const fields = ["rule", "group", "side", "app", "ip", "location", "min_score", "review", "sort"];
     for (const f of fields) if (params.has(f)) form.elements[f].value = params.get(f);
     if (!form.elements.sort.value) form.elements.sort.value = "time";
 
@@ -2339,10 +2353,10 @@
     const showActive = () => {
       const items = [];
       if (state.from) items.push([`Period ${fmtSpan(state.from, state.to)}`, () => { state.from = state.to = ""; period.show(); }]);
-      const labels = { rule: "Rule", group: "Group", app: "Application", ip: "IP", location: "Location", min_score: "Score at least", review: "Review" };
+      const labels = { rule: "Rule", group: "Group", side: "Found in", app: "Application", ip: "IP", location: "Location", min_score: "Score at least", review: "Review" };
       for (const [f, label] of Object.entries(labels)) {
         const v = form.elements[f].value.trim();
-        const text = f === "app" ? appName(v) : f === "review" ? (verdictNames[v] || v).toLowerCase() : v;
+        const text = f === "app" ? appName(v) : f === "review" ? (verdictNames[v] || v).toLowerCase() : f === "side" ? "the " + v : v;
         if (v) items.push([`${label} ${text}`, () => { form.elements[f].value = ""; }]);
       }
       activeBox.hidden = items.length === 0;
@@ -2419,10 +2433,14 @@
     const findings = r.findings || [];
     // A finding of a rule tried out added nothing to the score: it is
     // shown apart (Q5 of docs/engine/development-plan-config-format.md).
-    const attack = findings.filter((f) => !scoring(f.rule_id) && !f.try_out);
+    const attack = findings.filter((f) => !scoring(f.rule_id) && !f.try_out && f.side !== "response");
+    // Findings of response rules are shown apart (B7 of
+    // docs/engine/development-plan-response-rules.md).
+    const responseFindings = findings.filter((f) => !scoring(f.rule_id) && !f.try_out && f.side === "response");
     const triedFindings = findings.filter((f) => f.try_out);
+    const out = r.outbound_score;
     const scores = findings.filter((f) => scoring(f.rule_id));
-    const hitGroups = [...new Set(attack.map((f) => groupOf(f.rule_id)))];
+    const hitGroups = [...new Set(attack.concat(responseFindings).map((f) => groupOf(f.rule_id)))];
     const ip = r.client && r.client.ip;
     const line = `${req.method} ${req.path}${req.query ? "?" + req.query : ""} ${req.version || ""}`.trim();
     document.title = `${r.alert ? "Alert" : "Record"} ${fmtTime(r.time)} · IDS dashboard`;
@@ -2446,7 +2464,7 @@
       }
       return m;
     };
-    const byRule = byRuleOf(attack), triedByRule = byRuleOf(triedFindings);
+    const byRule = byRuleOf(attack), triedByRule = byRuleOf(triedFindings), responseByRule = byRuleOf(responseFindings);
     const openAll = attack.length <= 8;
     const entriesOf = (m, open) => [...m].map(([rule, places]) => {
       const f = places[0];
@@ -2465,7 +2483,7 @@
             el("td", { class: "wrap" }, p.matched ? el("code", {}, p.matched) : "–", p.message !== f.message ? el("div", { class: "sub" }, p.message) : null),
             el("td", { class: "wrap sub" }, p.data || "–")))))));
     });
-    const ruleEntries = entriesOf(byRule, openAll), triedEntries = entriesOf(triedByRule, false);
+    const ruleEntries = entriesOf(byRule, openAll), triedEntries = entriesOf(triedByRule, false), responseEntries = entriesOf(responseByRule, responseFindings.length <= 8);
 
     const categoryList = Object.entries(s.categories || {});
     // Some rules add to the total only, so the categories can sum to less:
@@ -2483,7 +2501,7 @@
     const proxy = r.proxy, conn = r.connection, tls = r.tls, resp = r.response;
     const addr = (a) => (a ? hostPort(a.ip, a.port) : "");
     const responseNotes = {
-      "type not copied": "the body was not copied: the copier copies only some types (text/plain, text/html and text/xml by default)",
+      "type not copied": "the body was not copied: the copier copies only some types (text/plain, text/html, text/xml and application/json by default)",
       "not finished": "the copy was sent while the response was still running (max_wait)",
       "upgraded": "the connection became another protocol, such as a WebSocket",
       "handler error": "the application returned an error and the proxy wrote the response itself; only the status is known",
@@ -2496,14 +2514,18 @@
       ["TLS", tls ? `${tls.version}, ${tls.cipher}` : "no (plain HTTP)"],
       ["Server name (SNI)", tls && tls.server_name],
       ["Protocol (ALPN)", tls && tls.alpn]])) : null;
-    const responseCard = proxy ? card("Response", resp ? [kv([
+    // How far the response rules read the body (B8): "inspected" and the
+    // others, with the reason.
+    const responseRead = resp && resp.analysis ? (resp.analysis === "inspected" ? "yes, all of it"
+      : resp.analysis === "empty" ? "no body" : resp.analysis + (resp.reason ? " — " + resp.reason : "")) : "";
+    const responseCard = proxy || resp ? card("Response", resp ? kv([
       ["Status", String(resp.status)],
       ["Content type", resp.content_type],
-      ["Encoding", resp.encoding],
+      ["Encoding", resp.encoding ? resp.encoding + (resp.decoded ? " (unzipped by the IDS)" : "") : ""],
       ["Body length", bytes(resp.body_length)],
-      ["Copied", resp.body_copied < resp.body_length ? `${bytes(resp.body_copied)} of it` : resp.body_length ? "all of it" : ""],
-      ["Note", resp.note ? responseNotes[resp.note] || resp.note : ""]]),
-    el("p", { class: "muted" }, "The response body is not analysed yet: the response rules come later.")]
+      ["Copied", proxy ? (resp.body_copied < resp.body_length ? `${bytes(resp.body_copied)} of it` : resp.body_length ? "all of it" : "") : ""],
+      ["Note", resp.note ? responseNotes[resp.note] || resp.note : ""],
+      ["Read by the rules", responseRead]])
       : el("p", { class: "muted" }, "No response was written when the copy was made: the client went away, or the application had not answered yet.")) : null;
 
     // The application and its profile's findings (F9), apart from the
@@ -2534,11 +2556,13 @@
           el("span", {}, fmtTime(r.time)),
           el("span", {}, "from ", ip || "an unknown address"),
           hitGroups.length ? el("span", {}, hitGroups.join(", ")) : null,
-          el("span", {}, `score ${s.total} / ${s.threshold}`))),
+          el("span", {}, `score ${s.total} / ${s.threshold}`),
+          out ? el("span", {}, `response score ${out.total} / ${out.threshold}`) : null)),
       reviewBox,
       el("div", { class: "grid-2" },
         card("Decision", kv([
           ["Score", `${s.total} (threshold ${s.threshold})`],
+          ["Response score", out ? `${out.total} (threshold ${out.threshold})` : ""],
           ["By category", categoryList.length || uncategorised > 0 ? el("ul", { class: "plain" },
             categoryList.map(([k, v]) =>
               el("li", {}, categories[k] || k, " ", el("strong", {}, String(v)), " ", el("span", { class: "muted" }, `(${k})`))),
@@ -2574,8 +2598,13 @@
       el("section", { class: "card" },
         el("h2", {}, `Rule findings: ${byRule.size} ${byRule.size === 1 ? "rule" : "rules"}, ${attack.length} ${attack.length === 1 ? "place" : "places"}`),
         ruleEntries.length ? el("div", { class: "findings" }, ruleEntries)
-          : el("p", { class: "muted" }, prof && prof.findings.length ? "No rule matched; the record was written for the profile's findings." : "No rule matched; the record was written because the analysis is incomplete."),
+          : el("p", { class: "muted" }, responseFindings.length ? "No rule matched the request; response rules matched its response, below."
+            : prof && prof.findings.length ? "No rule matched; the record was written for the profile's findings." : "No rule matched; the record was written because the analysis is incomplete."),
         scores.map((f) => el("p", { class: "muted" }, `Score rule ${f.rule_id}: ${f.message}`))),
+      responseEntries.length ? el("section", { class: "card" },
+        el("h2", {}, `Response findings: ${responseByRule.size} ${responseByRule.size === 1 ? "rule" : "rules"}, ${responseFindings.length} ${responseFindings.length === 1 ? "place" : "places"}`),
+        brief("The application's answer showed what these rules look for.", "CRS's response rules find leaks in what the application sent back: database errors, stack traces, directory listings, web shells. They count on the response's own score. The record keeps only the part of the body that matched."),
+        el("div", { class: "findings" }, responseEntries)) : null,
       triedEntries.length ? el("section", { class: "card" },
         el("h2", {}, `Tried out, not counted: ${triedByRule.size} ${triedByRule.size === 1 ? "rule" : "rules"}`),
         brief("These rules are tried out: they found this, and added nothing to the score.", "A rule is tried out by an exception, for every application or for one, perhaps on some paths only. When its findings look right, the exception is taken back and the rule counts again; the preview of that change shows the alerts it would make."),
@@ -3170,8 +3199,22 @@
             : el("p", { class: "muted" }, "This application's profile has no exceptions."),
           el("p", { class: "muted" }, `Profile ${chosen.profile}, mode ${chosen.mode}, paranoia level ${chosen.paranoia_level}. ` +
             `Hosts ${chosen.hosts.join(", ")}${chosen.paths ? ", paths " + chosen.paths.join(", ") : ""}.`)) : null,
-        sections.length ? sections.map(section) : card(null, el("p", { class: "empty" }, "No rule matches these filters."))), !own);
+        sections.length ? partsOf(sections.map(section), sections, f.sort === "fired") : card(null, el("p", { class: "empty" }, "No rule matches these filters."))), !own);
       own = false;
+    };
+
+    // partsOf puts the response files' sections under a heading of their
+    // own, "Responses", and the others under "Requests" (choice 13 of
+    // docs/engine/development-plan-response-rules.md), unless the sections
+    // are sorted by how often they fired.
+    const partsOf = (drawn, secs, byFired) => {
+      const first = byFired ? -1 : secs.findIndex((sec) => isResponseRule(sec.rules[0].id));
+      if (first < 0) return drawn;
+      const head = (title, text) => el("div", { class: "part-head" }, el("h2", {}, title), el("p", { class: "muted" }, text));
+      const out = drawn.slice();
+      out.splice(first, 0, head("Responses", "CRS's response rules read the application's answer: database errors, stack traces, directory listings, web shells. They add to the response's own score, which file 959 adds up."));
+      if (first > 0) out.unshift(head("Requests", "The rules that read the request."));
+      return out;
     };
 
     // The period buttons are outside the form; FormData reads it from here.
@@ -3314,8 +3357,21 @@
         ["Copiers connected", live.copiers === undefined || live.copiers === null ? "not known yet" : nf.format(live.copiers)],
         ["Socket", live.socket ? el("code", {}, live.socket) : ""],
         ["Run", el("code", {}, l.run)],
-        ["Not analysed in the last hour", p.not_analysed_last_hour ? p.not_analysed_by.map((m) => el("div", {}, `${nf.format(m.missed)}: ${gapReason(m)}`)) : "none"]]),
+        ["Not analysed in the last hour", p.not_analysed_last_hour ? p.not_analysed_by.map((m) => el("div", {}, `${nf.format(m.missed)}: ${gapReason(m)}`)) : "none"],
+        ["Responses in the last hour", responseCounts(live.responses)]]),
       disk, start);
+  }
+
+  // responseCounts lists how far the response rules read the responses of
+  // a period (choice 10 of docs/engine/development-plan-response-rules.md).
+  function responseCounts(rc) {
+    if (!rc) return "none";
+    const lines = [];
+    if (rc.inspected) lines.push(`${nf.format(rc.inspected)} read whole`);
+    if (rc.empty) lines.push(`${nf.format(rc.empty)} without a body`);
+    for (const [cause, n] of Object.entries(rc.partly_inspected || {})) lines.push(`${nf.format(n)} read in part: ${cause}`);
+    for (const [cause, n] of Object.entries(rc.not_inspected || {})) lines.push(`${nf.format(n)} not read: ${cause}`);
+    return lines.length ? lines.map((t) => el("div", {}, t)) : "none";
   }
 
   // ---- Login ----
@@ -3382,6 +3438,17 @@
       id: "test-text", class: "editor", rows: 16, spellcheck: "false", autocomplete: "off",
       autocapitalize: "off", wrap: "off", "aria-label": "The request as raw HTTP text",
     });
+    // The application's answer, for the response rules (B10 of
+    // docs/engine/development-plan-response-rules.md); empty for none.
+    const responseText = el("textarea", {
+      id: "test-response", class: "editor", rows: 6, spellcheck: "false", autocomplete: "off",
+      autocapitalize: "off", wrap: "off", "aria-label": "The response as raw HTTP text",
+      placeholder: "HTTP/1.1 500 Internal Server Error\nContent-Type: text/html\n\n<p>ORA-00933: SQL command not properly ended</p>",
+    });
+    const responseBox = el("details", { class: "response-box" },
+      el("summary", {}, "Response"),
+      el("p", { class: "help" }, "Optional: what the application answered, as raw HTTP text. The response rules read it; a compressed body can't be written here."),
+      responseText);
     const size = el("span", { class: "muted" });
     const lengthNote = el("div", { class: "length-note", hidden: true });
     const runButton = el("button", { type: "button", class: "primary" }, "Analyse", icon("play"));
@@ -3493,6 +3560,8 @@
     function load(ex, expect) {
       if (!ex.writable) return;
       text.value = ex.text;
+      responseText.value = ex.response || "";
+      responseBox.open = !!ex.response;
       crlfSel.value = ex.body_crlf ? "1" : "0";
       client.value = ex.client || "";
       loaded = { name: ex.name, text: ex.text, expect: expect ? { ids: ex.expect_ids || [], not: ex.no_expect_ids || [] } : null };
@@ -3503,7 +3572,7 @@
     }
 
     function measure() {
-      const n = encoder.encode(text.value).length;
+      const n = encoder.encode(text.value).length + encoder.encode(responseText.value).length;
       const over = n > info.max_text;
       refill(size, `${bytes(n)} of ${bytes(info.max_text)}`);
       size.classList.toggle("error", over);
@@ -3589,12 +3658,15 @@
     levelSel.addEventListener("change", runAllLink);
     appSel.addEventListener("change", runAllLink);
     text.addEventListener("input", () => { measure(); lengthNote.hidden = true; });
-    text.addEventListener("keydown", (e) => {
-      if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
-        e.preventDefault();
-        if (!runButton.disabled) run();
-      }
-    });
+    responseText.addEventListener("input", measure);
+    for (const box of [text, responseText]) {
+      box.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+          e.preventDefault();
+          if (!runButton.disabled) run();
+        }
+      });
+    }
     runButton.addEventListener("click", run);
 
     // The request can go into a mix of the sandbox (X8 of
@@ -3604,6 +3676,7 @@
       const same = loaded && loaded.text === text.value;
       const exp = same && loaded.expect ? loaded.expect : null;
       return { name: same ? cutName(loaded.name) : "", text: text.value, client: client.value.trim(), body_crlf: crlfSel.value === "1",
+        response: responseText.value.trim() ? responseText.value : "",
         expect_ids: exp ? exp.ids : [], no_expect_ids: exp ? exp.not : [] };
     });
 
@@ -3618,12 +3691,14 @@
         config: configSel.value, level: levelSel.value === "0" ? "" : levelSel.value,
         application: appSel.value, client: client.value.trim(), crlf: crlfSel.value === "1" ? "1" : "",
         pending: pendingField.hidden ? "" : pendingSel.value,
+        // The response, if any, ends the body: its length in bytes.
+        response: responseText.value.trim() ? String(encoder.encode(responseText.value).length) : "",
       });
       const forced = appSel.value;
       let res, data;
       try {
         res = await fetch("/api/test?" + q, {
-          method: "POST", credentials: "same-origin", body: text.value,
+          method: "POST", credentials: "same-origin", body: text.value + (responseText.value.trim() ? responseText.value : ""),
           headers: { "Content-Type": "text/plain; charset=utf-8", Accept: "application/json" },
         });
         if (res.status === 401) {
@@ -3675,14 +3750,27 @@
     function showAnswer(a, forced) {
       const r = a.result, s = r.score || {}, an = r.analysis || {}, rd = a.read || {};
       const findings = r.findings || [];
-      const attack = findings.filter((f) => !scoring(f.rule_id));
+      // A response rule's findings are shown apart, with the response's
+      // own score (B6, B10 of docs/engine/development-plan-response-rules.md).
+      const attack = findings.filter((f) => !scoring(f.rule_id) && f.side !== "response");
+      const responseFindings = findings.filter((f) => !scoring(f.rule_id) && f.side === "response");
+      const out = r.outbound_score, resp = r.response;
       const scores = findings.filter((f) => scoring(f.rule_id));
       const matched = new Set(findings.map((f) => f.rule_id));
       const ruleCount = new Set(attack.map((f) => f.rule_id)).size;
-      const hitGroups = [...new Set(attack.map((f) => groupOf(f.rule_id)))];
-      const alert = !!s.exceeded || (r.alert_by || []).length > 0;
+      const hitGroups = [...new Set(attack.concat(responseFindings).map((f) => groupOf(f.rule_id)))];
+      const alert = !!s.exceeded || !!(out && out.exceeded) || (r.alert_by || []).length > 0;
       const app = r.application, prof = r.profile;
       const line = `${rd.method} ${rd.target}${rd.version ? " " + rd.version : ""}`;
+      const findingsTable = (list) => el("div", { class: "table-wrap" }, el("table", { class: "findings-table" },
+        el("thead", {}, el("tr", {}, el("th", {}, "Rule"), el("th", {}, "Severity"), el("th", {}, "Message"), el("th", {}, "Where"), el("th", {}, "Matched"), el("th", {}, "Rule data"))),
+        el("tbody", {}, list.map((f) => el("tr", {},
+          el("td", { class: "nowrap", title: groupOf(f.rule_id) }, String(f.rule_id)),
+          el("td", { class: "nowrap" }, severity(f.severity)),
+          el("td", { class: "wrap" }, f.message || "–", f.try_out ? el("div", { class: "sub" }, el("span", { class: "badge tried" }, "Tried out"), " not counted") : null),
+          el("td", { class: "mono loc" }, f.location || "–"),
+          el("td", { class: "wrap" }, f.value ? el("code", {}, f.value) : "–"),
+          el("td", { class: "wrap sub" }, f.data || "–"))))));
 
       // The rules a CRS test expects, while its text is unchanged.
       let expectCard = null;
@@ -3722,6 +3810,7 @@
             !an.complete ? el("span", { class: "badge incomplete" }, "Incomplete") : null,
             r.alert_by && r.alert_by.length ? el("span", {}, alertBy(r.alert_by)) : null,
             el("span", {}, `score ${s.total} / ${s.threshold}`),
+            out ? el("span", {}, `response score ${out.total} / ${out.threshold}`) : null,
             hitGroups.length ? el("span", {}, hitGroups.join(", ")) : el("span", {}, "no rule matched"),
             prof && prof.findings.length ? profileBadge([...new Set(prof.findings.map((f) => f.kind))]) : null,
             el("span", {}, `${a.config.name}, level ${a.paranoia_level}`),
@@ -3734,20 +3823,20 @@
           el("ul", { class: "plain" }, a.pending.changes.map((w) => el("li", {}, w)))) : null,
         el("section", { class: "card" },
           el("h2", {}, `Rule findings: ${ruleCount} ${ruleCount === 1 ? "rule" : "rules"}, ${attack.length} ${attack.length === 1 ? "place" : "places"}`),
-          attack.length ? el("div", { class: "table-wrap" }, el("table", { class: "findings-table" },
-            el("thead", {}, el("tr", {}, el("th", {}, "Rule"), el("th", {}, "Severity"), el("th", {}, "Message"), el("th", {}, "Where"), el("th", {}, "Matched"), el("th", {}, "Rule data"))),
-            el("tbody", {}, attack.map((f) => el("tr", {},
-              el("td", { class: "nowrap", title: groupOf(f.rule_id) }, String(f.rule_id)),
-              el("td", { class: "nowrap" }, severity(f.severity)),
-              el("td", { class: "wrap" }, f.message || "–", f.try_out ? el("div", { class: "sub" }, el("span", { class: "badge tried" }, "Tried out"), " not counted") : null),
-              el("td", { class: "mono loc" }, f.location || "–"),
-              el("td", { class: "wrap" }, f.value ? el("code", {}, f.value) : "–"),
-              el("td", { class: "wrap sub" }, f.data || "–"))))))
-            : el("p", { class: "muted" }, an.complete ? "No rule matched." : "No rule matched in what could be inspected; see the analysis below."),
+          attack.length ? findingsTable(attack)
+            : el("p", { class: "muted" }, responseFindings.length ? "No rule matched the request; response rules matched its response, below."
+              : an.complete ? "No rule matched." : "No rule matched in what could be inspected; see the analysis below."),
           scores.map((f) => el("p", { class: "muted" }, `Score rule ${f.rule_id}: ${f.message}`))),
+        responseFindings.length ? el("section", { class: "card" },
+          el("h2", {}, `Response findings: ${new Set(responseFindings.map((f) => f.rule_id)).size} ${new Set(responseFindings.map((f) => f.rule_id)).size === 1 ? "rule" : "rules"}`),
+          brief("The response showed what these rules look for.", "CRS's response rules find leaks in what the application sent back: database errors, stack traces, directory listings, web shells. They count on the response's own score. A record keeps only the part of the body that matched."),
+          findingsTable(responseFindings)) : null,
         el("div", { class: "grid-2" },
           card("Decision", kv([
             ["Score", `${s.total} (threshold ${s.threshold})`],
+            ["Response score", out ? `${out.total} (threshold ${out.threshold})` : ""],
+            ["Response", resp ? `status ${resp.status}; ` + (resp.body === "inspected" ? "body read whole" : resp.body === "empty" ? "no body"
+              : resp.body + (resp.reason ? ": " + resp.reason : "")) + (resp.decoded ? `, unzipped (${resp.decoded.join(", ")})` : "") : ""],
             ["By category", byCategory.length || uncategorised > 0 ? el("ul", { class: "plain" },
               byCategory.map(([k, v]) => el("li", {}, categories[k] || k, " ", el("strong", {}, String(v)), " ", el("span", { class: "muted" }, `(${k})`))),
               uncategorised > 0 ? el("li", {}, "No category ", el("strong", {}, String(uncategorised)), " ", el("span", { class: "muted" }, "(rules that add to the total only)")) : null) : ""],
@@ -3794,6 +3883,7 @@
         hint,
         ownNote,
         text,
+        responseBox,
         el("div", { class: "test-bar settings" },
           field("Configuration", configSel, "wide"),
           pendingField,
@@ -4337,7 +4427,7 @@
           taken.length < list.length ? `${list.length - taken.length} more did not fit: a mix has at most ${info.max_requests}.` : "");
       };
       const fromExample = (ex, expectIDs, noExpect) => ({ name: cutName(ex.name), text: ex.text, client: ex.client || "", body_crlf: !!ex.body_crlf,
-        expect_ids: expectIDs || [], no_expect_ids: noExpect || [] });
+        response: ex.response || "", expect_ids: expectIDs || [], no_expect_ids: noExpect || [] });
 
       const exampleSel = el("select", { name: "example" }, option("", "Choose an example…"),
         tests.examples.map((ex, i) => option(String(i), ex.name, { disabled: !ex.writable })));
@@ -4416,6 +4506,15 @@
       const client = el("input", { name: "client", value: q.client || "", placeholder: "none", autocomplete: "off", spellcheck: "false" });
       const crlf = el("select", { name: "crlf" }, option("0", "\\n, as typed"), option("1", "\\r\\n, as multipart needs"));
       crlf.value = q.body_crlf ? "1" : "0";
+      // The application's answer, for the response rules (B10 of
+      // docs/engine/development-plan-response-rules.md).
+      const responseText = el("textarea", { class: "editor", rows: 5, spellcheck: "false", autocomplete: "off", autocapitalize: "off", wrap: "off", "aria-label": "The response as raw HTTP text",
+        placeholder: "HTTP/1.1 500 Internal Server Error\nContent-Type: text/html\n\n<p>ORA-00933: SQL command not properly ended</p>" });
+      responseText.value = q.response || "";
+      const responseBox = el("details", { class: "response-box", open: !!q.response },
+        el("summary", {}, "Response"),
+        el("p", { class: "help" }, "Optional: what the application answered, as raw HTTP text, for the response rules."),
+        responseText);
       const expect = el("select", { name: "expect" }, option("", "Nothing about the score"), option("alert", "An alert"), option("no alert", "No alert"));
       expect.value = q.expect || "";
       const must = el("input", { name: "expect-ids", value: (q.expect_ids || []).join(", "), placeholder: "942100", autocomplete: "off", spellcheck: "false" });
@@ -4424,6 +4523,7 @@
         let next;
         try {
           next = { name: name.value.trim() || name.placeholder, text: text.value, client: client.value.trim(), body_crlf: crlf.value === "1",
+            response: responseText.value.trim() ? responseText.value : "",
             expect: expect.value, expect_ids: ruleList(must.value), no_expect_ids: ruleList(mustNot.value) };
         } catch (err) {
           say("error", "The request was not saved.", err.message);
@@ -4436,6 +4536,7 @@
         el("h3", {}, i >= 0 ? `Edit ${q.name}` : "A new request"),
         el("div", { class: "test-bar" }, field("Name", name, "wide")),
         text,
+        responseBox,
         el("div", { class: "test-bar settings" }, field("Client address", client), field("Body line ends", crlf),
           field("Should give", expect), field("Rules that must match", must), field("Rules that must not match", mustNot)),
         el("div", { class: "button-row" }, button(i >= 0 ? "Save the request" : "Add the request", store, "small primary", "checkmark"),
@@ -4657,7 +4758,9 @@
       if (r) r.scrollIntoView({ block: "start", behavior: "smooth" });
     }
 
-    const scoreCell = (o) => el("td", { class: "num nowrap" }, `${o.score} / ${o.threshold}`);
+    // With a response, its own score too (B6).
+    const scoreCell = (o) => el("td", { class: "num nowrap" }, `${o.score} / ${o.threshold}`,
+      o.outbound !== undefined ? el("div", { class: "sub", title: "The response's score and its threshold" }, `response ${o.outbound} / ${o.outbound_threshold}`) : null);
     const alertCell = (o) => el("td", { class: "nowrap" }, o.alert ? el("span", { class: "badge alert" }, "alert") : el("span", { class: "badge" }, "no alert"));
     const ruleChips = (ids) => ids.length ? el("div", { class: "chips" }, ids.map((id) => ruleLink(id, "chip"))) : el("span", { class: "muted" }, "–");
 

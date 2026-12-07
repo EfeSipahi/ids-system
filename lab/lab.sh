@@ -10,6 +10,7 @@
 #   lab/lab.sh stopstart             # 5.4: ids-live stopped during a replay
 #   lab/lab.sh tls                   # 5.5: TLS, client IP, HTTP/2, HTTP/3
 #   lab/lab.sh responses             # 5.6: response copies, max_wait, upgrade
+#   lab/lab.sh leaks                 # 5.7: response rules, every encoding
 #
 # LIVE_CPUS and OTHER_CPUS, when set, pin ids-live and the other programs
 # to those CPUs (taskset), to tell CPU sharing from waiting.
@@ -33,6 +34,9 @@ if [ -z "$SOCKDIR" ] || [ ! -d "$SOCKDIR" ]; then
 	echo "$SOCKDIR" > "$LAB/sockdir"
 fi
 export IDS_SOCKET=$SOCKDIR/copy.sock
+# The site without ids_copy: 8443, unless that port is taken, as it is where
+# the IDS is installed (its dashboard listens there).
+export LAB_PLAIN_PORT=${LAB_PLAIN_PORT:-8443}
 
 say() { echo "== $*"; }
 # pin CPUS: the command prefix that runs a program on those CPUs, or none.
@@ -81,7 +85,7 @@ start_app() {
 }
 start_caddy() {
 	$(pin "${OTHER_CPUS:-}") "$BIN/caddy" run --config "$REPO/lab/Caddyfile" > "$LAB/caddy.log" 2>&1 & CADDY_PID=$!
-	for i in $(seq 100); do [ -f "$CA" ] && curl -s -o /dev/null --cacert "$CA" https://localhost:8443/ && return; sleep 0.1; done
+	for i in $(seq 100); do [ -f "$CA" ] && curl -s -o /dev/null --cacert "$CA" "https://localhost:$LAB_PLAIN_PORT/" && return; sleep 0.1; done
 	fail "Caddy did not start; see $LAB/caddy.log"
 }
 start_live() { # start_live RECORDS-DIR [CONFIG]
@@ -157,7 +161,7 @@ timing() {
 	start_app; start_caddy; start_live "$LAB/timing/records"; wait_copier
 	for par in 1 8; do
 		echo "-- $par at a time"
-		printf "without ids_copy (8443):       "; replay -addr localhost:8443 -keepalive -repeat 10 -parallel $par $(FILES)
+		printf "without ids_copy (%s):       " "$LAB_PLAIN_PORT"; replay -addr "localhost:$LAB_PLAIN_PORT" -keepalive -repeat 10 -parallel $par $(FILES)
 		printf "with ids_copy, ids-live runs:  "; replay -addr localhost:8080 -keepalive -repeat 10 -parallel $par $(FILES)
 		kill -STOP "$LIVE_PID"
 		printf "with ids_copy, ids-live hangs: "; replay -addr localhost:8080 -keepalive -repeat 10 -parallel $par $(FILES)
@@ -265,7 +269,66 @@ responses() {
 	fields "$LAB/resp/records"
 }
 
-[ $# -gt 0 ] || { sed -n '2,16p' "$0"; exit 2; }
+# 5.7 (docs/engine/development-plan-response-rules.md, choice 12): pages
+# that leak what CRS's response rules find, plain and in each encoding the
+# IDS unzips, a normal page, and a leak after 600 KB, past the copier's
+# 512 KB. Each record must name the rules the leak should give. The client
+# sends Accept-Encoding as a browser does: without it, Caddy's proxy asks the
+# application for gzip itself and unzips the answer (copy-format.md, 4.3),
+# so the copier would never see gzip.
+leaks() {
+	say "5.7 leaks: the response rules on live copies, in every encoding"
+	rm -rf "$LAB/leaks"; mkdir -p "$LAB/leaks"
+	start_app; start_caddy; start_live "$LAB/leaks/records"; wait_copier
+	local n=0
+	for kind in oracle listing php webshell normal; do
+		for enc in none gzip deflate br zstd; do
+			curl -s -o /dev/null -H "Accept-Encoding: gzip, deflate, br, zstd" --cacert "$CA" "https://localhost:8080/lab/leak?kind=$kind&enc=$enc"
+			n=$((n + 1))
+		done
+	done
+	curl -s -o /dev/null -H "Accept-Encoding: gzip, deflate, br, zstd" --cacert "$CA" "https://localhost:8080/lab/leak?kind=oracle&enc=gzip&pad=600"
+	curl -s -o /dev/null -H "Accept-Encoding: gzip, deflate, br, zstd" --cacert "$CA" "https://localhost:8080/lab/leak?kind=oracle&enc=none&pad=600"
+	n=$((n + 2))
+	sleep 1.5
+	stop_all
+	python3 - "$LAB/leaks/records/records.jsonl" "$n" <<'PY'
+import json, sys
+path, sent = sys.argv[1], int(sys.argv[2])
+# The Oracle page answers 500, which rule 950100 (level 2; the lab runs the
+# shop's level 2) finds from the status even when the body is not read.
+want = {"oracle": {950100, 951120, 952110}, "listing": {950130}, "php": {953120}, "webshell": {955110}, "normal": set(), "oracle-after-600kb": {950100}}
+analysed, rows, bad = 0, {}, 0
+for l in open(path):
+    r = json.loads(l)
+    if r["type"] == "counts":
+        analysed += r["analysed"]
+    if r["type"] != "request":
+        continue
+    q = r["request"].get("query", "")
+    case = dict(p.split("=", 1) for p in q.split("&") if "=" in p)
+    kind = case.get("kind") + ("-after-600kb" if case.get("pad") else "")
+    enc = case.get("enc", "none")
+    found = {f["rule_id"] for f in r["findings"] if f.get("side") == "response" and f["rule_id"] < 959000}
+    resp = r.get("response", {})
+    rows[(kind, enc)] = (found, resp.get("analysis"), resp.get("decoded"), (r.get("outbound_score") or {}).get("total"))
+print(f"analysed {analysed} of {sent} sent")
+for kind in want:
+    for enc in ["none", "gzip", "deflate", "br", "zstd"]:
+        if (kind, enc) not in rows:
+            if want[kind] and not kind.endswith("600kb"):
+                print(f"  {kind:20} {enc:8} NO RECORD"); bad += 1
+            continue
+        found, analysis, decoded, out = rows[(kind, enc)]
+        # A compressed body must have been unzipped by the IDS.
+        ok = found == want[kind] and (enc == "none" or decoded == [enc] or kind.endswith("600kb"))
+        bad += not ok
+        print(f"  {kind:20} {enc:8} {'ok ' if ok else 'BAD'} rules {sorted(found)}, body {analysis}, unzipped {decoded}, outbound {out}")
+print("all as expected" if bad == 0 and analysed >= sent else f"{bad} not as expected")
+PY
+}
+
+[ $# -gt 0 ] || { sed -n '2,17p' "$0"; exit 2; }
 for s in "$@"; do
 	case $s in
 	build) build ;;
@@ -275,6 +338,7 @@ for s in "$@"; do
 	stopstart) stopstart ;;
 	tls) tls_ip ;;
 	responses) responses ;;
+	leaks) leaks ;;
 	*) echo "unknown: $s"; exit 2 ;;
 	esac
 done

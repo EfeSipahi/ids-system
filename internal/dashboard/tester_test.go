@@ -148,6 +148,12 @@ func TestTabMatchesOffline(t *testing.T) {
 				t.Fatal(err)
 			}
 			for _, ex := range examples {
+				// The tab's request has no response yet; the response
+				// tests join when it does (stage 7 of
+				// docs/engine/development-plan-response-rules.md).
+				if ex.Request.Response != nil {
+					continue
+				}
 				text, crlf, ok := offline.Raw(ex.Request.Received)
 				if !ok {
 					skipped++
@@ -379,8 +385,10 @@ func TestTestFiles(t *testing.T) {
 	for _, f := range files {
 		tests += f.Tests
 	}
-	if len(files) != 290 || tests != 5072 {
-		t.Errorf("%d files with %d tests, want 290 with 5,072", len(files), tests)
+	// 290 files of request rules and 34 of response rules (B3 of
+	// docs/engine/development-plan-response-rules.md).
+	if len(files) != 324 || tests != 5174 {
+		t.Errorf("%d files with %d tests, want 324 with 5,174", len(files), tests)
 	}
 	list, err := tt.fileExamples("944200")
 	if err != nil {
@@ -419,7 +427,7 @@ func TestTestAPI(t *testing.T) {
 	var p testPage
 	decode(t, w, &p)
 	if !p.Enabled || len(p.Configs) != 2 || p.Configs[0].Name != "crs-first-engine.json" || p.Configs[0].Level != 1 || p.Configs[1].Level != 4 ||
-		p.Configs[0].Fingerprint == "" || len(p.Examples) != 10 || len(p.Files) != 290 || p.MaxText != maxTestText {
+		p.Configs[0].Fingerprint == "" || len(p.Examples) != 10 || len(p.Files) != 324 || p.MaxText != maxTestText {
 		t.Errorf("GET /api/test: %+v", p)
 	}
 

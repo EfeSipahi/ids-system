@@ -325,13 +325,13 @@ func TestLoadErrors(t *testing.T) {
 		{"data file", []string{`SecRule ARGS "@pmFromFile x.data" "id:7,phase:2"`}, []string{"rule 7: @pmFromFile: open ", "x.data"}},
 		{"regex", []string{`SecRule ARGS "@rx (?=a)" "id:7,phase:2"`}, []string{"rule 7: @rx: "}},
 		{"transformation", []string{`SecRule ARGS "@rx a" "id:7,phase:2,t:none,t:sha1"`}, []string{`rule 7: transformation "sha1" is not supported`}},
-		{"variable", []string{`SecRule RESPONSE_BODY "@rx a" "id:7,phase:2"`}, []string{"rule 7: variable RESPONSE_BODY is not supported"}},
+		{"variable", []string{`SecRule SESSION "@rx a" "id:7,phase:2"`}, []string{"rule 7: variable SESSION is not supported"}},
 		{"regex selector", []string{`SecRule ARGS:/(a/ "@rx a" "id:7,phase:2"`}, []string{"rule 7: variable ARGS:/(a/: error parsing regexp"}},
 		{"bad regex selector on tx", []string{`SecRule TX:/a(/ "@rx a" "id:7,phase:2"`}, []string{"rule 7: variable TX:/a(/"}},
 		{"selector on single value", []string{`SecRule REQUEST_FILENAME:x "@rx a" "id:7,phase:2"`}, []string{"variable REQUEST_FILENAME takes no selector"}},
 		{"update with unsupported variable", []string{"SecRule ARGS \"@rx a\" \"id:7,phase:2\"\nSecRuleUpdateTargetById 7 \"!GEO:x\""}, []string{"rulesa.conf:2: SecRuleUpdateTargetById 7: variable GEO is not supported"}},
 		{"tx without name", []string{`SecRule TX "@rx a" "id:7,phase:2"`}, []string{"TX without a variable name"}},
-		{"phase", []string{`SecRule ARGS "@rx a" "id:7,phase:4"`}, []string{"rule 7: phase 4 is not supported"}},
+		{"phase", []string{`SecRule ARGS "@rx a" "id:7,phase:5"`}, []string{"rule 7: phase 5 is not supported; phases 1 to 4 are"}},
 		{"marker", []string{`SecAction "id:7,phase:1,pass,skipAfter:NOWHERE"`}, []string{"rulesa.conf:1: skipAfter names marker NOWHERE"}},
 		{"macro", []string{`SecAction "id:7,phase:1,pass,setvar:'tx.a=%{REMOTE_PORT}'"`}, []string{"macro %{REMOTE_PORT} is not supported"}},
 		{"macro in msg", []string{`SecRule ARGS "@rx a" "id:7,phase:2,msg:'%{REMOTE_PORT}'"`}, []string{"rule 7: msg: macro %{REMOTE_PORT} is not supported"}},
@@ -1197,7 +1197,7 @@ func TestScopes(t *testing.T) {
 			t.Errorf("error %v; want %q", err, tt.want)
 		}
 	}
-	if FileNumber("/x/REQUEST-942-APPLICATION-ATTACK-SQLI.conf") != 942 || FileNumber("/x/crs-setup.conf.example") != 0 || FileNumber("/x/RESPONSE-950-DATA-LEAKAGES.conf") != 0 {
+	if FileNumber("/x/REQUEST-942-APPLICATION-ATTACK-SQLI.conf") != 942 || FileNumber("/x/crs-setup.conf.example") != 0 || FileNumber("/x/RESPONSE-950-DATA-LEAKAGES.conf") != 950 {
 		t.Error("FileNumber")
 	}
 }

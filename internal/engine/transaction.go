@@ -2,8 +2,10 @@ package engine
 
 import (
 	"fmt"
+	"maps"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/EfeSipahi/ids-system/internal/engine/operator"
 	"github.com/EfeSipahi/ids-system/internal/httpmodel"
@@ -31,6 +33,12 @@ type Match struct {
 	VarName string
 	// Value is the value that matched, after the rule's transformations.
 	Value string
+	// Excerpt is, for a match in RESPONSE_BODY, the part of the body that
+	// matched with the bytes around it, at most ExcerptBytes; "" when the
+	// rule's test does not say where it matched. A record keeps it in
+	// place of the whole body (B9 of
+	// docs/engine/development-plan-response-rules.md).
+	Excerpt string
 	// Data is the rule's logdata text with its macros filled in.
 	Data string
 
@@ -61,6 +69,11 @@ type Result struct {
 	// is a copy with the body read that way, and its Status says how far
 	// that got.
 	Request *httpmodel.Request
+
+	// Inbound are the TX variables as the request's phases left them, when
+	// the response's phases ran after them; nil otherwise, as Variables
+	// are then the same.
+	Inbound map[string]string
 }
 
 // LogLine returns the match as one line of text, in the bracket form of a
@@ -103,15 +116,33 @@ func (r *Result) Score(name string) int {
 	return int(operator.ParseInt(r.Variables[name]))
 }
 
+// InboundScore returns a TX variable as the request's phases left it, as
+// a number: the request's own scores, before any response rule added to
+// them.
+func (r *Result) InboundScore(name string) int {
+	if r.Inbound != nil {
+		return int(operator.ParseInt(r.Inbound[name]))
+	}
+	return r.Score(name)
+}
+
+// Responded reports whether the response's phases ran.
+func (r *Result) Responded() bool {
+	return r.Request != nil && r.Request.Response != nil
+}
+
 // transaction is the working state of one request (M21). It is created by
 // Evaluate, used by one goroutine, and dropped when Evaluate returns.
 type transaction struct {
 	rs  *RuleSet
 	req *httpmodel.Request
+	// phase is the phase that runs.
+	phase int
 
 	vars           map[string]string // TX variables, lower-case names
 	matchedVar     string            // %{MATCHED_VAR}
 	matchedVarName string            // %{MATCHED_VAR_NAME}
+	matchedExcerpt string            // Match.Excerpt of the last match
 	matches        []Match
 
 	// matchedVars is what the rules of the current chain have matched so
@@ -187,12 +218,25 @@ func (rs *RuleSet) evaluate(req *httpmodel.Request, t *Tuning, tr *Trace) *Resul
 		tx.valueCache = nil // the values were those of the old reading
 	}
 	tx.runPhase(phaseRequestBody)
-	return &Result{Matches: tx.matches, Variables: tx.vars, Request: tx.req}
+	res := &Result{Request: tx.req}
+	// The response's phases run after the request's, whatever the request's
+	// score: nothing is blocked (B3, choice 1 of
+	// docs/engine/development-plan-response-rules.md). The TX variables of
+	// the request are kept as they were after phase 2, as the response
+	// rules add to some of the request's category scores.
+	if req.Response != nil {
+		res.Inbound = maps.Clone(tx.vars)
+		tx.runPhase(phaseResponseHeaders)
+		tx.runPhase(phaseResponseBody)
+	}
+	res.Matches, res.Variables = tx.matches, tx.vars
+	return res
 }
 
 // runPhase runs the rules of one phase in load order. After a rule with
 // skipAfter matches, everything up to the named marker is skipped.
 func (tx *transaction) runPhase(phase int) {
+	tx.phase = phase
 	skipTo, skipBy := "", 0
 	for _, it := range tx.rs.phases[phase] {
 		if it.rule == nil {
@@ -274,7 +318,7 @@ func (tx *transaction) runRules(first *rule) bool {
 	before := 0
 	if tx.trace != nil {
 		if rt = tx.traceStart(first); rt != nil {
-			before = tx.inboundScore()
+			before = tx.sideScore()
 		}
 	}
 	for r := first; r != nil; r = r.next {
@@ -286,7 +330,7 @@ func (tx *transaction) runRules(first *rule) bool {
 		}
 	}
 	if rt != nil {
-		rt.Outcome, rt.Score = TraceMatched, tx.inboundScore()-before
+		rt.Outcome, rt.Score = TraceMatched, tx.sideScore()-before
 	}
 	return true
 }
@@ -322,6 +366,14 @@ func (tx *transaction) runRule(r, first *rule, rt *RuleTrace) bool {
 		}
 		matched = true
 		tx.matchedVar, tx.matchedVarName = value, name
+		tx.matchedExcerpt = ""
+		if name == "RESPONSE_BODY" {
+			needle := r.literal
+			if len(res.Captures) > 0 {
+				needle = res.Captures[0]
+			}
+			tx.matchedExcerpt = excerpt(value, needle)
+		}
 		tx.matchedVars = append(tx.matchedVars, namedValue{name: name, value: value})
 		tx.onMatch(r, first, res.Captures)
 	}
@@ -400,6 +452,9 @@ func (tx *transaction) onMatch(r, first *rule, captures []string) {
 	}
 	if !r.always {
 		m.VarName, m.Value = tx.matchedVarName, tx.matchedVar
+		if m.VarName == "RESPONSE_BODY" {
+			m.Excerpt = tx.matchedExcerpt
+		}
 	}
 	tx.matches = append(tx.matches, m)
 }
@@ -438,4 +493,27 @@ func (tx *transaction) setvar(sv setvar) {
 		value = strconv.FormatInt(n, 10)
 	}
 	tx.vars[key] = value
+}
+
+// ExcerptBytes is the most a Match.Excerpt holds: the record's limit for a
+// matched value.
+const ExcerptBytes = 200
+
+// excerpt returns the part of value that is needle, with as many bytes
+// around it as fit in ExcerptBytes, not cutting a character in two; ""
+// when needle is empty or not in value.
+func excerpt(value, needle string) string {
+	i := strings.Index(value, needle)
+	if needle == "" || i < 0 {
+		return ""
+	}
+	if len(needle) >= ExcerptBytes {
+		return cutUTF8(needle, ExcerptBytes)
+	}
+	around := (ExcerptBytes - len(needle)) / 2
+	start, end := max(0, i-around), min(len(value), i+len(needle)+around)
+	for start < i && !utf8.RuneStart(value[start]) {
+		start++
+	}
+	return cutUTF8(value[start:], end-start)
 }

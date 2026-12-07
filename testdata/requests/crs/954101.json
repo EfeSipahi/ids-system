@@ -1,0 +1,80 @@
+[
+  {
+    "name": "CRS 954101-1: Returns \\inetpub in the response body",
+    "method": "POST",
+    "uri": "/reflect",
+    "version": "HTTP/1.1",
+    "headers": [
+      [
+        "Host",
+        "localhost"
+      ],
+      [
+        "User-Agent",
+        "OWASP CRS test agent"
+      ],
+      [
+        "Accept",
+        "text/xml,application/xml,application/xhtml+xml,text/html;q=0.9,text/plain;q=0.8,image/png,*/*;q=0.5"
+      ],
+      [
+        "Content-Type",
+        "application/json"
+      ],
+      [
+        "Connection",
+        "close"
+      ],
+      [
+        "Content-Length",
+        "24"
+      ]
+    ],
+    "body": "{\"body\": \"\\\\inetpub \\n\"}",
+    "expect_ids": [
+      954101
+    ],
+    "response": {
+      "body": "\\inetpub \n"
+    }
+  },
+  {
+    "name": "CRS 954101-2: Returns /inetpub in the response body",
+    "method": "POST",
+    "uri": "/reflect",
+    "version": "HTTP/1.1",
+    "headers": [
+      [
+        "Host",
+        "localhost"
+      ],
+      [
+        "User-Agent",
+        "OWASP CRS test agent"
+      ],
+      [
+        "Accept",
+        "text/xml,application/xml,application/xhtml+xml,text/html;q=0.9,text/plain;q=0.8,image/png,*/*;q=0.5"
+      ],
+      [
+        "Content-Type",
+        "application/json"
+      ],
+      [
+        "Connection",
+        "close"
+      ],
+      [
+        "Content-Length",
+        "23"
+      ]
+    ],
+    "body": "{\"body\": \"/inetpub \\n\"}",
+    "expect_ids": [
+      954101
+    ],
+    "response": {
+      "body": "/inetpub \n"
+    }
+  }
+]

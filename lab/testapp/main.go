@@ -1,8 +1,9 @@
 // Command testapp is the application behind Caddy in the lab (T9). It
 // answers the kinds of response the copier treats differently (T4, C7): a
 // text, an HTML page, an image, a gzip response, a large text, a slow
-// response and a WebSocket upgrade. Every other path, such as the CSIC
-// shop's, gets a short text. It reads every request body to its end, as an
+// response and a WebSocket upgrade; and pages that leak what CRS's response
+// rules find, in every encoding (/lab/leak). Every other path, such as the
+// CSIC shop's, gets a short text. It reads every request body to its end, as an
 // application behind a proxy does, and never echoes a request value.
 //
 //	go run ./lab/testapp -listen 127.0.0.1:9000
@@ -12,6 +13,7 @@ import (
 	"bufio"
 	"bytes"
 	"compress/gzip"
+	"compress/zlib"
 	"crypto/sha1"
 	"encoding/base64"
 	"flag"
@@ -22,6 +24,9 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/andybalholm/brotli"
+	"github.com/klauspost/compress/zstd"
 )
 
 func main() {
@@ -79,6 +84,36 @@ func handler() http.Handler {
 		case <-r.Context().Done():
 		}
 	})
+	// /lab/leak?kind=oracle&enc=br&pad=600 answers a page that leaks what
+	// a CRS response rule finds (docs/engine/development-plan-response-rules.md,
+	// choice 12), compressed with enc (gzip, deflate, br, zstd or none), after
+	// pad kilobytes of filler. The application compresses it itself, as one
+	// that does not ask the client, so the copier sees it compressed.
+	mux.HandleFunc("/lab/leak", func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query()
+		leak, ok := leaks[q.Get("kind")]
+		if !ok {
+			http.Error(w, "kind is one of oracle, listing, php, webshell, normal", http.StatusBadRequest)
+			return
+		}
+		pad, _ := strconv.Atoi(q.Get("pad"))
+		page := strings.Repeat("<p>a row of the report</p>\n", min(max(pad, 0), 10_000)*1024/27) + leak
+		body, err := encode(q.Get("enc"), []byte(page))
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		if enc := q.Get("enc"); enc != "" && enc != "none" {
+			w.Header().Set("Content-Encoding", enc)
+		}
+		status := http.StatusOK
+		if q.Get("kind") == "oracle" {
+			status = http.StatusInternalServerError
+		}
+		w.WriteHeader(status)
+		w.Write(body)
+	})
 	mux.HandleFunc("/lab/ws", webSocket)
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		io.Copy(io.Discard, r.Body)
@@ -106,4 +141,47 @@ func webSocket(w http.ResponseWriter, r *http.Request) {
 	rw.Flush()
 	conn.SetReadDeadline(time.Now().Add(time.Second))
 	bufio.NewReader(rw).ReadByte()
+}
+
+// leaks are pages that leak what CRS's response rules find: an Oracle
+// error with a Java exception (951120, 952110), a directory listing
+// (950130), PHP source (953120) and a web shell's page (955110); and a
+// normal page, which nothing finds.
+var leaks = map[string]string{
+	"oracle":   "<html><body><h1>Error</h1><p>java.sql.SQLException: ORA-00933: SQL command not properly ended</p></body></html>",
+	"listing":  "<html><head><title>Index of /backup</title></head><body><h1>Index of /backup</h1><a href=\"db.sql\">db.sql</a></body></html>",
+	"php":      "<?php echo \"Hello World!\\n\" ?>",
+	"webshell": "<html><head><title>r57 Shell Version 1.50</title></head><body></body></html>",
+	"normal":   "<html><head><title>Shop</title></head><body><p>Welcome to the shop.</p></body></html>",
+}
+
+// encode compresses data with one content coding.
+func encode(coding string, data []byte) ([]byte, error) {
+	var buf bytes.Buffer
+	var w io.WriteCloser
+	switch coding {
+	case "", "none":
+		return data, nil
+	case "gzip":
+		w = gzip.NewWriter(&buf)
+	case "deflate":
+		w = zlib.NewWriter(&buf)
+	case "br":
+		w = brotli.NewWriter(&buf)
+	case "zstd":
+		zw, err := zstd.NewWriter(&buf, zstd.WithEncoderConcurrency(1))
+		if err != nil {
+			return nil, err
+		}
+		w = zw
+	default:
+		return nil, fmt.Errorf("enc %q is not gzip, deflate, br, zstd or none", coding)
+	}
+	if _, err := w.Write(data); err != nil {
+		return nil, err
+	}
+	if err := w.Close(); err != nil {
+		return nil, err
+	}
+	return buf.Bytes(), nil
 }

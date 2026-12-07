@@ -53,8 +53,9 @@ const policy1 = `{
 }`
 
 // A policy of format 1 loads its rule set by version: the setup file,
-// then every REQUEST file in name order, never a RESPONSE file; its
-// exceptions become exclusions and skips.
+// then every REQUEST and RESPONSE file in name order, which puts the
+// response files last (B2 of docs/engine/development-plan-response-rules.md);
+// its exceptions become exclusions and skips.
 func TestFormat1Policy(t *testing.T) {
 	root, configs := layout(t)
 	path := write(t, configs, "p.json", policy1)
@@ -68,6 +69,7 @@ func TestFormat1Policy(t *testing.T) {
 		filepath.Join(folder, "rules", "REQUEST-901-INITIALIZATION.conf"),
 		filepath.Join(folder, "rules", "REQUEST-942-APPLICATION-ATTACK-SQLI.conf"),
 		filepath.Join(folder, "rules", "REQUEST-949-BLOCKING-EVALUATION.conf"),
+		filepath.Join(folder, "rules", "RESPONSE-950-DATA-LEAKAGES.conf"),
 	}
 	if !slices.Equal(p.Files, want) {
 		t.Errorf("files = %q\nwant    %q", p.Files, want)
@@ -98,7 +100,7 @@ func TestFormat1Policy(t *testing.T) {
 	if p, err = Load(path); err != nil {
 		t.Fatal(err)
 	}
-	if len(p.Files) != 5 || p.Files[1] != filepath.Join(configs, "test-setup.conf") {
+	if len(p.Files) != 6 || p.Files[1] != filepath.Join(configs, "test-setup.conf") {
 		t.Errorf("files = %q", p.Files)
 	}
 }

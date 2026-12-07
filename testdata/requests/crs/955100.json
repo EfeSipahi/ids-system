@@ -1,0 +1,143 @@
+[
+  {
+    "name": "CRS 955100-1: Matching web shell NCC Shell",
+    "method": "POST",
+    "uri": "/reflect",
+    "version": "HTTP/1.1",
+    "headers": [
+      [
+        "Host",
+        "localhost"
+      ],
+      [
+        "User-Agent",
+        "OWASP CRS test agent"
+      ],
+      [
+        "Accept",
+        "text/xml,application/xml,application/xhtml+xml,text/html;q=0.9,text/plain;q=0.8,image/png,*/*;q=0.5"
+      ],
+      [
+        "Accept-Encoding",
+        "gzip,deflate"
+      ],
+      [
+        "Accept-Language",
+        "en-us,en;q=0.5"
+      ],
+      [
+        "Content-Type",
+        "application/json"
+      ],
+      [
+        "Connection",
+        "close"
+      ],
+      [
+        "Content-Length",
+        "31"
+      ]
+    ],
+    "body": "{\"body\": \"<h1>.:NCC:. Shell v\"}",
+    "expect_ids": [
+      955100
+    ],
+    "response": {
+      "body": "<h1>.:NCC:. Shell v"
+    }
+  },
+  {
+    "name": "CRS 955100-2: Matching web shell Simple PHP backdoor",
+    "method": "POST",
+    "uri": "/reflect",
+    "version": "HTTP/1.1",
+    "headers": [
+      [
+        "Host",
+        "localhost"
+      ],
+      [
+        "User-Agent",
+        "OWASP CRS test agent"
+      ],
+      [
+        "Accept",
+        "text/xml,application/xml,application/xhtml+xml,text/html;q=0.9,text/plain;q=0.8,image/png,*/*;q=0.5"
+      ],
+      [
+        "Accept-Encoding",
+        "gzip,deflate"
+      ],
+      [
+        "Accept-Language",
+        "en-us,en;q=0.5"
+      ],
+      [
+        "Content-Type",
+        "application/json"
+      ],
+      [
+        "Connection",
+        "close"
+      ],
+      [
+        "Content-Length",
+        "70"
+      ]
+    ],
+    "body": "{\"body\": \"<!-- Simple PHP backdoor by DK (http://michaeldaw.org) -->\"}",
+    "expect_ids": [
+      955100
+    ],
+    "response": {
+      "body": "<!-- Simple PHP backdoor by DK (http://michaeldaw.org) -->"
+    }
+  },
+  {
+    "name": "CRS 955100-3: Matching web shell WinX Shell",
+    "method": "POST",
+    "uri": "/reflect",
+    "version": "HTTP/1.1",
+    "headers": [
+      [
+        "Host",
+        "localhost"
+      ],
+      [
+        "User-Agent",
+        "OWASP CRS test agent"
+      ],
+      [
+        "Accept",
+        "text/xml,application/xml,application/xhtml+xml,text/html;q=0.9,text/plain;q=0.8,image/png,*/*;q=0.5"
+      ],
+      [
+        "Accept-Encoding",
+        "gzip,deflate"
+      ],
+      [
+        "Accept-Language",
+        "en-us,en;q=0.5"
+      ],
+      [
+        "Content-Type",
+        "application/json"
+      ],
+      [
+        "Connection",
+        "close"
+      ],
+      [
+        "Content-Length",
+        "72"
+      ]
+    ],
+    "body": "{\"body\": \"<html><head><title>-:[GreenwooD]:- WinX Shell</title></head>\"}",
+    "expect_ids": [
+      955100
+    ],
+    "response": {
+      "body": "<html><head><title>-:[GreenwooD]:- WinX Shell</title></head>"
+    }
+  }
+]

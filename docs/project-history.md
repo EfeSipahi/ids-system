@@ -1,7 +1,7 @@
 # Project history: what was done and how
 
 Written: 16 October 2026, for the project report; updated 25 October, 19, 20, 23 and 24 November, 6 and 7 December 2026  
-Covers: 27 September 2026 (ML pilot) to 7 December 2026 (live traffic through Caddy; the dashboard's test tab, marks, users and change log; a dashboard that controls the IDS; own rules; a standard configuration format; an installer)  
+Covers: 27 September 2026 (ML pilot) to 7 December 2026 (live traffic through Caddy; the dashboard's test tab, marks, users and change log; a dashboard that controls the IDS; own rules; a standard configuration format; an installer; the response rules)  
 Sources: the main plan [ids-system-plan-phaze1.md](ids-system-plan-phaze1.md) (history in section 11), the development plans in this folder, [context.md](../context.md), the git history, and the README of the separate ML project `ids-model`. Every number below comes from one of these or from a run of the code on 16, 23, 24, 25 or 26 October, or 18 or 19 November 2026.
 
 ## 1. The project in short
@@ -84,6 +84,7 @@ What exists on 19 November 2026:
 | 24 November | The Test tab's CRS rule picker (S5): a rule's tests listed, none loaded by itself; all of them run on Analyse files from a link | A rule's 17 tests run from the link with 0 expectations not met |
 | 6 December | A standard configuration format (Q1–Q6): a policy and a machine file, the rule set by version, exceptions for groups, tags and paths, rules tried out, an upgrade report | Old files give the same results and fingerprints; converted files the same results; with the SQL rules tried, the same 279 findings and 101 fewer flagged lab requests |
 | 7 December | Installing the IDS (Z1–Z11): a release archive and an install script with system users, systemd units, the standard places, our Caddy build and the import of a setup | 35 of 35 checks in Fedora and Debian containers; the lab-site setup imported with the same fingerprint and the same 1,300-request results; installed on the first development machine |
+| 7 December | The response rules (B1–B11): CRS's files 950–959 on responses from live copies and request files, gzip, deflate, br and zstd unzipped, a separate outbound score, the dashboard showing them | CRS's 102 response tests pass; Coraza agrees on all 119 requests with a response; the request side unchanged in the four standard runs; a 512 KB response costs a worker 40 ms |
 
 ## 4. What was done, step by step
 
@@ -409,6 +410,17 @@ The user asked for a fixed way to install the IDS, as other WAFs have. Suricata,
 2. Each program runs as a user of its own under systemd's protections: `ids-live` reads the settings and writes the records, with no network but its socket; the dashboard writes the settings; only Caddy may send copies. For both to use one records folder, records files now follow their folder's group permission.
 3. `install.sh import` moves a setup of the repository's layout into an install, with its records, users, marks and undo history, and keeps its fingerprint.
 4. Every boundary was tried in Fedora and Debian containers, and a copy of the user's lab-site setup was imported there first: the same fingerprint, the same 799 of 1,300 lab requests flagged, the same 807 alerts in the dashboard. Then the IDS was installed on the first development machine with that setup.
+
+### 4.21. The response rules (7 December)
+
+The user asked to implement the response rules, held back since 12 October until a proxy gave copies of responses. ModSecurity, CRS's decompress plugin, Suricata and Cloudflare were read: a separate response score, a size limit, reading compressed bodies after unzipping, a switch per application. The user asked to be asked only the critical decisions, then approved all eleven (B1–B11, main plan section 11.49).
+
+1. The engine runs CRS's response files after the request's rules, for a request that has a response, on a score of the response's own; the request's score never changes because of its response. File 980 only writes ModSecurity's log line and is left out.
+2. A response body is unzipped, gzip, deflate, br or zstd, up to 512 KiB, so a client can't hide a leak by asking for another encoding; what can't be read is reported as an incomplete analysis.
+3. A record keeps only the part of a response body that matched; the body itself is never stored.
+4. CRS's 102 response tests pass, Coraza finds the same on every response, and every earlier request gives the same output as before. Through Caddy in the lab, each leak gives its rules in every encoding.
+5. The dashboard shows which records a response rule found something in, the response's findings and score, and takes a response in the Test tab and the Sandbox.
+6. Measured: a page of 50 KB adds about 4 ms to a copy's analysis and one of 512 KB about 40 ms, mostly in the phrase matcher; the site never waits for it.
 
 ## 5. How the work was done
 

@@ -25,6 +25,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/EfeSipahi/ids-system/internal/httpmodel"
 	"github.com/EfeSipahi/ids-system/internal/profile"
 	"github.com/EfeSipahi/ids-system/internal/result"
 )
@@ -142,9 +143,10 @@ type Request struct {
 	Run    string    `json:"run"`
 	Time   time.Time `json:"time"`
 
-	// Alert is true when the score reached the threshold (R2), or when
-	// the application's profile is in "alert" mode and found something
-	// (F6). AlertBy names which: "rules", "profile" or both.
+	// Alert is true when the score reached the threshold (R2), when the
+	// response's outbound score reached its own (B6), or when the
+	// application's profile is in "alert" mode and found something (F6).
+	// AlertBy names which: "rules", "response rules", "profile".
 	Alert     bool     `json:"alert"`
 	AlertBy   []string `json:"alert_by,omitempty"`
 	DecidedBy string   `json:"decided_by"`
@@ -174,7 +176,10 @@ type Request struct {
 	Analysis result.Analysis `json:"analysis"`
 	Findings []Finding       `json:"findings"`
 	Score    result.Score    `json:"score"`
-	Engine   Engine          `json:"engine"`
+	// Outbound is the response's anomaly score (CRS's file 959), only for
+	// a request whose response the rules read (B6).
+	Outbound *result.Score `json:"outbound_score,omitempty"`
+	Engine   Engine        `json:"engine"`
 
 	// Full is only set for an alert when the configuration turns on
 	// full_requests.
@@ -232,6 +237,16 @@ type Response struct {
 	// Note says why the copied body is not the whole body: "type not
 	// copied", "not finished", "upgraded" or "handler error".
 	Note string `json:"note,omitempty"`
+
+	// Analysis says how far the response rules read the body (B8):
+	// "empty", "inspected", "partly inspected" or "not inspected", with
+	// Reason; Unreadable when it could not be read (an encoding the IDS
+	// does not know, broken compressed data). Decoded are the codings the
+	// IDS undid, such as ["gzip"]. The body itself is never recorded (B9).
+	Analysis   string   `json:"analysis,omitempty"`
+	Reason     string   `json:"reason,omitempty"`
+	Unreadable bool     `json:"unreadable,omitempty"`
+	Decoded    []string `json:"decoded,omitempty"`
 }
 
 // HTTP is the request line and the headers that describe the request,
@@ -265,9 +280,13 @@ type Finding struct {
 	Severity string `json:"severity,omitempty"`
 	Message  string `json:"message"`
 	Location string `json:"location,omitempty"`
+	// Side is "response" for a rule of the response's phases (B7).
+	Side string `json:"side,omitempty"`
 	// Matched is the value the rule matched, after the rule's
 	// transformations, and Data the rule's logdata text. Both are cut to
-	// a fixed length and masked when they come from a secret.
+	// a fixed length and masked when they come from a secret. For the
+	// response body, Matched is only the part that matched with the bytes
+	// around it (B9).
 	Matched string   `json:"matched,omitempty"`
 	Data    string   `json:"data,omitempty"`
 	Action  string   `json:"action"`
@@ -320,6 +339,46 @@ type Counts struct {
 	// the period. It is set for a live input only, where 0 tells "no proxy
 	// is sending" from "no requests come".
 	Copiers *int `json:"copiers,omitempty"`
+
+	// Responses counts the responses the analysed requests had, by how far
+	// their bodies were read (choice 10 of
+	// docs/engine/development-plan-response-rules.md); left out when none
+	// had one.
+	Responses *ResponseCounts `json:"responses,omitempty"`
+}
+
+// ResponseCounts counts responses by how far their bodies were read. The
+// maps count by cause, such as "type not copied", "unknown encoding" or
+// "over the limit" (httpmodel's Cause constants).
+type ResponseCounts struct {
+	Inspected int            `json:"inspected"`
+	Empty     int            `json:"empty"`
+	Partly    map[string]int `json:"partly_inspected,omitempty"`
+	Not       map[string]int `json:"not_inspected,omitempty"`
+}
+
+// addResponse counts one response.
+func (c *Counts) addResponse(st httpmodel.ResponseStatus) {
+	if c.Responses == nil {
+		c.Responses = &ResponseCounts{}
+	}
+	rc := c.Responses
+	add := func(m *map[string]int) {
+		if *m == nil {
+			*m = map[string]int{}
+		}
+		(*m)[st.Cause]++
+	}
+	switch st.Body {
+	case httpmodel.BodyInspected:
+		rc.Inspected++
+	case httpmodel.BodyEmpty:
+		rc.Empty++
+	case httpmodel.BodyPartlyInspected:
+		add(&rc.Partly)
+	default:
+		add(&rc.Not)
+	}
 }
 
 // Gap counts requests of a live input that were not analysed (T7, T8):

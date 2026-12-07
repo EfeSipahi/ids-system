@@ -37,6 +37,9 @@ var ruleSetFolder = regexp.MustCompile(`^coreruleset-([0-9]+\.[0-9]+\.[0-9]+(-[a
 // file <name>.machine.json. Before it returns, Convert reads the result
 // back and checks that it loads the same files, exclusions and settings as
 // the old file; only the fingerprint differs, since the policy's bytes do.
+// A rule set by version also loads CRS's response files, which a format 0
+// file could not; they run only on a request with a response, so the
+// check leaves them out, and the moves say so.
 func Convert(path string, raw []byte) (*Conversion, error) {
 	if IsMachine(raw) {
 		return nil, fmt.Errorf("%s is already a machine file of format 1", path)
@@ -83,7 +86,8 @@ func Convert(path string, raw []byte) (*Conversion, error) {
 		switch key {
 		case "files":
 			policy.Set("rule_set", jsonedit.Must(ref))
-			c.Moves = append(c.Moves, fmt.Sprintf("files (%d) became rule_set: %s %s", len(written), ref.Name, ref.Version))
+			c.Moves = append(c.Moves, fmt.Sprintf("files (%d) became rule_set: %s %s", len(written), ref.Name, ref.Version),
+				"the rule set by version also loads CRS's response files (950 and up), which run only on a request that has a response")
 		case "exclude":
 			list := &jsonedit.Value{Kind: jsonedit.Array, Items: []*jsonedit.Value{}}
 			for _, ex := range old.Exclude {
@@ -149,7 +153,7 @@ func ruleSetOf(dir string, files, written []string) (*RuleSetRef, string, error)
 	if err != nil {
 		return nil, "", err
 	}
-	wantRules = wantRules[1:]
+	wantRules = slices.DeleteFunc(wantRules[1:], IsResponseFile)
 	rulesDir := filepath.Join(folder, "rules") + string(filepath.Separator)
 	i := 1
 	for ; i < len(abs) && !strings.HasPrefix(abs[i], rulesDir); i++ {
@@ -234,7 +238,8 @@ func sameProduct(a, b *Product) error {
 		return out
 	}
 	see := func(p *Product) view {
-		v := view{Files: absAll(p.Files), Level: p.Level(), BodyLimit: p.RequestBodyLimit, RequireProfile: p.RequireProfile}
+		files := slices.DeleteFunc(slices.Clone(p.Files), IsResponseFile)
+		v := view{Files: absAll(files), Level: p.Level(), BodyLimit: p.RequestBodyLimit, RequireProfile: p.RequireProfile}
 		if len(p.Exclude) > 0 {
 			v.Exclude = p.Exclude
 		}

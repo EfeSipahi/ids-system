@@ -261,3 +261,60 @@ func hs(pairs ...string) []httpmodel.Header {
 	}
 	return list
 }
+
+// A response written as raw HTTP text reads back as written, and every
+// CRS response test's response that text can hold makes the round trip
+// (docs/engine/development-plan-response-rules.md, B10).
+func TestRawResponse(t *testing.T) {
+	rec, err := ParseRawResponse("\nHTTP/1.1 500 Internal Server Error\nContent-Type: text/html\nX-Empty:\n\n<p>ORA-00933</p>\nsecond line")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rec.Protocol != "HTTP/1.1" || rec.Status != 500 || len(rec.Headers) != 2 || rec.Headers[1] != (httpmodel.Header{Name: "X-Empty"}) || string(rec.Body) != "<p>ORA-00933</p>\nsecond line" {
+		t.Errorf("%+v", rec)
+	}
+	if rec, err := ParseRawResponse("HTTP/2.0 204"); err != nil || rec.Status != 204 || rec.Body != nil {
+		t.Errorf("no reason, no body: %+v %v", rec, err)
+	}
+	for _, bad := range []string{"", "\n\n", "200 OK", "HTTP/1.1 20 OK", "HTTP/1.1 abc", "HTTP/1.1 099 x", "HTTP/1.1 200 OK\nno colon"} {
+		if _, err := ParseRawResponse(bad); err == nil {
+			t.Errorf("%q was read", bad)
+		}
+	}
+	if _, ok := RawResponse(httpmodel.ReceivedResponse{Status: 200, Body: []byte("\x1f\x8b\x08\x00")}); ok {
+		t.Error("a compressed body was written as text")
+	}
+
+	files, err := filepath.Glob("../../testdata/requests/crs/95*.json")
+	if err != nil || len(files) == 0 {
+		t.Fatal(err)
+	}
+	written := 0
+	for _, f := range files {
+		examples, err := LoadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, ex := range examples {
+			want := ex.Request.Response.Received
+			text, ok := RawResponse(want)
+			if !ok {
+				continue
+			}
+			written++
+			got, err := ParseRawResponse(text)
+			if err != nil {
+				t.Fatalf("%s: %v\n%s", ex.Name, err, text)
+			}
+			if want.Protocol == "" {
+				want.Protocol = "HTTP/1.1"
+			}
+			if got.Status != want.Status || got.Protocol != want.Protocol || string(got.Body) != string(want.Body) || len(got.Headers) != len(want.Headers) {
+				t.Errorf("%s: read back %+v, want %+v", ex.Name, got, want)
+			}
+		}
+	}
+	if written < 100 {
+		t.Errorf("only %d of the CRS response tests could be written as text", written)
+	}
+}

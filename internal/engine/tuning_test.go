@@ -39,8 +39,10 @@ func testSpec(level int) TuningSpec {
 			941100: {"REQUEST_HEADERS:User-Agent", "REQUEST_COOKIES:/^x/"},
 			920340: {"REQUEST_HEADERS:Content-Length"},
 			920230: {"REQUEST_COOKIES:a"},
+			// A response rule (docs/engine/development-plan-response-rules.md).
+			951120: {"RESPONSE_BODY"},
 		},
-		Off: []int{930120, 920180, 942200, 932236},
+		Off: []int{930120, 920180, 942200, 932236, 953120},
 	}
 }
 
@@ -55,9 +57,11 @@ SecRuleUpdateTargetById 942100 "!ARGS"
 SecRuleUpdateTargetById 941100 "!REQUEST_HEADERS:User-Agent|!REQUEST_COOKIES:/^x/"
 SecRuleUpdateTargetById 920340 "!REQUEST_HEADERS:Content-Length"
 SecRuleUpdateTargetById 920230 "!REQUEST_COOKIES:a"
+SecRuleUpdateTargetById 951120 "!RESPONSE_BODY"
 `
 
-// loadConfigureTime loads the product configuration at a level with the
+// loadConfigureTime loads the product configuration, with CRS's response
+// files as a rule set by version loads them, at a level with the
 // exceptions of testSpec written in SecLang.
 func loadConfigureTime(t testing.TB, level int) *RuleSet {
 	t.Helper()
@@ -76,7 +80,12 @@ func loadConfigureTime(t testing.TB, level int) *RuleSet {
 	if !strings.HasSuffix(cfg.Files[0], "crs-setup.conf.example") {
 		t.Fatalf("the first file is %s, want the CRS setup file", cfg.Files[0])
 	}
-	cfg.Files = append([]string{cfg.Files[0], setup}, append(cfg.Files[1:], updates)...)
+	responses, err := filepath.Glob("../../coreruleset-4.30.0/rules/RESPONSE-*.conf")
+	if err != nil || len(responses) == 0 {
+		t.Fatalf("response files: %v", err)
+	}
+	rules := append(append([]string{}, cfg.Files[1:]...), responses...)
+	cfg.Files = append([]string{cfg.Files[0], setup}, append(rules, updates)...)
 	for _, id := range testSpec(level).Off {
 		cfg.Exclude = append(cfg.Exclude, Exclusion{ID: id, Reason: "test"})
 	}
@@ -121,8 +130,8 @@ func matchesOf(res *Result) string {
 func crsExamples(t testing.TB) []offline.Example {
 	t.Helper()
 	files, err := filepath.Glob("../../testdata/requests/crs/*.json")
-	if err != nil || len(files) != 290 {
-		t.Fatalf("found %d test files (%v), want 290", len(files), err)
+	if err != nil || len(files) != 324 {
+		t.Fatalf("found %d test files (%v), want 324", len(files), err)
 	}
 	var all []offline.Example
 	for _, file := range files {
@@ -132,24 +141,24 @@ func crsExamples(t testing.TB) []offline.Example {
 		}
 		all = append(all, examples...)
 	}
-	if len(all) != 5072 {
-		t.Fatalf("%d examples, want 5072", len(all))
+	if len(all) != 5174 {
+		t.Fatalf("%d examples, want 5174", len(all))
 	}
 	return all
 }
 
-// TestTuningEqualsConfigureTimeExclusions runs all 5,072 CRS tests at every
-// level through both ways. The shared rule set is loaded at level 1 and
+// TestTuningEqualsConfigureTimeExclusions runs all 5,174 CRS tests at every
+// level through both ways, the response tests included. The shared rule set is loaded at level 1 and
 // the tuning sets the level, so this also checks a level per application
 // (F11).
 func TestTuningEqualsConfigureTimeExclusions(t *testing.T) {
 	examples := crsExamples(t)
-	shared := loadCRSAt(t, 1)
+	shared := loadWithResponsesAt(t, firstEngineConfig, 1)
 	for level := 1; level <= MaxParanoiaLevel; level++ {
 		t.Run(fmt.Sprintf("PL%d", level), func(t *testing.T) {
 			t.Parallel()
 			configured := loadConfigureTime(t, level)
-			plain := loadCRSAt(t, level)
+			plain := loadWithResponsesAt(t, firstEngineConfig, level)
 			tuning, _, err := shared.NewTuning(testSpec(level))
 			if err != nil {
 				t.Fatal(err)
@@ -180,7 +189,7 @@ func TestTuningEqualsConfigureTimeExclusions(t *testing.T) {
 // rules.
 func TestTuningOfOneApplicationDoesNotReachAnother(t *testing.T) {
 	examples := crsExamples(t)
-	shared := loadCRSAt(t, 1)
+	shared := loadWithResponsesAt(t, firstEngineConfig, 1)
 	x, _, err := shared.NewTuning(testSpec(1))
 	if err != nil {
 		t.Fatal(err)
@@ -282,7 +291,7 @@ func TestNewTuningSettingThatARuleOverwrites(t *testing.T) {
 }
 
 func TestNewTuningNotes(t *testing.T) {
-	_, notes, err := loadCRS(t).NewTuning(testSpec(1))
+	_, notes, err := loadWithResponsesAt(t, firstEngineConfig, 1).NewTuning(testSpec(1))
 	if err != nil {
 		t.Fatal(err)
 	}

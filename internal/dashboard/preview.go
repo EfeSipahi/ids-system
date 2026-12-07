@@ -364,6 +364,9 @@ func (s *store) previewChanges(object string, before, after *config.Product, bef
 		// A finding of a rule tried out when the record was made is not
 		// in its score: it is added where it counts.
 		oldScore, newScore, oldLeft, newLeft := e.score, e.score, 0, 0
+		// The outbound score the same way, from the response rules'
+		// findings (B6 of docs/engine/development-plan-response-rules.md).
+		oldOut, newOut := e.outbound, e.outbound
 		var lost []int
 		for _, f := range e.findings {
 			r, known := rules[f.rule]
@@ -378,17 +381,21 @@ func (s *store) previewChanges(object string, before, after *config.Product, bef
 			// the record; in: it counts for the score.
 			foundOld, inOld := old.finds(r, name, e.path, f.location)
 			foundNew, inNew := now.finds(r, name, e.path, f.location)
+			before, after := &oldScore, &newScore
+			if f.response {
+				before, after = &oldOut, &newOut
+			}
 			switch {
 			case f.tried && inOld:
-				oldScore += f.weight
+				*before += f.weight
 			case !f.tried && !inOld:
-				oldScore -= f.weight
+				*before -= f.weight
 			}
 			switch {
 			case f.tried && inNew:
-				newScore += f.weight
+				*after += f.weight
 			case !f.tried && !inNew:
-				newScore -= f.weight
+				*after -= f.weight
 			}
 			if foundOld && groupOf(f.rule).counts {
 				oldLeft++
@@ -403,8 +410,9 @@ func (s *store) previewChanges(object string, before, after *config.Product, bef
 		// The record's alert decision under the settings of now and of
 		// after, so that a record of an older run, made with other
 		// settings, counts only for what these changes do.
-		wasAlert := e.threshold > 0 && oldScore >= e.threshold || e.profiled && old.apps[name].mode == profile.ModeAlert
-		alert := e.threshold > 0 && newScore >= e.threshold || e.profiled && now.apps[name] != nil && now.apps[name].mode == profile.ModeAlert
+		outAlert := func(score int) bool { return e.outThreshold > 0 && score >= e.outThreshold }
+		wasAlert := e.threshold > 0 && oldScore >= e.threshold || outAlert(oldOut) || e.profiled && old.apps[name].mode == profile.ModeAlert
+		alert := e.threshold > 0 && newScore >= e.threshold || outAlert(newOut) || e.profiled && now.apps[name] != nil && now.apps[name].mode == profile.ModeAlert
 		if wasAlert {
 			p.Alerts++
 		}

@@ -1,0 +1,425 @@
+[
+  {
+    "name": "CRS 950150-1: ASP.NET ViewStateException",
+    "method": "POST",
+    "uri": "/reflect",
+    "version": "HTTP/1.1",
+    "headers": [
+      [
+        "Host",
+        "localhost"
+      ],
+      [
+        "User-Agent",
+        "OWASP CRS test agent"
+      ],
+      [
+        "Accept",
+        "text/xml,application/xml,application/xhtml+xml,text/html;q=0.9,text/plain;q=0.8,image/png,*/*;q=0.5"
+      ],
+      [
+        "Accept-Encoding",
+        "gzip,deflate"
+      ],
+      [
+        "Accept-Language",
+        "en-us,en;q=0.5"
+      ],
+      [
+        "Content-Type",
+        "application/json"
+      ],
+      [
+        "Connection",
+        "close"
+      ],
+      [
+        "Content-Length",
+        "59"
+      ]
+    ],
+    "body": "{\"body\": \"ViewStateException: Invalid viewstate detected.\"}",
+    "expect_ids": [
+      950150
+    ],
+    "response": {
+      "body": "ViewStateException: Invalid viewstate detected."
+    }
+  },
+  {
+    "name": "CRS 950150-2: ASP.NET HttpRequestValidationException",
+    "method": "POST",
+    "uri": "/reflect",
+    "version": "HTTP/1.1",
+    "headers": [
+      [
+        "Host",
+        "localhost"
+      ],
+      [
+        "User-Agent",
+        "OWASP CRS test agent"
+      ],
+      [
+        "Accept",
+        "text/xml,application/xml,application/xhtml+xml,text/html;q=0.9,text/plain;q=0.8,image/png,*/*;q=0.5"
+      ],
+      [
+        "Accept-Encoding",
+        "gzip,deflate"
+      ],
+      [
+        "Accept-Language",
+        "en-us,en;q=0.5"
+      ],
+      [
+        "Content-Type",
+        "application/json"
+      ],
+      [
+        "Connection",
+        "close"
+      ],
+      [
+        "Content-Length",
+        "100"
+      ]
+    ],
+    "body": "{\"body\": \"HttpRequestValidationException: A potentially dangerous Request.Form value was detected.\"}",
+    "expect_ids": [
+      950150
+    ],
+    "response": {
+      "body": "HttpRequestValidationException: A potentially dangerous Request.Form value was detected."
+    }
+  },
+  {
+    "name": "CRS 950150-3: ASP.NET HttpCompileException",
+    "method": "POST",
+    "uri": "/reflect",
+    "version": "HTTP/1.1",
+    "headers": [
+      [
+        "Host",
+        "localhost"
+      ],
+      [
+        "User-Agent",
+        "OWASP CRS test agent"
+      ],
+      [
+        "Accept",
+        "text/xml,application/xml,application/xhtml+xml,text/html;q=0.9,text/plain;q=0.8,image/png,*/*;q=0.5"
+      ],
+      [
+        "Accept-Encoding",
+        "gzip,deflate"
+      ],
+      [
+        "Accept-Language",
+        "en-us,en;q=0.5"
+      ],
+      [
+        "Content-Type",
+        "application/json"
+      ],
+      [
+        "Connection",
+        "close"
+      ],
+      [
+        "Content-Length",
+        "90"
+      ]
+    ],
+    "body": "{\"body\": \"HttpCompileException: Compilation error occurred while processing the request.\"}",
+    "expect_ids": [
+      950150
+    ],
+    "response": {
+      "body": "HttpCompileException: Compilation error occurred while processing the request."
+    }
+  },
+  {
+    "name": "CRS 950150-4: ASP.NET HttpParseException",
+    "method": "POST",
+    "uri": "/reflect",
+    "version": "HTTP/1.1",
+    "headers": [
+      [
+        "Host",
+        "localhost"
+      ],
+      [
+        "User-Agent",
+        "OWASP CRS test agent"
+      ],
+      [
+        "Accept",
+        "text/xml,application/xml,application/xhtml+xml,text/html;q=0.9,text/plain;q=0.8,image/png,*/*;q=0.5"
+      ],
+      [
+        "Accept-Encoding",
+        "gzip,deflate"
+      ],
+      [
+        "Accept-Language",
+        "en-us,en;q=0.5"
+      ],
+      [
+        "Content-Type",
+        "application/json"
+      ],
+      [
+        "Connection",
+        "close"
+      ],
+      [
+        "Content-Length",
+        "63"
+      ]
+    ],
+    "body": "{\"body\": \"HttpParseException: Error parsing the HTTP request.\"}",
+    "expect_ids": [
+      950150
+    ],
+    "response": {
+      "body": "HttpParseException: Error parsing the HTTP request."
+    }
+  },
+  {
+    "name": "CRS 950150-5: ASP.NET HttpUnhandledException",
+    "method": "POST",
+    "uri": "/reflect",
+    "version": "HTTP/1.1",
+    "headers": [
+      [
+        "Host",
+        "localhost"
+      ],
+      [
+        "User-Agent",
+        "OWASP CRS test agent"
+      ],
+      [
+        "Accept",
+        "text/xml,application/xml,application/xhtml+xml,text/html;q=0.9,text/plain;q=0.8,image/png,*/*;q=0.5"
+      ],
+      [
+        "Accept-Encoding",
+        "gzip,deflate"
+      ],
+      [
+        "Accept-Language",
+        "en-us,en;q=0.5"
+      ],
+      [
+        "Content-Type",
+        "application/json"
+      ],
+      [
+        "Connection",
+        "close"
+      ],
+      [
+        "Content-Length",
+        "65"
+      ]
+    ],
+    "body": "{\"body\": \"HttpUnhandledException: An unexpected error occurred.\"}",
+    "expect_ids": [
+      950150
+    ],
+    "response": {
+      "body": "HttpUnhandledException: An unexpected error occurred."
+    }
+  },
+  {
+    "name": "CRS 950150-6: ASP.NET HttpRequestWrapper",
+    "method": "POST",
+    "uri": "/reflect",
+    "version": "HTTP/1.1",
+    "headers": [
+      [
+        "Host",
+        "localhost"
+      ],
+      [
+        "User-Agent",
+        "OWASP CRS test agent"
+      ],
+      [
+        "Accept",
+        "text/xml,application/xml,application/xhtml+xml,text/html;q=0.9,text/plain;q=0.8,image/png,*/*;q=0.5"
+      ],
+      [
+        "Accept-Encoding",
+        "gzip,deflate"
+      ],
+      [
+        "Accept-Language",
+        "en-us,en;q=0.5"
+      ],
+      [
+        "Content-Type",
+        "application/json"
+      ],
+      [
+        "Connection",
+        "close"
+      ],
+      [
+        "Content-Length",
+        "68"
+      ]
+    ],
+    "body": "{\"body\": \"HttpRequestWrapper: Error handling HTTP request wrapper.\"}",
+    "expect_ids": [
+      950150
+    ],
+    "response": {
+      "body": "HttpRequestWrapper: Error handling HTTP request wrapper."
+    }
+  },
+  {
+    "name": "CRS 950150-7: ASP.NET HttpServerUtilityWrapper",
+    "method": "POST",
+    "uri": "/reflect",
+    "version": "HTTP/1.1",
+    "headers": [
+      [
+        "Host",
+        "localhost"
+      ],
+      [
+        "User-Agent",
+        "OWASP CRS test agent"
+      ],
+      [
+        "Accept",
+        "text/xml,application/xml,application/xhtml+xml,text/html;q=0.9,text/plain;q=0.8,image/png,*/*;q=0.5"
+      ],
+      [
+        "Accept-Encoding",
+        "gzip,deflate"
+      ],
+      [
+        "Accept-Language",
+        "en-us,en;q=0.5"
+      ],
+      [
+        "Content-Type",
+        "application/json"
+      ],
+      [
+        "Connection",
+        "close"
+      ],
+      [
+        "Content-Length",
+        "76"
+      ]
+    ],
+    "body": "{\"body\": \"HttpServerUtilityWrapper: Error handling server utility wrapper.\"}",
+    "expect_ids": [
+      950150
+    ],
+    "response": {
+      "body": "HttpServerUtilityWrapper: Error handling server utility wrapper."
+    }
+  },
+  {
+    "name": "CRS 950150-8: ASP.NET HttpSessionStateWrapper",
+    "method": "POST",
+    "uri": "/reflect",
+    "version": "HTTP/1.1",
+    "headers": [
+      [
+        "Host",
+        "localhost"
+      ],
+      [
+        "User-Agent",
+        "OWASP CRS test agent"
+      ],
+      [
+        "Accept",
+        "text/xml,application/xml,application/xhtml+xml,text/html;q=0.9,text/plain;q=0.8,image/png,*/*;q=0.5"
+      ],
+      [
+        "Accept-Encoding",
+        "gzip,deflate"
+      ],
+      [
+        "Accept-Language",
+        "en-us,en;q=0.5"
+      ],
+      [
+        "Content-Type",
+        "application/json"
+      ],
+      [
+        "Connection",
+        "close"
+      ],
+      [
+        "Content-Length",
+        "74"
+      ]
+    ],
+    "body": "{\"body\": \"HttpSessionStateWrapper: Error handling session state wrapper.\"}",
+    "expect_ids": [
+      950150
+    ],
+    "response": {
+      "body": "HttpSessionStateWrapper: Error handling session state wrapper."
+    }
+  },
+  {
+    "name": "CRS 950150-9: ASP.NET HttpStaticObjectsCollectionWrapper",
+    "method": "POST",
+    "uri": "/reflect",
+    "version": "HTTP/1.1",
+    "headers": [
+      [
+        "Host",
+        "localhost"
+      ],
+      [
+        "User-Agent",
+        "OWASP CRS test agent"
+      ],
+      [
+        "Accept",
+        "text/xml,application/xml,application/xhtml+xml,text/html;q=0.9,text/plain;q=0.8,image/png,*/*;q=0.5"
+      ],
+      [
+        "Accept-Encoding",
+        "gzip,deflate"
+      ],
+      [
+        "Accept-Language",
+        "en-us,en;q=0.5"
+      ],
+      [
+        "Content-Type",
+        "application/json"
+      ],
+      [
+        "Connection",
+        "close"
+      ],
+      [
+        "Content-Length",
+        "97"
+      ]
+    ],
+    "body": "{\"body\": \"HttpStaticObjectsCollectionWrapper: Error handling static objects collection wrapper.\"}",
+    "expect_ids": [
+      950150
+    ],
+    "response": {
+      "body": "HttpStaticObjectsCollectionWrapper: Error handling static objects collection wrapper."
+    }
+  }
+]

@@ -41,6 +41,34 @@ belongs to the current example files.
 
 For a chained rule the file lists what the last rule of the chain matched.
 
+## The responses
+
+Added 7 December 2026 (stage 6 of `docs/engine/development-plan-response-rules.md`).
+`coraza-responses.json` and `coraza-responses-pl4.json` hold what Coraza found
+for the 119 requests with a response (`responses.json` and CRS's response
+tests, `crs/95*.json`), at levels 1 and 4, with the outbound score that rule
+959100 reports. From `tools/coraza-reference/`:
+
+```
+go run -tags coraza.rule.no_regex_multiline . -config ../../testdata/crs-tests.json \
+    -requests '../../testdata/requests/responses.json,../../testdata/requests/crs/95*.json' \
+    -out ../../testdata/reference/coraza-responses.json
+
+go run -tags coraza.rule.no_regex_multiline . -config ../../testdata/crs-tests.json \
+    -requests '../../testdata/requests/responses.json,../../testdata/requests/crs/95*.json' \
+    -paranoia-level 4 -out ../../testdata/reference/coraza-responses-pl4.json
+```
+
+`testdata/crs-tests.json` is a policy of format 1 since 6 December 2026; the
+program reads it as the IDS does, the rule set by version with its response
+files. Coraza reads the response body with `SecResponseBodyAccess On`, the
+copier's types and 512 KiB, `ProcessPartial`, and a rule that makes it read a
+body of any type, as the IDS reads any body it is given. Coraza does not
+unzip a body; the program unzips it as the IDS does, so that both engines'
+rules see the same text. The test compares the response rules of files 950
+to 956, rule 959100 and the outbound score; file 980 is left out on both
+sides. All 119 agree at both levels.
+
 Coraza is a second implementation of the language ModSecurity defined. It is
 an independent engine to compare with, not a definition of what is right:
 where the two engines differ, the difference is examined and either fixed in

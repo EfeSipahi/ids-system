@@ -661,6 +661,16 @@ func (s *Server) apiTestRun(w http.ResponseWriter, r *http.Request) {
 	}
 	q := r.URL.Query()
 	tr := testRequest{Application: q.Get("application"), Client: q.Get("client"), BodyCRLF: q.Get("crlf") == "1", Text: string(text)}
+	// response=N: the last N bytes of the body are the response, as raw
+	// text (B10 of docs/engine/development-plan-response-rules.md).
+	if v := q.Get("response"); v != "" {
+		n, err := strconv.Atoi(v)
+		if err != nil || n < 0 || n > len(text) {
+			badRequest(w, fmt.Errorf("response %q is not a length of at most %d", v, len(text)))
+			return
+		}
+		tr.Text, tr.Response = string(text[:len(text)-n]), string(text[len(text)-n:])
+	}
 	for _, n := range []struct {
 		name string
 		to   *int

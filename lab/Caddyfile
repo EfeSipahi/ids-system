@@ -4,6 +4,7 @@
 #   LAB_TRUSTED  the trusted proxies; by default one address no request
 #                comes from, so that none is trusted (T5)
 #   COPIER_QUEUE the copier's queue, in copies
+#   LAB_PLAIN_PORT the port of the site without the copier, 8443 by default
 {
 	admin off
 	persist_config off
@@ -26,6 +27,6 @@ https://localhost:8080 {
 }
 
 # The same application without the copier, to measure the time it adds.
-https://localhost:8443 {
+https://localhost:{$LAB_PLAIN_PORT:8443} {
 	reverse_proxy 127.0.0.1:9000
 }

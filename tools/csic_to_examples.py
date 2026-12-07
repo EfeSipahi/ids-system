@@ -30,9 +30,9 @@ from pathlib import Path
 
 def main():
     parser = argparse.ArgumentParser(description="Convert the CSIC pilot records to ids-offline examples.")
-    parser.add_argument("--records", default="../ids-model/data/http-mini/requests.jsonl")
+    parser.add_argument("--records", default="../ids-model/archive/data/http-mini/requests.jsonl")
     parser.add_argument("--out", required=True, help="output directory")
-    parser.add_argument("--splits", nargs="?", const="../ids-model/data/processed/http-mini-splits-v1/assignments.jsonl",
+    parser.add_argument("--splits", nargs="?", const="../ids-model/archive/data/processed/http-mini-splits-v1/assignments.jsonl",
                         help="divide by split too, from this assignments file (default: the ids-model split v1)")
     args = parser.parse_args()
 

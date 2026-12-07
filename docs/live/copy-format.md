@@ -121,7 +121,7 @@ Rules:
 
 A copier's limits (12.5 MB of request body, 512 KB of response body by default) keep a copy under 16 MB. When they are raised above the IDS's `max_frame`, the copier shortens a copy that would be too long before it sends it:
 
-1. It cuts the end of the response body, which the IDS does not analyse yet (K8).
+1. It cuts the end of the response body, which the response rules then read only in part (they read it since 7 December 2026).
 2. If that is not enough, it drops the response body and cuts the end of the request body.
 3. `body_length` keeps the length of the whole body, so the IDS analyses the first part and reports the body as partly inspected, as for any long body (T3).
 4. Only a copy whose metadata and heads alone are longer than `max_frame` is not sent. The copier counts it as missed, reason `refused by the IDS`.
@@ -186,7 +186,7 @@ shop.example.com {
 | `application` | none | The application's name in the IDS's configuration (T6). Left out, the IDS chooses the application by Host and path |
 | `request_body_limit` | 13,107,200 bytes | How much of a request body is copied, up to 1 GiB, written as `12MiB` or `500KB` (`KiB` and `MiB` count in 1,024s, `KB` and `MB` in 1,000s) |
 | `response_body_limit` | 524,288 bytes | The same for a response body |
-| `response_types` | `text/plain text/html text/xml` | The media types whose response body is copied. Case and parameters such as `charset` do not matter |
+| `response_types` | `text/plain text/html text/xml application/json` | The media types whose response body is copied. Case and parameters such as `charset` do not matter. `application/json` since 7 December 2026, for the response rules (B5 of [development-plan-response-rules.md](../engine/development-plan-response-rules.md)) |
 | `queue_copies` | 1,000 | The most copies waiting to be sent, 1–1,000,000 |
 | `queue_mb` | 64 | The same in MiB, 1–16,384 |
 | `max_wait` | `10s` | How long a copy waits for its response to end before it is sent, marked `not finished` (C7) |

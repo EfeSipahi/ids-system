@@ -56,7 +56,7 @@ Columns: **Rules** = rules with an ID. **PL1–PL4** = detection rules at that p
 
 ### 3.2. Response files
 
-These inspect what the application sends back. Response bodies are outside the Phase 1 scope (M17).
+These inspect what the application sends back. Response bodies were outside the Phase 1 scope (M17) until the response rules (K8) were built on 7 December 2026 ([development-plan-response-rules.md](development-plan-response-rules.md)): files 950 to 956 and 959 run on a request that has a response; of file 980, the 13 rules of phase 5 are left out, as they only write ModSecurity's log line.
 
 | File | Purpose | Rules |
 | --- | --- | --- |
@@ -112,12 +112,12 @@ Rule roles: **setup** (write defaults to `TX`), **gate** (skip higher PL rules),
 
 ### 6.1. Scope after the decisions of 12 October 2026 (K6, K7)
 
-M19 and M20 first limited the scope to the PL1 rules of files 930, 941, and 942. On 12 October 2026 the user extended it (main plan, section 11.16): all request attack groups (K6) and all four paranoia levels, chosen in the configuration with PL1 as the default (K7). Response rules wait for the proxy decision (K8).
+M19 and M20 first limited the scope to the PL1 rules of files 930, 941, and 942. On 12 October 2026 the user extended it (main plan, section 11.16): all request attack groups (K6) and all four paranoia levels, chosen in the configuration with PL1 as the default (K7). Response rules waited for the proxy decision (K8), and run since 7 December 2026 (B1–B11, main plan section 11.49).
 
 | Part | Files | Status on 16 October 2026 |
 | --- | --- | --- |
 | Request rules | 901, 905, 911, 913, 920, 921, 922, 930–934, 941–944, 949, 999 | All run, at levels 1 to 4. 456 of 460 rules active; 4 setup rules of 901 excluded with reasons |
-| Response rules | 950–956, 959, 980 | Not loaded; they need a copy of each response |
+| Response rules | 950–956, 959, 980 | Not loaded on 16 October 2026; they needed a copy of each response. Since 7 December 2026 all run on a request with a response, 155 rules, the 13 of phase 5 in 980 left out; CRS's 102 response tests pass, and Coraza agrees on all 119 requests with a response |
 
 The work followed `docs/engine/development-plan-all-request-rules.md`.
 

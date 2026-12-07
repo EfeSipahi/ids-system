@@ -11,11 +11,12 @@ import (
 )
 
 // Wanted reports whether a request gets a record: when a rule matched, when
-// the profile found something, or when the request could not be inspected
-// completely (R1, F9, M05). Other requests are only counted. prof is nil
-// when the configuration has no applications.
+// the profile found something, when the request could not be inspected
+// completely, or when its response's body could not be read (R1, F9, M05,
+// B8). Other requests are only counted. prof is nil when the configuration
+// has no applications.
 func Wanted(req *httpmodel.Request, res *engine.Result, prof *profile.Result) bool {
-	return len(res.Matches) > 0 || !req.Status.Body.Complete() || prof != nil && len(prof.Findings) > 0
+	return len(res.Matches) > 0 || !req.Complete() || prof != nil && len(prof.Findings) > 0
 }
 
 // builder turns the engine's result for one request into a record.
@@ -53,14 +54,15 @@ func (b builder) build(req *httpmodel.Request, res *engine.Result, prof *profile
 		Analysis: result.NewAnalysis(req),
 		Findings: []Finding{},
 		Score:    result.NewScore(res),
+		Outbound: result.NewOutboundScore(res),
 		Engine:   b.engine,
 	}
-	rec.Alert = rec.Score.Exceeded
+	rec.Alert = rec.Score.Exceeded || rec.Outbound != nil && rec.Outbound.Exceeded
 	if prof != nil {
 		app := result.NewApplication(prof.App, b.engine.ParanoiaLevel)
 		rec.Application = &app
 		rec.Profile = newProfile(*prof, s)
-		rec.AlertBy = result.AlertBy(rec.Score, *prof)
+		rec.AlertBy = result.AlertBy(rec.Score, rec.Outbound, *prof)
 		rec.Alert = len(rec.AlertBy) > 0
 		if prof.App != nil && prof.App.Profile.Mode == profile.ModeAlert {
 			rec.DecidedBy = DecidedByProfile
@@ -75,7 +77,42 @@ func (b builder) build(req *httpmodel.Request, res *engine.Result, prof *profile
 	if live != nil {
 		b.addLive(&rec, live, s)
 	}
+	b.addResponse(&rec, req, s)
 	return rec
+}
+
+// addResponse describes the response the rules read: for a live input,
+// added to what the copy said of it; for a request file's response, from
+// its own headers. The body itself is never recorded (B9).
+func (b builder) addResponse(rec *Request, req *httpmodel.Request, s secrets) {
+	r := req.Response
+	if r == nil {
+		return
+	}
+	if rec.Response == nil {
+		rec.Response = &Response{
+			Status:      r.Received.Status,
+			ContentType: s.text(lastHeader(r.Received.Headers, "Content-Type"), maxContentType),
+			Encoding:    s.text(lastHeader(r.Received.Headers, "Content-Encoding"), maxContentType),
+			BodyLength:  max(r.Received.BodyLength, int64(len(r.Received.Body))),
+			BodyCopied:  len(r.Received.Body),
+		}
+	}
+	rec.Response.Analysis = r.Status.Body.String()
+	rec.Response.Reason = s.text(r.Status.Reason, maxMessage)
+	rec.Response.Unreadable = r.Status.Unreadable
+	rec.Response.Decoded = r.Decoded
+}
+
+// lastHeader returns the value of the last header called name, or "".
+func lastHeader(headers []httpmodel.Header, name string) string {
+	value := ""
+	for _, h := range headers {
+		if strings.EqualFold(h.Name, name) {
+			value = h.Value
+		}
+	}
+	return value
 }
 
 // addLive adds what a live input knows of the request. Its texts pass
@@ -145,7 +182,8 @@ func (b builder) finding(m engine.Match, s secrets) Finding {
 		Severity: m.Severity,
 		Message:  text(m.Message, maxMessage),
 		Location: s.text(m.VarName, maxHeaderName),
-		Matched:  text(m.Value, maxMatched),
+		Side:     result.Side(m),
+		Matched:  text(result.MatchedText(m), maxMatched),
 		Data:     text(m.Data, maxMatched),
 		Action:   m.Action,
 		Tags:     m.Tags,
@@ -154,7 +192,7 @@ func (b builder) finding(m engine.Match, s secrets) Finding {
 	if b.secretLocation(m.VarName) {
 		// The matched value is the secret itself; the rule and the place
 		// are enough to know what happened.
-		if m.Value != "" {
+		if f.Matched != "" {
 			f.Matched = Masked
 		}
 		if m.Data != "" {

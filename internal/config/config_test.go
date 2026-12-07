@@ -25,8 +25,15 @@ func TestProductConfig(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(p.Files) != 19 || len(p.Exclude) != 4 || p.Level() != 1 {
+	// The setup file, 18 request files and 9 response files (B1 of
+	// docs/engine/development-plan-response-rules.md).
+	if len(p.Files) != 28 || len(p.Exclude) != 4 || p.Level() != 1 {
 		t.Errorf("files %d, exclusions %d, level %d", len(p.Files), len(p.Exclude), p.Level())
+	}
+	for i, f := range p.Files {
+		if want := i >= 19; IsResponseFile(f) != want {
+			t.Errorf("file %d, %s: a response file is %v; the response files come after the request files", i, filepath.Base(f), IsResponseFile(f))
+		}
 	}
 	if !filepath.IsAbs(p.Files[0]) && !strings.HasPrefix(p.Files[0], "../../") {
 		t.Errorf("rule file path %q does not start at the configuration's directory", p.Files[0])

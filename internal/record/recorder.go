@@ -284,8 +284,11 @@ func (r *Recorder) AddWith(req *httpmodel.Request, res *engine.Result, prof *pro
 			r.counts.Alerts++
 		}
 	}
-	if !req.Status.Body.Complete() {
+	if !req.Complete() {
 		r.counts.Incomplete++
+	}
+	if resp := req.Response; resp != nil {
+		r.counts.addResponse(resp.Status)
 	}
 	if prof != nil && prof.App == nil {
 		r.counts.NoProfile++

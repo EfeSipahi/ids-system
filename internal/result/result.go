@@ -142,6 +142,48 @@ type Record struct {
 	Analysis Analysis  `json:"analysis"`
 	Findings []Finding `json:"findings"`
 	Score    Score     `json:"score"`
+
+	// Outbound is the response's anomaly score, from CRS's file 959, and
+	// Response how far the response was inspected; both only for a request
+	// with a response (B6 of docs/engine/development-plan-response-rules.md).
+	Outbound *Score           `json:"outbound_score,omitempty"`
+	Response *ResponseSummary `json:"response,omitempty"`
+}
+
+// RulesAlert reports whether the rules made the request an alert: its
+// score, or its response's outbound score, reached the threshold (B6).
+func (r Record) RulesAlert() bool {
+	return r.Score.Exceeded || r.Outbound != nil && r.Outbound.Exceeded
+}
+
+// ResponseSummary says what the response was and how far its body was
+// inspected (M05, B8).
+type ResponseSummary struct {
+	Status int `json:"status"`
+	// Body is "empty", "inspected", "partly inspected" or "not inspected".
+	Body   string `json:"body"`
+	Reason string `json:"reason,omitempty"`
+	// Unreadable is true when the body could not be read: an encoding the
+	// IDS does not know, or broken compressed data.
+	Unreadable bool `json:"unreadable,omitempty"`
+	// Decoded are the content codings the IDS undid, such as ["gzip"].
+	Decoded []string `json:"decoded,omitempty"`
+}
+
+// NewResponseSummary describes the response of req, or returns nil when
+// it has none.
+func NewResponseSummary(req *httpmodel.Request) *ResponseSummary {
+	r := req.Response
+	if r == nil {
+		return nil
+	}
+	return &ResponseSummary{
+		Status:     r.Received.Status,
+		Body:       r.Status.Body.String(),
+		Reason:     r.Status.Reason,
+		Unreadable: r.Status.Unreadable,
+		Decoded:    r.Decoded,
+	}
 }
 
 // Analysis says how much of the request was inspected (M05). A request
@@ -173,6 +215,9 @@ type Finding struct {
 	// Location is where in the request the rule matched, such as
 	// "ARGS:arg" or "REQUEST_HEADERS:User-Agent".
 	Location string `json:"location,omitempty"`
+	// Side is "response" for a rule of the response's phases (B7);
+	// left out for one of the request's.
+	Side string `json:"side,omitempty"`
 
 	// Action is what the rule asks for: "pass" or "deny". Nothing is
 	// blocked; deny is information.
@@ -268,24 +313,29 @@ func NewAnalysed(res *engine.Result, prof *profile.Result, app *profile.App, def
 	if prof != nil {
 		described := NewApplication(app, defaultLevel)
 		a.Application, a.Profile = &described, NewProfile(*prof)
-		a.AlertBy = AlertBy(a.Score, *prof)
+		a.AlertBy = AlertBy(a.Score, a.Outbound, *prof)
 	}
 	return a
 }
 
-// What made a request an alert (F6): the rules' anomaly score, and the
-// profile's findings when the profile's mode is "alert".
+// What made a request an alert (F6, B6): the rules' anomaly score, the
+// response's outbound score, and the profile's findings when the profile's
+// mode is "alert".
 const (
-	AlertByRules   = "rules"
-	AlertByProfile = "profile"
+	AlertByRules    = "rules"
+	AlertByResponse = "response rules"
+	AlertByProfile  = "profile"
 )
 
 // AlertBy names what made the request an alert, or returns nil when it is
-// not one.
-func AlertBy(score Score, prof profile.Result) []string {
+// not one. outbound is nil for a request without a response.
+func AlertBy(score Score, outbound *Score, prof profile.Result) []string {
 	var by []string
 	if score.Exceeded {
 		by = append(by, AlertByRules)
+	}
+	if outbound != nil && outbound.Exceeded {
+		by = append(by, AlertByResponse)
 	}
 	if prof.Alert() {
 		by = append(by, AlertByProfile)
@@ -306,6 +356,8 @@ func NewRecord(req *httpmodel.Request, res *engine.Result, opt Options) Record {
 		Analysis: NewAnalysis(req),
 		Findings: []Finding{},
 		Score:    NewScore(res),
+		Outbound: NewOutboundScore(res),
+		Response: NewResponseSummary(req),
 	}
 	if opt.ShowValues {
 		rec.URI = Printable(req.Received.Target)
@@ -316,13 +368,14 @@ func NewRecord(req *httpmodel.Request, res *engine.Result, opt Options) Record {
 			Severity: m.Severity,
 			Message:  m.Message,
 			Location: Printable(m.VarName),
+			Side:     Side(m),
 			Action:   m.Action,
 			Tags:     m.Tags,
 			TryOut:   m.TryOut,
 		}
 		switch {
 		case opt.ShowValues:
-			value, data := Printable(m.Value), Printable(m.Data)
+			value, data := Printable(MatchedText(m)), Printable(m.Data)
 			f.Message = Printable(m.Message)
 			f.Value = &value
 			if m.Data != "" {
@@ -339,7 +392,7 @@ func NewRecord(req *httpmodel.Request, res *engine.Result, opt Options) Record {
 // NewAnalysis says how far the request was inspected (M05).
 func NewAnalysis(req *httpmodel.Request) Analysis {
 	a := Analysis{
-		Complete:   req.Status.Body.Complete(),
+		Complete:   req.Complete(),
 		Body:       req.Status.Body.String(),
 		BodyFormat: req.Status.BodyFormat,
 		BodyReason: req.Status.BodyReason,
@@ -347,24 +400,66 @@ func NewAnalysis(req *httpmodel.Request) Analysis {
 	for _, issue := range req.Status.Issues {
 		a.Issues = append(a.Issues, Issue{Part: issue.Part, Message: issue.Message})
 	}
+	if r := req.Response; r != nil && r.Status.Unreadable {
+		a.Issues = append(a.Issues, Issue{Part: "response", Message: r.Status.Reason})
+	}
 	return a
 }
 
-// NewScore reads the anomaly scores the CRS rules left in the TX variables.
+// SideResponse is Finding.Side for a rule of the response's phases.
+const SideResponse = "response"
+
+// Side returns "response" for a match of a rule of phase 3 or 4, "" for
+// one of the request's phases.
+func Side(m engine.Match) string {
+	if m.Phase >= 3 {
+		return SideResponse
+	}
+	return ""
+}
+
+// MatchedText is the value a record may show for a match: for the
+// response body, only the part that matched with the bytes around it,
+// never the body itself (B9); otherwise the value that matched.
+func MatchedText(m engine.Match) string {
+	if m.VarName == "RESPONSE_BODY" {
+		return m.Excerpt
+	}
+	return m.Value
+}
+
+// NewScore reads the anomaly scores the CRS rules left in the TX variables
+// at the end of the request's phases: a response rule that adds to a
+// category score, as CRS's file 951 adds to sql_injection_score, does not
+// change the request's.
 func NewScore(res *engine.Result) Score {
 	s := Score{
-		Total:     res.Score("blocking_inbound_anomaly_score"),
-		Threshold: res.Score("inbound_anomaly_score_threshold"),
+		Total:     res.InboundScore("blocking_inbound_anomaly_score"),
+		Threshold: res.InboundScore("inbound_anomaly_score_threshold"),
 	}
 	s.Exceeded = s.Threshold > 0 && s.Total >= s.Threshold
 	for _, name := range categories {
-		if n := res.Score(name + "_score"); n > 0 {
+		if n := res.InboundScore(name + "_score"); n > 0 {
 			if s.Categories == nil {
 				s.Categories = map[string]int{}
 			}
 			s.Categories[name] = n
 		}
 	}
+	return s
+}
+
+// NewOutboundScore reads the response's anomaly score, as CRS's file 959
+// adds it up, or returns nil when the response's phases did not run.
+func NewOutboundScore(res *engine.Result) *Score {
+	if !res.Responded() {
+		return nil
+	}
+	s := &Score{
+		Total:     res.Score("blocking_outbound_anomaly_score"),
+		Threshold: res.Score("outbound_anomaly_score_threshold"),
+	}
+	s.Exceeded = s.Threshold > 0 && s.Total >= s.Threshold
 	return s
 }
 

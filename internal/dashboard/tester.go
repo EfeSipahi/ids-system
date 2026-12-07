@@ -121,8 +121,12 @@ type testExample struct {
 	Text     string `json:"text,omitempty"`
 	BodyCRLF bool   `json:"body_crlf"`
 	// Writable is false when raw text can't hold the request exactly
-	// (offline.Raw); Text is then empty.
-	Writable    bool   `json:"writable"`
+	// (offline.Raw), or its response (offline.RawResponse); Text is then
+	// empty.
+	Writable bool `json:"writable"`
+	// Response is the request's response as raw text, when it has one
+	// (B10 of docs/engine/development-plan-response-rules.md).
+	Response    string `json:"response,omitempty"`
 	Client      string `json:"client,omitempty"`
 	ExpectIDs   []int  `json:"expect_ids,omitempty"`
 	NoExpectIDs []int  `json:"no_expect_ids,omitempty"`
@@ -130,11 +134,39 @@ type testExample struct {
 
 func newTestExample(ex offline.Example) testExample {
 	text, crlf, ok := offline.Raw(ex.Request.Received)
+	var response string
+	if resp := ex.Request.Response; resp != nil && ok {
+		if response, ok = offline.RawResponse(resp.Received); !ok {
+			text = ""
+		}
+	}
 	return testExample{
-		Name: ex.Name, Text: text, BodyCRLF: crlf, Writable: ok,
+		Name: ex.Name, Text: text, BodyCRLF: crlf, Writable: ok, Response: response,
 		Client:    ex.Request.Received.RemoteAddr,
 		ExpectIDs: ex.ExpectIDs, NoExpectIDs: ex.NoExpectIDs,
 	}
+}
+
+// withResponse gives req the response written as raw text, when there is
+// one, read as the IDS reads a copied response (B3).
+func withResponse(req *httpmodel.Request, resp *httpmodel.ReceivedResponse) *httpmodel.Request {
+	if resp != nil {
+		req.Response = httpmodel.NewResponse(*resp, httpmodel.ResponseOptions{})
+	}
+	return req
+}
+
+// readResponse reads a response written as raw text, or returns nil for
+// none.
+func readResponse(text string) (*httpmodel.ReceivedResponse, error) {
+	if strings.TrimSpace(text) == "" {
+		return nil, nil
+	}
+	rec, err := offline.ParseRawResponse(text)
+	if err != nil {
+		return nil, fmt.Errorf("the response: %w", err)
+	}
+	return &rec, nil
 }
 
 // testConfig describes one configuration of the list.
@@ -293,6 +325,8 @@ type testRequest struct {
 	Client   string
 	BodyCRLF bool
 	Text     string
+	// Response is the request's response as raw text, or "" for none.
+	Response string
 	// Pending names the object whose pending changes the test runs with,
 	// or "" for the configuration as it is on disk; built is the IDS's
 	// configuration with them, and changes says what they are.
@@ -395,6 +429,10 @@ func (t *tester) run(ctx context.Context, tr testRequest, newest string) (testAn
 		return testAnswer{}, badTest("%v", err)
 	}
 	rec.RemoteAddr = tr.Client
+	resp, err := readResponse(tr.Response)
+	if err != nil {
+		return testAnswer{}, badTest("%v", err)
+	}
 
 	select {
 	case t.slots <- struct{}{}:
@@ -409,7 +447,7 @@ func (t *tester) run(ctx context.Context, tr testRequest, newest string) (testAn
 		}
 		return testAnswer{}, &testError{status: 500, msg: fmt.Sprintf("the configuration %s can't be loaded: %v", filepath.Base(t.configs[tr.Config]), err)}
 	}
-	req := httpmodel.NewWith(rec, rs.parsing)
+	req := withResponse(httpmodel.NewWith(rec, rs.parsing), resp)
 	var app *profile.App
 	if tr.Application != "" {
 		if app = rs.apps.ByName(tr.Application); app == nil {

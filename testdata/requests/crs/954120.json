@@ -1,0 +1,80 @@
+[
+  {
+    "name": "CRS 954120-1: Match IIS error page",
+    "method": "POST",
+    "uri": "/reflect",
+    "version": "HTTP/1.1",
+    "headers": [
+      [
+        "Host",
+        "localhost"
+      ],
+      [
+        "User-Agent",
+        "OWASP CRS test agent"
+      ],
+      [
+        "Accept",
+        "text/xml,application/xml,application/xhtml+xml,text/html;q=0.9,text/plain;q=0.8,image/png,*/*;q=0.5"
+      ],
+      [
+        "Content-Type",
+        "application/json"
+      ],
+      [
+        "Connection",
+        "close"
+      ],
+      [
+        "Content-Length",
+        "54"
+      ]
+    ],
+    "body": "{\"body\": \"text=<title>404.14 - URL too long.</title>\"}",
+    "expect_ids": [
+      954120
+    ],
+    "response": {
+      "body": "text=<title>404.14 - URL too long.</title>"
+    }
+  },
+  {
+    "name": "CRS 954120-2: Match IIS error page",
+    "method": "POST",
+    "uri": "/reflect",
+    "version": "HTTP/1.1",
+    "headers": [
+      [
+        "Host",
+        "localhost"
+      ],
+      [
+        "User-Agent",
+        "OWASP CRS test agent"
+      ],
+      [
+        "Accept",
+        "text/xml,application/xml,application/xhtml+xml,text/html;q=0.9,text/plain;q=0.8,image/png,*/*;q=0.5"
+      ],
+      [
+        "Content-Type",
+        "application/json"
+      ],
+      [
+        "Connection",
+        "close"
+      ],
+      [
+        "Content-Length",
+        "102"
+      ]
+    ],
+    "body": "{\"body\": \"text=<title>500.15 - Server error: Direct requests for GLOBAL.ASA are not allowed.</title>\"}",
+    "expect_ids": [
+      954120
+    ],
+    "response": {
+      "body": "text=<title>500.15 - Server error: Direct requests for GLOBAL.ASA are not allowed.</title>"
+    }
+  }
+]

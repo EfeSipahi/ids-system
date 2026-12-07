@@ -74,7 +74,7 @@ func TestGroupAndTagExceptions(t *testing.T) {
 
 	for _, tc := range []struct{ exceptions, want string }{
 		{`{"group": 999, "off": true, "reason": "r"}`, "no loaded CRS file has the number 999"},
-		{`{"tag": "no-such-tag", "off": true, "reason": "r"}`, "no CRS rule outside files 901 and 949 has the tag no-such-tag"},
+		{`{"tag": "no-such-tag", "off": true, "reason": "r"}`, "no CRS rule outside files 901, 949 and 959 has the tag no-such-tag"},
 		{`{"group": 901, "off": true, "reason": "r"}`, "group 901 cannot be excepted"},
 		{`{"group": 933, "skip": ["ARGS"], "reason": "r"}`, "a group is off or tried out"},
 		{`{"group": 33, "off": true, "reason": "r"}`, "group 33 is not the number of a CRS file"},

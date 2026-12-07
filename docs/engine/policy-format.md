@@ -48,7 +48,7 @@ Reading is strict: an unknown field is an error, so a misspelled field can't be 
 
 ## 3. The rule set
 
-The engine looks for the folder `coreruleset-<version>` in the machine file's `rule_sets` folder, or in the policy folder's parent when no machine file names one, as the repository is laid out. It loads `crs-setup.conf.example`, the policy's `setup` files, then every `rules/REQUEST-*.conf` in name order, with the own rules right before the 949 file. The CRS files are never changed. The folder's `SecComponentSignature` must be `OWASP_CRS/<version>`, or the policy doesn't load. Response rules (files 950–980) are not loaded, as the IDS does not inspect responses (K8).
+The engine looks for the folder `coreruleset-<version>` in the machine file's `rule_sets` folder, or in the policy folder's parent when no machine file names one, as the repository is laid out. It loads `crs-setup.conf.example`, the policy's `setup` files, then every `rules/REQUEST-*.conf` and `rules/RESPONSE-*.conf` in name order, with the own rules right before the 949 file. The CRS files are never changed. The folder's `SecComponentSignature` must be `OWASP_CRS/<version>`, or the policy doesn't load. Since 7 December 2026 the response files load too (B1 and B2 of [development-plan-response-rules.md](development-plan-response-rules.md)): their rules run on a request that has a response, and file 980's rules of phase 5, which only write ModSecurity's log line, are left out with that reason. The exception `{"setting": "crs_skip_response_analysis", "value": "1"}` turns the response rules off, for every application or one.
 
 A new version goes beside the old one, as `coreruleset-<version>`. Before the policy uses it, the upgrade report (section 7) says what it would change.
 

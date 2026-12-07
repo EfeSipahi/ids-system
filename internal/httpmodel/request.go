@@ -211,7 +211,21 @@ type Request struct {
 	Parsed   Parsed
 	Status   Status
 
+	// Response is the application's answer to the request, when the IDS
+	// was given one (B3 of docs/engine/development-plan-response-rules.md);
+	// nil otherwise. The rules of phases 3 and 4 run only on a request that
+	// has one. The input sets it after New, before the analysis.
+	Response *Response
+
 	opt Options
+}
+
+// Complete reports whether everything there was to inspect was inspected:
+// the request's body, and its response's when the IDS could not read it
+// (M05, B8 of docs/engine/development-plan-response-rules.md). A response
+// body left out on purpose, or cut at a limit, does not count.
+func (r *Request) Complete() bool {
+	return r.Status.Body.Complete() && (r.Response == nil || !r.Response.Status.Unreadable)
 }
 
 // HeaderValues returns the values of every header called name, in the order
