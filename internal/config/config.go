@@ -122,6 +122,10 @@ type Machine struct {
 	RuleSets string         `json:"rule_sets,omitempty"`
 	Records  *record.Config `json:"records,omitempty"`
 	Live     *live.Config   `json:"live,omitempty"`
+	// RegexpEngine is what runs the @rx expressions: "re2", the default,
+	// or "go" for Go's regexp alone, as before RE2 (O6 of
+	// docs/engine/development-plan-re2.md).
+	RegexpEngine string `json:"regexp_engine,omitempty"`
 }
 
 // Load reads the configuration file at path. Relative paths in it start at
@@ -195,6 +199,11 @@ func parseMachine(path string, raw []byte, readFile func(string) ([]byte, error)
 	joinPaths(dir, m.Records, m.Live)
 	if err := validateMachine(m.Records, m.Live); err != nil {
 		return nil, fmt.Errorf("%s: %w", path, err)
+	}
+	switch m.RegexpEngine {
+	case "", "re2", "go":
+	default:
+		return nil, fmt.Errorf("%s: regexp_engine is %q; it is \"re2\", the default, or \"go\" for Go's regexp", path, m.RegexpEngine)
 	}
 	policy, err := readFile(m.Policy)
 	if err != nil {
@@ -316,6 +325,7 @@ func (p *Product) prepareFormat1(dir string, m *Machine) error {
 			ruleSets = m.RuleSets
 		}
 		p.Records, p.Live = m.Records, m.Live
+		p.GoRegexp = m.RegexpEngine == "go"
 	}
 	files, folder, err := p.RuleSet.files(dir, ruleSets)
 	if err != nil {

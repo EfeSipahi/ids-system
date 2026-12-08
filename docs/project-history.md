@@ -1,7 +1,7 @@
 # Project history: what was done and how
 
 Written: 16 October 2026, for the project report; updated 25 October, 19, 20, 23 and 24 November, 6 and 7 December 2026  
-Covers: 27 September 2026 (ML pilot) to 7 December 2026 (live traffic through Caddy; the dashboard's test tab, marks, users and change log; a dashboard that controls the IDS; own rules; a standard configuration format; an installer; the response rules; faster matching)  
+Covers: 27 September 2026 (ML pilot) to 8 December 2026 (live traffic through Caddy; the dashboard's test tab, marks, users and change log; a dashboard that controls the IDS; own rules; a standard configuration format; an installer; the response rules; faster matching; RE2)  
 Sources: the main plan [ids-system-plan-phaze1.md](ids-system-plan-phaze1.md) (history in section 11), the development plans in this folder, [context.md](../context.md), the git history, and the README of the separate ML project `ids-model`. Every number below comes from one of these or from a run of the code on 16, 23, 24, 25 or 26 October, or 18 or 19 November 2026.
 
 ## 1. The project in short
@@ -86,6 +86,7 @@ What exists on 19 November 2026:
 | 7 December | Installing the IDS (Z1–Z11): a release archive and an install script with system users, systemd units, the standard places, our Caddy build and the import of a setup | 35 of 35 checks in Fedora and Debian containers; the lab-site setup imported with the same fingerprint and the same 1,300-request results; installed on the first development machine |
 | 7 December | The response rules (B1–B11): CRS's files 950–959 on responses from live copies and request files, gzip, deflate, br and zstd unzipped, a separate outbound score, the dashboard showing them | CRS's 102 response tests pass; Coraza agrees on all 119 requests with a response; the request side unchanged in the four standard runs; a 512 KB response costs a worker 40 ms |
 | 7 December | Faster matching of large values (J1–J6): one scan of a body for the words of all rules, not one a rule | A 512 KB response from 40 ms to 8.5 ms, a 50 KB one from 4.3 ms to 1.2 ms; the same results on every check, 1.1 million checks of the index and 801,283 fuzzed values |
+| 8 December | RE2 for regular expressions (O1–O9): CRS's expressions run on Google's RE2, through the `go-re2` library, instead of Go's `regexp` | 10 KB of text from 60 ms to 3 ms at level 1 and from 135 ms to 5.6 ms at level 4, an ordinary GET from 0.76 to 0.48 ms; the same matches and matched text in every check, over 2 million matches of every CRS expression compared both ways |
 
 ## 4. What was done, step by step
 
@@ -431,6 +432,16 @@ The response rules' lab showed that a response of 512 KB cost a worker 40 ms. Th
 1. One automaton holds the words of every rule; a body is read once, and a rule none of whose words is in it is passed over. A rule whose words are there runs as before, so what it finds does not change.
 2. A 512 KB response went from 40 ms to 8.5 ms, a 50 KB one from 4.3 ms to 1.2 ms; requests are as fast as before.
 3. The proof: the index checked against every rule's own pass 1,138,592 times, every rule run both ways on large values, whole requests both ways at two levels, 801,283 fuzzed values, and the standard runs the same request by request.
+
+
+### 4.23. RE2 for regular expressions (8 December)
+
+After the faster matching, long request values were still slow: 10 KB of text in a form took 60 ms at level 1 and 135 ms at level 4, and 100 KB a quarter of a second, growing with the length. That also made long bodies a way to keep the IDS's workers busy so that other copies were dropped. The user asked to look at it.
+
+1. Most of the time was in Go's own regular expression engine, which has no DFA: on CRS's long command-injection expressions, which allow junk between every letter of every command and so have no fixed word to look for first, it carried thousands of states from byte to byte. Four rules of file 932 took 47 of the 60 ms.
+2. Three engines were tried on CRS's expressions. A pure-Go engine with a DFA was slower still; Google's RE2, the engine Go's own is modelled on, compiled to Go code by the `go-re2` library, ran all 258 request expressions over 10 KB in 5 ms instead of 210.
+3. The trap found on the way: RE2 stops reading at a byte that isn't valid UTF-8, where Go's engine reads it as a replacement character, so a single stray byte would have hidden an attack. Each such byte is given to RE2 as Go's engine reads it, and the positions of the matched text mapped back.
+4. The proof was as for the faster matching: every CRS expression both ways on CRS's values, on long values and on values with stray bytes (over 2 million matches, the same match and the same text each time), whole requests at two levels, fuzzing, and the standard runs identical request by request. A machine-file setting switches back to Go's engine.
 
 ## 5. How the work was done
 

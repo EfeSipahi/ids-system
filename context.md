@@ -100,7 +100,7 @@ The dashboard makes its own certificate on first start and prints its SHA-256 fi
 
 ### 2.1. Code
 
-Go module `github.com/EfeSipahi/ids-system`. One dependency: `github.com/corazawaf/libinjection-go`. The Caddy copier is a module of its own in `caddy-module/`, the only place Caddy is a dependency (T11).
+Go module `github.com/EfeSipahi/ids-system`. Dependencies: `github.com/corazawaf/libinjection-go`; for unzipping responses (7 December 2026) `github.com/andybalholm/brotli` and `github.com/klauspost/compress`; for running the `@rx` expressions on RE2 (8 December 2026) `github.com/wasilibs/go-re2`, with `golang.org/x/sys`. The licences of what the programs compile in are in the release's `licenses/` folder (`tools/release.sh`, `tools/licenses/`). The Caddy copier is a module of its own in `caddy-module/`, the only place Caddy is a dependency (T11).
 
 | Package | What it does |
 | --- | --- |
@@ -238,13 +238,13 @@ Other files:
 ### 2.3. Two measurements, and what they do not show
 
 1. **Pilot records:** of the 1,000 CSIC records of the ML pilot, flagged normal / anomalous: level 1: 96 / 176; levels 2 to 4: 500 / 500. At level 1 rule 920250 flags Latin-1 text, which is not valid UTF-8 (CRS checks UTF-8 by default); with CRS's setting for non-UTF-8 applications level 1 flags 0 / 116. At level 2 rule 920451 flags the `Accept-Charset` header that every 2010 record carries. Coraza flags the same numbers at every level. These are settings for one application (profiles, K10), not engine errors; the data is also far from today's traffic. This is not a false-positive rate or a detection rate for real traffic: the data is old and synthetic, and "anomalous" there includes many requests outside our three attack types.
-2. **Speed** on the development laptop, with all request rule files: 0.55 ms for an ordinary GET and 19 ms for a request with a 9.4 kB field on one core; on 12 threads one ordinary request every 0.12 ms, about 8,000 per second. Plan F made it two to three times faster without changing a result (word prefilter for patterns, values built once per request).
+2. **Speed** on the development laptop, with all request rule files: 0.55 ms for an ordinary GET and 19 ms for a request with a 9.4 kB field on one core; on 12 threads one ordinary request every 0.12 ms, about 8,000 per second. Plan F made it two to three times faster without changing a result (word prefilter for patterns, values built once per request). On this machine since RE2 (8 December 2026, main plan section 11.51), with the request and response files at level 1: 0.48 ms for an ordinary GET (0.76 ms before), 2.9 ms for the 9 kB form (22 ms), 3 ms for 10 KB of text (60 ms) and 26 ms for 100 KB (235 ms); at level 4, 5.6 ms for 10 KB of text (135 ms).
 
 ### 2.4. What it does not do
 
 1. Live traffic works through Caddy only; the Nginx input is planned later (T1). It was measured in the lab on this machine with replayed CSIC requests, not on a real site. Response bodies are copied and, since 7 December 2026, read by CRS's response rules (K8).
 2. There is no ML layer, learned profile, or decision mechanism. An alert is the rule layer's score at the CRS threshold, or a profile finding of an application in `alert` mode, not the planned decision. The dashboard only reads; alerts cannot be marked yet (V7), and there is one user role.
-3. The response rules (K8) run since 7 December 2026, on live copies and on request files with a response. A large response costs a worker more than a request: since the faster matching of 7 December 2026, about 1.2 ms for a page of 50 KB and 8.5 ms for one of 512 KB, against 0.3 ms for the request alone; a page with an SQL error, whose 16 expressions then really run, still takes about 15 ms.
+3. The response rules (K8) run since 7 December 2026, on live copies and on request files with a response. A large response costs a worker more than a request: since the faster matching of 7 December 2026, about 1.2 ms for a page of 50 KB and 8.5 ms for one of 512 KB, against 0.3 ms for the request alone; a page of 50 KB with an SQL error, whose 16 expressions then really run, about 2 ms since RE2 (15 ms before).
 4. A `text/plain` body is not split into fields. Since plan B the rules that read `REQUEST_BODY` inspect it as one text; it is still reported as not inspected.
 5. Passing the CRS tests is not full CRS compatibility, and no request has been run through ModSecurity itself.
 
@@ -278,7 +278,7 @@ Response rules (CRS files 950–980) were not part of this; they waited for the 
 
 | # | Point | Why it matters |
 | --- | --- | --- |
-| 1 | Speed on long values | 19 ms for 9.4 kB after plan F. Most of the rest is in patterns without a fixed word, mostly the command-evasion rules of file 932 |
+| 1 | Speed on long values | 19 ms for 9.4 kB after plan F, mostly in patterns without a fixed word, the command-evasion rules of file 932, on Go's NFA. Since RE2 (8 December 2026, main plan section 11.51), 2.9 ms; 10 KB of text 3 ms at level 1 and 5.6 ms at level 4. What remains: many small fields (400 fields 11 ms at level 1), where the time is per value, not per byte |
 | 2 | Realistic normal traffic (A07) | The only normal traffic so far is the 500 CSIC records from 2010, which CRS flags heavily for reasons of that one application (Latin-1 text, an old header). False-alarm numbers need recent, real traffic of a target application |
 | 3 | User review | The user has not read the code. Reading order: [docs/learning/go-learning-plan.md](docs/learning/go-learning-plan.md), then `internal/engine/transaction.go` |
 
@@ -324,6 +324,8 @@ Response rules (CRS files 950–980) were not part of this; they waited for the 
    **Done 6 December 2026, committed and pushed as `6d23d7b`:** a standard configuration format, decisions Q1–Q6 approved by the user (main plan section 11.46), following [docs/engine/development-plan-config-format.md](docs/engine/development-plan-config-format.md), all seven stages: the policy apart from the machine's settings, the rule set named with its version, a format version and `ids-config convert`, exceptions for groups, tags and paths, rules tried before they count, and an upgrade report. The contract is [docs/engine/policy-format.md](docs/engine/policy-format.md). The repository's three configurations are converted, and, as the user asked the same day, the user's own `configs/lab-site.json` (untracked), with the dashboard's `ids_config` moved to `configs/lab-site.machine.json`.
 
    **Done 7 December 2026, committed and pushed:** installing the IDS, the first part of idea I3: decisions Z1–Z11 approved by the user (main plan sections 11.47 and 11.48), following [docs/install/development-plan-install.md](docs/install/development-plan-install.md), all nine stages. `tools/release.sh` makes a release archive with static programs and our Caddy build; its `install.sh` installs, updates, removes and imports a setup, with system users, systemd units and the standard places. The contract is [docs/install/install.md](docs/install/install.md). Tried in Fedora and Debian containers, then installed on this machine with the user's lab-site setup imported. rpm and deb packages are for later (Z1); the I3 setup pages wait.
+
+   **Done 8 December 2026, not committed:** RE2 for regular expressions, decisions O1–O9 approved by the user (main plan section 11.51), following [docs/engine/development-plan-re2.md](docs/engine/development-plan-re2.md): CRS's `@rx` expressions run on RE2 through the `go-re2` library instead of Go's `regexp`, whose NFA made a long value slow. 10 KB of text now takes 3 ms at level 1 (60 ms before) and 5.6 ms at level 4 (135 ms); an ordinary GET 0.48 ms (0.76 ms); every check gives the same results as before. The machine file's `"regexp_engine": "go"` goes back to Go's `regexp`.
 
    **Done 7 December 2026, committed and pushed:** faster matching of large values, decisions J1–J6 approved by the user (main plan section 11.50), following [docs/engine/development-plan-faster-matching.md](docs/engine/development-plan-faster-matching.md): one shared scan per large value for the words of every rule (`operator.WordIndex`), so a 512 KB response gets one pass, not 58. A 512 KB response now adds 8.5 ms at level 1 (40 ms before), a 50 KB one 1.17 ms (4.27 ms); requests are no slower, and every check gives the same results as before.
 

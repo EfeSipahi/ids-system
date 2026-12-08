@@ -133,6 +133,9 @@ goroot=$(go env GOROOT)
 golicense=$goroot/LICENSE
 [ -f "$golicense" ] || golicense=/usr/share/licenses/golang/LICENSE
 libinjection=$(cd "$SRC" && go list -m -f '{{.Dir}}' github.com/corazawaf/libinjection-go)
+gore2=$(cd "$SRC" && go list -m -f '{{.Dir}}' github.com/wasilibs/go-re2)
+brotli=$(cd "$SRC" && go list -m -f '{{.Dir}}' github.com/andybalholm/brotli)
+compress=$(cd "$SRC" && go list -m -f '{{.Dir}}' github.com/klauspost/compress)
 copy_license() {
 	[ -f "$2" ] || fail "no license file $2"
 	cp "$2" "$OUT/licenses/$1"
@@ -143,6 +146,14 @@ copy_license Caddy.txt "$modcache/github.com/caddyserver/caddy/v2@$CADDY_VERSION
 copy_license IBM-Carbon.txt "$SRC/internal/dashboard/web/static/carbon/LICENSE"
 copy_license IBM-Plex.txt "$SRC/internal/dashboard/web/static/fonts/OFL-1.1-IBM-Plex.txt"
 copy_license libinjection-go.txt "$libinjection/LICENSE"
+copy_license brotli.txt "$brotli/LICENSE"
+copy_license klauspost-compress.txt "$compress/LICENSE"
+# RE2 through go-re2, and what its build compiles in (tools/licenses/README.md).
+copy_license go-re2.txt "$gore2/LICENSE"
+copy_license cre2.txt "$gore2/internal/cre2/NOTICE.txt"
+copy_license RE2.txt "$SRC/tools/licenses/RE2.txt"
+copy_license Abseil.txt "$SRC/tools/licenses/Abseil.txt"
+copy_license wasi-libc.txt "$SRC/tools/licenses/wasi-libc.txt"
 
 echo "$VERSION" >"$OUT/VERSION"
 (cd "$OUT" && find . -type f ! -name SHA256SUMS -printf '%P\n' | LC_ALL=C sort | xargs -d '\n' sha256sum >SHA256SUMS)

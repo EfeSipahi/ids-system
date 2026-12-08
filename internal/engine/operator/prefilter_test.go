@@ -121,7 +121,7 @@ func TestPrefilterNeverHidesAMatch(t *testing.T) {
 	r := rand.New(rand.NewSource(20261016))
 	withPre, total, matches, skipped := 0, 0, 0, 0
 	for _, p := range crsPatterns(t) {
-		op, err := newRx(p)
+		op, err := newRx(p, true)
 		if err != nil {
 			t.Fatalf("%q: %v", p, err)
 		}
@@ -223,7 +223,7 @@ func FuzzPrefilter(f *testing.F) {
 	type pair struct{ with, without rx }
 	var ops []pair
 	for _, p := range crsPatterns(f) {
-		op, err := newRx(p)
+		op, err := newRx(p, true)
 		if err != nil {
 			f.Fatal(err)
 		}

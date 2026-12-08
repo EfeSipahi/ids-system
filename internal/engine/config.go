@@ -67,6 +67,11 @@ type Config struct {
 	// application's own setting wins (TuningSpec.Settings).
 	Settings map[string]string `json:"-"`
 
+	// GoRegexp runs @rx on Go's regexp alone, as before RE2: the machine
+	// file's "regexp_engine": "go" (O6 of
+	// docs/engine/development-plan-re2.md). By default @rx runs on RE2.
+	GoRegexp bool `json:"-"`
+
 	// ReadFile reads the own-rules file, and the configuration's
 	// fingerprint reads its files through it. Nil reads them from disk; a
 	// caller that checks a file before writing it gives its own (W12 of

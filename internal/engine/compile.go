@@ -25,6 +25,8 @@ func Load(cfg Config) (*RuleSet, error) {
 		return nil, err
 	}
 	c := newCompiler(cfg.Level())
+	c.ops = operator.Options{GoRegexp: cfg.GoRegexp}
+	c.rs.goRegexp = cfg.GoRegexp
 	for _, ex := range cfg.Exclude {
 		c.excluded[ex.ID] = ex.Reason
 	}
@@ -299,6 +301,8 @@ type compiler struct {
 	defaults   map[int]defaults            // phase -> SecDefaultAction in force
 
 	own bool // the own-rules file is being added
+
+	ops operator.Options // how the operators are prepared
 }
 
 // defaults is what a SecDefaultAction gives to the rules of its phase.
@@ -441,6 +445,10 @@ func (c *compiler) addRule(chain []seclang.Directive) {
 	var head, tail *rule
 	for i, d := range chain {
 		r := c.compileOne(d, first, i > 0)
+		if err := operator.RE2Refused(r.op); err != nil {
+			status.RE2Refused = true
+			c.rs.notes = append(c.rs.notes, fmt.Sprintf("rule %d: RE2 does not take its expression (%v), so Go's regexp runs it", first.ID, err))
+		}
 		if head == nil {
 			head = r
 		} else {
@@ -511,7 +519,7 @@ func (c *compiler) compileOne(d, first seclang.Directive, chained bool) *rule {
 	} else {
 		c.compileTargets(d, r, fail)
 
-		op, err := operator.New(d.Operator.Name, d.Operator.Argument, d.Operator.Negated, filepath.Dir(d.Pos.File))
+		op, err := operator.NewWith(d.Operator.Name, d.Operator.Argument, d.Operator.Negated, filepath.Dir(d.Pos.File), c.ops)
 		if err != nil {
 			fail("%v", err)
 		}

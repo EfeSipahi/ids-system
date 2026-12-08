@@ -235,7 +235,11 @@ func importSetup(o importOptions, out io.Writer) error {
 	if err != nil {
 		return err
 	}
-	machine := config.Machine{Format: 1, Policy: rel, RuleSets: starter.RuleSets, Records: starter.Records, Live: starter.Live}
+	machine := config.Machine{Format: 1, Policy: rel, RuleSets: starter.RuleSets, Records: starter.Records, Live: starter.Live, RegexpEngine: starter.RegexpEngine}
+	if m.RegexpEngine != "" {
+		// What runs the expressions goes with the imported setup.
+		machine.RegexpEngine = m.RegexpEngine
+	}
 	if machine.RuleSets == "" {
 		machine.RuleSets = o.ruleSets
 	}

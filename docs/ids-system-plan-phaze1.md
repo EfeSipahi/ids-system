@@ -1672,6 +1672,24 @@ All five stages of [docs/dashboard/development-plan-marks-users.md](dashboard/de
 
 **Next in the order:** the user's choice: a false positive turned into an exception (with a preview and a history), settings pages, more views, or the response rules (K8) and alerts by webhook and syslog.
 
+### 11.51. RE2 for regular expressions — 8 December 2026
+
+The user asked to look at the speed of long request values (open point 1 of `context.md`, section 3.2). Measured: 10 KB of text in a form takes 60 ms at level 1 and 132 ms at level 4, 100 KB 226 ms and 717 ms, growing in step with the length; 78% of it is in Go's `regexp`, whose NFA carries thousands of states a byte through CRS's long expressions without a fixed word, above all the four Unix command rules 932230, 932235, 932250 and 932260 (47 of the 59 ms). RE2 through the `go-re2` library (RE2 compiled to Go code, no cgo) ran all 258 request expressions over 10 KB in 5 ms against 210 ms, agreed with Go's `regexp` in all 9,652,038 comparisons on CRS's test values and on the matched text of all 477,019 matches, and, once each byte that isn't UTF-8 is given to it as U+FFFD, on values with stray bytes too; coregex was slower than Go's `regexp`. A prototype brought 10 KB of text to 3.0 ms and an ordinary GET from 0.76 to 0.48 ms. Approved by the user on 8 December 2026, all as recommended ("approve all and start"):
+
+1. O1: RE2 through `go-re2` runs the `@rx` expressions; Go's `regexp` stays for what RE2 can't do.
+2. O2: for every value.
+3. O3: RE2 finds the matched text and groups too, their positions mapped back where bytes were replaced.
+4. O4: each byte that isn't UTF-8 given to RE2 as U+FFFD, as Go's `regexp` reads it.
+5. O5: the 10 expressions that name bytes above 0x7F stay on Go's `regexp` for values that aren't pure ASCII.
+6. O6: a setting in the machine file switches RE2 off.
+7. O7: at level 1, 10 KB of text at most 5 ms and 100 KB at most 35 ms; at level 4, 10 KB at most 25 ms; ordinary requests and responses no slower.
+8. O8: the same results on every existing check, differential tests of every CRS expression and of whole requests both ways, and fuzzing.
+9. O9: at most 64 MB more memory for `ids-live`; no hostile value slower than with Go's `regexp`.
+
+The plan is [docs/engine/development-plan-re2.md](engine/development-plan-re2.md), with seven choices of how, approved with the decisions, and seven stages.
+
+Done the same day, not committed; the notes are in section 8 of the plan. All 320 `@rx` expressions of CRS's request and response files run on RE2 through `go-re2` v1.13.0; Go's `regexp` is compiled beside it for byte-mode patterns on values that aren't ASCII, for an expression RE2 refuses (none of CRS's), and for the machine file's `"regexp_engine": "go"`. At level 1, 10 KB of text now takes 3 ms (60 ms before), 100 KB 26 ms (235 ms), an ordinary GET 0.48 ms (0.76 ms), a response of 50 KB with an SQL error 2 ms (15 ms); at level 4, 10 KB of text 5.6 ms (135 ms). Nothing changed in what is found: every CRS expression both ways on CRS's values, on long values and on values with stray bytes, with the same match and matched text in over 2 million matches; 5,664 whole requests both ways at levels 1 and 4; 73,866 fuzzed values; the standard runs of `ids-offline` the same request by request; the lab through Caddy as before. RE2 adds 7 MB of memory at load and 20 MB after hostile requests, and each hostile request took at most a quarter of its time on Go's `regexp`. The release's `licenses/` gains RE2's and those it compiles in, and those of `brotli` and `klauspost/compress`, which were missing.
+
 ### 11.50. Faster matching of large values — 7 December 2026
 
 The response rules' lab measured their cost: a response of 512 KB adds about 40 ms to a copy's analysis, one of 50 KB about 4 ms, against 0.3 ms for a request (section 11.49). The user asked to make it faster ("Lets make it faster do a plan /plan"). Measured: the phrase matcher itself is quick (about 1 ms a list over 512 KB), but 51 of the 52 response expressions and 7 phrase-list rules each make their own full pass over the body to look for their words, 58 passes in all, and 52 ASCII checks. Hyperscan finds the strings of all patterns in one pass; Rust's `aho-corasick` makes each pass faster at a cost in memory. Approved by the user on 7 December 2026, all as recommended ("go ahead and start i approve your recomendattions"):

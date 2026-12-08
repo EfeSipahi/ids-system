@@ -76,6 +76,8 @@ type RuleSet struct {
 	// both ways.
 	words    *operator.WordIndex
 	noShared bool
+	// goRegexp is Config.GoRegexp: @rx runs on Go's regexp alone.
+	goRegexp bool
 }
 
 // sharedScanMin is the shortest value that gets one shared scan of all
@@ -221,6 +223,12 @@ type RuleStatus struct {
 	// request (Config.TryOut), and TryOutReason says why.
 	TryOut       bool
 	TryOutReason string
+
+	// RE2Refused is true when RE2 did not take the expression of the rule
+	// or of a rule chained to it, so that Go's regexp runs it (choice 2 of
+	// docs/engine/development-plan-re2.md). None of CRS's is refused; the
+	// reason is among the rule set's Notes.
+	RE2Refused bool
 }
 
 // FileNumber returns the number of a CRS rule file, such as 942 for
@@ -277,6 +285,15 @@ func (rs *RuleSet) Notes() []string {
 // "OWASP_CRS/4.30.0", or "" if the files have none.
 func (rs *RuleSet) Signature() string {
 	return rs.signature
+}
+
+// RegexpEngine names what runs the @rx expressions: "RE2", or "Go's
+// regexp" when the configuration switches RE2 off (Config.GoRegexp).
+func (rs *RuleSet) RegexpEngine() string {
+	if rs.goRegexp {
+		return "Go's regexp"
+	}
+	return "RE2"
 }
 
 // ParanoiaLevel returns the CRS paranoia level the rules run at.

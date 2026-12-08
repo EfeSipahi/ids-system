@@ -82,6 +82,7 @@ An application's exceptions add to these. A rule off for every application can't
 | `rule_sets` | The folder that holds the `coreruleset-<version>` folders. Left out: the policy folder's parent |
 | `records` | As before: [records-format.md](../records/records-format.md), section 1 |
 | `live` | The live input's settings, as before |
+| `regexp_engine` | What runs the `@rx` expressions: `"re2"`, the default, Google's RE2 through the `go-re2` library; or `"go"`, Go's `regexp` alone, as before 8 December 2026. RE2 finds the same matches and the same matched text, and is much faster on long values ([development-plan-re2.md](development-plan-re2.md)); `"go"` is the way back should it ever misbehave (O6). `ids-config check` names the one in use. Left out: `"re2"` |
 
 The machine file is not part of the configuration's fingerprint: a change of the records settings is taken by `ids-live` with a new run of the same fingerprint. `ids-live` watches both files.
 

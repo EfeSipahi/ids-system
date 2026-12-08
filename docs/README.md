@@ -22,6 +22,7 @@ The documents of this repository, by section. Start with [context.md](../context
 | [development-plan-own-rules.md](engine/development-plan-own-rules.md) | The plan for own rules, written in the dashboard and checked by the engine (N1–N9) |
 | [development-plan-config-format.md](engine/development-plan-config-format.md) | The plan for a standard configuration format (finished 6 December 2026): policy and machine apart, the rule set by version, exception scopes, try-out, upgrade report (Q1–Q6), notes per stage |
 | [development-plan-response-rules.md](engine/development-plan-response-rules.md) | The plan for CRS's response rules (K8, finished 7 December 2026): responses from both inputs, unzipping, the outbound score, the dashboard (B1–B11), notes per stage with the lab's measurements |
+| [development-plan-re2.md](engine/development-plan-re2.md) | The plan for running CRS's regular expressions with RE2 (finished 8 December 2026, O1–O9): 10 KB of text from 60 ms to 3 ms, the engines tried, and the proof that the matches and matched text did not change |
 | [development-plan-faster-matching.md](engine/development-plan-faster-matching.md) | The plan for matching large values faster (finished 7 December 2026): one shared scan for the words of all rules (J1–J6), a 512 KB response from 40 ms to 8.5 ms, notes with the measurements and the proof that nothing changed |
 
 ## Live traffic: [live/](live/)

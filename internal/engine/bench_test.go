@@ -3,6 +3,8 @@ package engine
 import (
 	"bytes"
 	"compress/gzip"
+	"encoding/base64"
+	"fmt"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -223,5 +225,60 @@ func BenchmarkEvaluateResponse(b *testing.B) {
 				rs.Evaluate(req)
 			}
 		})
+	}
+}
+
+// longRequests are requests with long values of several kinds
+// (docs/engine/development-plan-re2.md, section 1.1).
+func longRequests() []struct {
+	name string
+	rec  httpmodel.Received
+} {
+	form := append(append([]httpmodel.Header{}, benchHeaders...), httpmodel.Header{Name: "Content-Type", Value: "application/x-www-form-urlencoded"})
+	js := append(append([]httpmodel.Header{}, benchHeaders...), httpmodel.Header{Name: "Content-Type", Value: "application/json"})
+	comment := func(n int) string { return strings.Repeat("Bu+kitap+gercekten+cok+faydali+oldu.+", n/37+1)[:n] }
+	prose := strings.Repeat("The book arrived on time, well packed; the second chapter (on interfaces) is the best part - 5/5, would buy again! ", 90)
+	// Base64 of bytes that follow no pattern, as a file sent in a form.
+	blob := make([]byte, 7500)
+	x := uint32(12345)
+	for i := range blob {
+		x = x*1664525 + 1013904223
+		blob[i] = byte(x >> 24)
+	}
+	b64 := base64.StdEncoding.EncodeToString(blob)
+	var many strings.Builder
+	for i := range 400 {
+		fmt.Fprintf(&many, "item%d=%d&", i, i*7)
+	}
+	return []struct {
+		name string
+		rec  httpmodel.Received
+	}{
+		{"form comment 1 KB", httpmodel.Received{Method: "POST", Target: "/yorum", Headers: form, Body: []byte("baslik=Harika&yorum=" + comment(1000))}},
+		{"form comment 10 KB", httpmodel.Received{Method: "POST", Target: "/yorum", Headers: form, Body: []byte("baslik=Harika&yorum=" + comment(10000))}},
+		{"form comment 100 KB", httpmodel.Received{Method: "POST", Target: "/yorum", Headers: form, Body: []byte("baslik=Harika&yorum=" + comment(100000))}},
+		{"form prose 10 KB", httpmodel.Received{Method: "POST", Target: "/yorum", Headers: form, Body: []byte("yorum=" + strings.ReplaceAll(prose, " ", "+")[:10000])}},
+		{"form base64 10 KB", httpmodel.Received{Method: "POST", Target: "/upload", Headers: form, Body: []byte("file=" + strings.NewReplacer("+", "%2B", "/", "%2F").Replace(b64))}},
+		{"form 400 fields", httpmodel.Received{Method: "POST", Target: "/cart", Headers: form, Body: []byte(many.String())}},
+		{"json text 10 KB", httpmodel.Received{Method: "POST", Target: "/api", Headers: js, Body: []byte(`{"title":"Great","text":"` + prose[:10000] + `"}`)}},
+		{"GET query 4 KB", httpmodel.Received{Method: "GET", Target: "/search?q=" + strings.ReplaceAll(prose, " ", "+")[:4000], Headers: benchHeaders}},
+	}
+}
+
+// BenchmarkEvaluateLong measures requests with long values at levels 1
+// and 4 (docs/engine/development-plan-re2.md, O7).
+//
+//	go test -run xxx -bench EvaluateLong ./internal/engine/
+func BenchmarkEvaluateLong(b *testing.B) {
+	for _, level := range []int{1, 4} {
+		rs := benchResponseRuleSet(b, level)
+		for _, c := range longRequests() {
+			b.Run(fmt.Sprintf("level %d %s", level, c.name), func(b *testing.B) {
+				b.SetBytes(int64(len(c.rec.Target) + len(c.rec.Body)))
+				for i := 0; i < b.N; i++ {
+					rs.Evaluate(httpmodel.New(c.rec))
+				}
+			})
+		}
 	}
 }

@@ -34,14 +34,22 @@ type Operator interface {
 
 type constructor func(argument string) (Operator, error)
 
+// Options change how New prepares an operator.
+type Options struct {
+	// GoRegexp runs @rx on Go's regexp alone, as before RE2 (O6 of
+	// docs/engine/development-plan-re2.md): the way back if RE2 ever
+	// misbehaves. By default @rx runs on RE2.
+	GoRegexp bool
+}
+
 // constructors returns the operators by lower-case name. dir is the
 // directory that data files are looked up in.
-func constructors(dir string) map[string]constructor {
+func constructors(dir string, opts Options) map[string]constructor {
 	numeric := func(compare func(left, right int64) bool) constructor {
 		return func(argument string) (Operator, error) { return newNumeric(argument, compare), nil }
 	}
 	return map[string]constructor{
-		"rx":                   newRx,
+		"rx":                   func(argument string) (Operator, error) { return newRx(argument, !opts.GoRegexp) },
 		"eq":                   numeric(func(l, r int64) bool { return l == r }),
 		"lt":                   numeric(func(l, r int64) bool { return l < r }),
 		"ge":                   numeric(func(l, r int64) bool { return l >= r }),
@@ -66,7 +74,7 @@ func constructors(dir string) map[string]constructor {
 // Supported reports whether an operator called name is implemented. Names
 // are compared without regard to case.
 func Supported(name string) bool {
-	_, ok := constructors("")[strings.ToLower(name)]
+	_, ok := constructors("", Options{})[strings.ToLower(name)]
 	return ok
 }
 
@@ -78,7 +86,12 @@ func Supported(name string) bool {
 // An operator that is not implemented, or an argument the operator cannot
 // use, is an error. The caller reports it when the rules are loaded.
 func New(name, argument string, negated bool, dir string) (Operator, error) {
-	build, ok := constructors(dir)[strings.ToLower(name)]
+	return NewWith(name, argument, negated, dir, Options{})
+}
+
+// NewWith is New with options.
+func NewWith(name, argument string, negated bool, dir string, opts Options) (Operator, error) {
+	build, ok := constructors(dir, opts)[strings.ToLower(name)]
 	if !ok {
 		return nil, fmt.Errorf("operator @%s is not supported", name)
 	}

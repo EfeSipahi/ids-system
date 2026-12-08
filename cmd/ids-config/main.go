@@ -167,6 +167,7 @@ func check(args []string, stdout, stderr io.Writer) int {
 	if cfg.Live != nil {
 		w("Live socket", "%s", cfg.Live.Socket)
 	}
+	w("Regular expressions", "%s", rules.RegexpEngine())
 	w("Fingerprint", "%s", fp)
 	for _, note := range rules.Notes() {
 		fmt.Fprintf(stdout, "Note: %s\n", note)

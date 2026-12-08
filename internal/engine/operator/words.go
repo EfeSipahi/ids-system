@@ -184,6 +184,11 @@ func (ix *WordIndex) step(state int32, c byte) int32 {
 type Scan struct {
 	ascii bool
 	has   []bool
+	// The value as RE2 reads it (readableText), made the first time an
+	// expression on RE2 needs it.
+	readable bool
+	text     string
+	fix      *replaced
 }
 
 // Scan reads value once. The memory it takes grows with the number of
@@ -243,7 +248,7 @@ func (ix *WordIndex) Match(id int, op Operator, value string, expand func(string
 		if o.pre != nil && id >= 0 && sc.ascii && !sc.has[id] {
 			return Result{}
 		}
-		return o.match(value, sc.ascii)
+		return o.match(value, sc.ascii, sc)
 	case pm:
 		if id >= 0 && !sc.has[id] {
 			return Result{}
