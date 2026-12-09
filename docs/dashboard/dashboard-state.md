@@ -24,10 +24,11 @@ records/*.jsonl  ──read only──▶  ids-dashboard  ──writes──▶ 
 | `pending.json` | The pending changes to the IDS, per object (W7 of [development-plan-dashboard-control.md](development-plan-dashboard-control.md)); section 6 | the dashboard |
 | `versions/` | A folder per applied change, with the files it replaced and wrote (W11); section 7 | the dashboard |
 | `sandboxes/` | One file per user with the user's mixes of the rule sandbox, and a lock file beside it ([development-plan-rule-sandbox.md](development-plan-rule-sandbox.md)); section 8 | the dashboard |
+| `alerts-secrets-pending.json` | The secrets of pending changes of the alerts sent out, by change ID, until the change is applied or dropped; there only while such a change waits (section 9.1) | the dashboard |
 
 1. The folder has permission 0700 and every file 0600: the files name users and client addresses.
 2. The `.jsonl` files are JSON Lines, as the records: one JSON object per line, in UTF-8, ending with `\n`, written whole with one write. They are only appended to; the one exception is `marks.jsonl`, which the dashboard writes again without the marks older than `marks_max_age_days` when that setting is given (section 5). Readers skip, and count, a line they can't read, and ignore fields they don't know.
-3. No file holds a password, temporary or chosen. A test searches every file of the folder for the passwords it used (`noSecretInState` in `internal/dashboard`).
+3. No file holds a password, temporary or chosen. A test searches every file of the folder for the passwords it used (`noSecretInState` in `internal/dashboard`). The one file with secrets is `alerts-secrets-pending.json`, while a change of the alerts sent out waits; no other file, version or change log line holds them (`TestAlertsOutChanges`).
 4. On systems other than Linux the lock files do nothing, as `records.lock` for the records.
 
 ## 2. `users.json`
@@ -156,6 +157,14 @@ A user has at most 20 mixes, and the file at most 4 MB. Removing a user leaves t
 | `cert_names` | More names and addresses for the dashboard's own certificate (W20) |
 
 The Dashboard settings page writes `session_idle_minutes`, `marks_max_age_days`, `test_configs`, `test_requests_dir` and `cert_names` in place; the other settings are changed by hand (W21).
+
+### 9.1. The alerts sent out, 8 December 2026
+
+| Setting | Content |
+| --- | --- |
+| `alerts_state` | The folder where `ids-alerts` writes its state, which the Settings page shows. Left out: the folder `alerts` beside `state_dir`, `/var/lib/ids/alerts` on an installed machine |
+
+`alerts-secrets-pending.json` is one JSON object: by the ID of a pending change, what it does to a destination's secrets (`url`, `signing_secret`, `keep_old`, `client_key_pem`, `remove`). The change in `pending.json` has only `secret_notes`, such as "its address set". Applying a change writes its secrets into the alerts' secrets file and takes them out of this file; dropping it takes them out too. The file is deleted when no such change waits ([development-plan-alerts-out.md](../alerts/development-plan-alerts-out.md), note 5).
 
 ## 10. Rules for changes
 

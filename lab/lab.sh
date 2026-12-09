@@ -11,6 +11,8 @@
 #   lab/lab.sh tls                   # 5.5: TLS, client IP, HTTP/2, HTTP/3
 #   lab/lab.sh responses             # 5.6: response copies, max_wait, upgrade
 #   lab/lab.sh leaks                 # 5.7: response rules, every encoding
+#   lab/lab.sh alerts                # ids-alerts: syslog and webhooks, outages, a storm
+#   lab/lab.sh rsyslog               # the alerts again, to rsyslog in a Fedora container
 #
 # LIVE_CPUS and OTHER_CPUS, when set, pin ids-live and the other programs
 # to those CPUs (taskset), to tell CPU sharing from waiting.
@@ -22,6 +24,9 @@ set -u
 REPO=$(cd "$(dirname "$0")/.." && pwd)
 LAB=${LAB:-/tmp/ids-lab}
 BIN=$LAB/bin
+# podman keeps its images and containers under XDG_DATA_HOME: it gets the
+# one from before the lab's (pm, for the rsyslog scenario).
+HOME_XDG_DATA=${XDG_DATA_HOME-}
 export LAB_DATA=$LAB XDG_DATA_HOME=$LAB/xdg
 CA=$LAB/caddy/pki/authorities/local/root.crt
 CSIC=$LAB/csic396
@@ -47,7 +52,7 @@ fail() { echo "FAILED: $*"; exit 1; }
 
 build() {
 	mkdir -p "$BIN"
-	(cd "$REPO" && go build -o "$BIN/" ./cmd/ids-live ./cmd/ids-offline ./lab/testapp ./lab/replay ./lab/compare) || fail "go build"
+	(cd "$REPO" && go build -o "$BIN/" ./cmd/ids-live ./cmd/ids-offline ./cmd/ids-alerts ./lab/testapp ./lab/replay ./lab/compare ./lab/alertsink) || fail "go build"
 	if [ ! -x "$BIN/caddy" ]; then
 		local xcaddy
 		xcaddy=$(command -v xcaddy || echo "$(go env GOPATH)/bin/xcaddy")
@@ -77,7 +82,7 @@ PY
 
 FILES() { echo "$CSIC"/csic-validation-normal.json "$CSIC"/csic-validation-anomalous.json "$CSIC"/csic-test-normal.json "$CSIC"/csic-test-anomalous.json; }
 
-APP_PID=""; CADDY_PID=""; LIVE_PID=""
+APP_PID=""; CADDY_PID=""; LIVE_PID=""; ALERTS_PID=""; SINK_PID=""; HOOK_PID=""
 start_app() {
 	$(pin "${OTHER_CPUS:-}") "$BIN/testapp" -listen 127.0.0.1:9000 > "$LAB/testapp.log" 2>&1 & APP_PID=$!
 	for i in $(seq 50); do curl -s -o /dev/null http://127.0.0.1:9000/ && return; sleep 0.1; done
@@ -105,7 +110,10 @@ stop() { # stop PID...: SIGTERM, then wait
 	for p in "$@"; do [ -n "$p" ] && kill -TERM "$p" 2>/dev/null; done
 	for p in "$@"; do [ -n "$p" ] && wait "$p" 2>/dev/null; done
 }
-stop_all() { stop "$LIVE_PID" "$CADDY_PID" "$APP_PID"; LIVE_PID=""; CADDY_PID=""; APP_PID=""; }
+stop_all() {
+	stop "$ALERTS_PID" "$LIVE_PID" "$CADDY_PID" "$APP_PID" "$SINK_PID" "$HOOK_PID"
+	ALERTS_PID=""; LIVE_PID=""; CADDY_PID=""; APP_PID=""; SINK_PID=""; HOOK_PID=""
+}
 trap stop_all EXIT
 # wait_copier: until Caddy's copier is connected to ids-live.
 wait_copier() {
@@ -328,7 +336,310 @@ print("all as expected" if bad == 0 and analysed >= sent else f"{bad} not as exp
 PY
 }
 
-[ $# -gt 0 ] || { sed -n '2,17p' "$0"; exit 2; }
+# The alerts scenario (docs/alerts/development-plan-alerts-out.md, section 13,
+# item 6, and the checks of section 15). ids-alerts follows ids-live's
+# records and sends to alertsink: syslog over TLS (JSON), TCP (CEF, with a
+# heartbeat a minute) and UDP (JSON); a TCP listener that never reads, as a
+# SIEM that hangs; and three signed webhooks: without a limit, with 30 a
+# minute, and with an age limit of 5 minutes. The record files rotate at
+# 1 MB, and none is deleted. The UDP receiver has a buffer of 4 MB, as a
+# SIEM's UDP input would set (rsyslog's rcvbufSize). OUTAGE is the length of each outage in seconds, 600 by default; the
+# age limit and the failing destination are checked only when it is over
+# 330 s.
+start_sink() { # start_sink DIR: the syslog listeners
+	"$BIN/alertsink" -out "$1/got.jsonl" -tls 127.0.0.1:16514 -ca-out "$1/ca.pem" -tcp 127.0.0.1:16515 \
+		-udp 127.0.0.1:16516 -udp-buffer 4194304 -hang 127.0.0.1:16517 >> "$1/sink.log" 2>&1 & SINK_PID=$!
+	for i in $(seq 50); do [ -s "$1/ca.pem" ] && return; sleep 0.1; done
+	fail "alertsink did not start; see $1/sink.log"
+}
+start_hooks() { # start_hooks DIR: the webhooks' receiver
+	"$BIN/alertsink" -out "$1/got.jsonl" -http 127.0.0.1:18090 -secret "$(cat "$1/secret")" >> "$1/sink.log" 2>&1 & HOOK_PID=$!
+	for i in $(seq 50); do curl -s -o /dev/null http://127.0.0.1:18090/ && return; sleep 0.1; done
+	fail "the webhooks' alertsink did not start; see $1/sink.log"
+}
+start_alerts() { # start_alerts DIR
+	mkdir -p -m 750 "$1/state"
+	"$BIN/ids-alerts" -config "$1/machine.json" -state "$1/state" >> "$1/ids-alerts.log" 2>&1 & ALERTS_PID=$!
+	# At the first start it takes its places at the end of the files, and
+	# writes the state file: an alert written before that is not its.
+	for i in $(seq 100); do [ -s "$1/state/state.json" ] && break; sleep 0.1; done
+	sleep 0.5
+	kill -0 "$ALERTS_PID" 2>/dev/null || fail "ids-alerts stopped; see $1/ids-alerts.log"
+}
+
+alerts_lab() {
+	local A=$LAB/alerts outage=${OUTAGE:-600} failed=0 t0 t1 minute
+	say "alerts: the live alerts to syslog (TLS, TCP with CEF, UDP), a SIEM that hangs and three signed webhooks; outages of $outage s"
+	[ "$outage" -ge 60 ] || fail "OUTAGE must be 60 s or more"
+	rm -rf "$A"; mkdir -p "$A"
+	python3 - "$REPO" "$A" <<'PY'
+import base64, json, os, sys
+repo, a = sys.argv[1], sys.argv[2]
+secret = "whsec_" + base64.b64encode(os.urandom(32)).decode()
+marker = os.urandom(8).hex()
+open(os.path.join(a, "secret"), "w").write(secret)
+open(os.path.join(a, "marker"), "w").write(marker)
+path = {n: f"/hooks/{n}-{marker}" for n in ("hook", "hook-30", "hook-aged")}
+hook = lambda name, **more: dict({"name": name, "kind": "webhook", "shown_as": "http://127.0.0.1:18090/\u2026"}, **more)
+m = {"format": 1, "policy": os.path.join(repo, "configs", "csic-shop.json"), "rule_sets": repo,
+     "records": {"dir": os.path.join(a, "records"), "max_file_mb": 1, "keep_files": 1000},
+     "alerts": {"hostname": "ids-lab", "dashboard_url": "https://ids.example.org:8443", "secrets": os.path.join(a, "secrets.json"),
+                "destinations": [
+                    {"name": "siem-tls", "kind": "syslog", "address": "localhost:16514", "ca_file": os.path.join(a, "ca.pem")},
+                    {"name": "siem-cef", "kind": "syslog", "address": "127.0.0.1:16515", "transport": "tcp", "format": "cef", "heartbeat_minutes": 1},
+                    {"name": "siem-udp", "kind": "syslog", "address": "127.0.0.1:16516", "transport": "udp"},
+                    {"name": "siem-stuck", "kind": "syslog", "address": "127.0.0.1:16517", "transport": "tcp"},
+                    hook("hook", per_minute=0), hook("hook-30"), hook("hook-aged", per_minute=0, max_age_minutes=5)]}}
+json.dump(m, open(os.path.join(a, "machine.json"), "w"), indent=2)
+sec = {"schema": 1, "destinations": {n: {"url": "http://127.0.0.1:18090" + p, "signing_secrets": [secret]} for n, p in path.items()}}
+fd = os.open(os.path.join(a, "secrets.json"), os.O_WRONLY | os.O_CREAT, 0o600)
+os.write(fd, json.dumps(sec).encode()); os.close(fd)
+dests = {"siem-tls": {"via": "tls", "max_bytes": 8192}, "siem-cef": {"via": "tcp", "max_bytes": 8192},
+         "siem-udp": {"via": "udp", "max_bytes": 1452, "lossy": True}, "siem-stuck": {"via": "hang", "max_bytes": 8192, "ignore": True},
+         "hook": {"via": "http", "path": path["hook"], "max_bytes": 20480},
+         "hook-30": {"via": "http", "path": path["hook-30"], "max_bytes": 20480, "limit": 30},
+         "hook-aged": {"via": "http", "path": path["hook-aged"], "max_bytes": 20480, "max_age": 5}}
+json.dump(dests, open(os.path.join(a, "dests.json"), "w"), indent=2)
+PY
+	check() { python3 "$REPO/lab/alerts-check.py" "$A/records" "$A/got.jsonl" "$A/dests.json" "$@"; }
+	caught_up() { # caught_up SECONDS: until every destination has every alert
+		for i in $(seq "$1"); do check complete && return 0; sleep 1; done
+		echo "   FAILED: not every alert arrived within $1 s"; failed=1
+	}
+	# flushed T: until ids-live has written its gap records of the
+	# requests before T; it writes them once a minute, with its counts.
+	flushed() {
+		for i in $(seq 75); do check flushed --after "$1" && return 0; sleep 1; done
+		echo "   FAILED: ids-live wrote no counts within 75 s"; failed=1
+	}
+	now() { date -u +%Y-%m-%dT%H:%M:%S.%NZ; }
+	rotated() { ls "$A/records"/records-*.jsonl 2>/dev/null | wc -l; }
+	start_sink "$A"; start_hooks "$A"
+	"$BIN/ids-alerts" -check -config "$A/machine.json" > "$A/check.txt" 2>&1 || { cat "$A/check.txt"; fail "ids-alerts -check"; }
+	start_app; start_caddy; start_live "$A/records" "$A/machine.json"; wait_copier
+	start_alerts "$A"
+
+	say "1. the 396 CSIC requests through Caddy: every alert once, within 5 s, 2 s at the median"
+	t0=$(now)
+	replay -addr localhost:8080 $(FILES) > /dev/null || fail "replay"
+	# The limited webhook's summary goes when its minute is over.
+	caught_up 90
+	check report --since "$t0" --delay siem-tls,siem-cef,hook,hook-aged || failed=1
+
+	say "2. ids-alerts stopped for $outage s while requests come and the record files rotate"
+	local before
+	before=$(rotated)
+	stop "$ALERTS_PID"; ALERTS_PID=""
+	replay -addr localhost:8080 -keepalive -repeat 3 "$CSIC/csic-validation-anomalous.json" "$CSIC/csic-test-anomalous.json" > /dev/null || fail "replay"
+	sleep $((outage - outage / 5))
+	replay -addr localhost:8080 "$CSIC/csic-test-anomalous.json" > /dev/null || fail "replay"
+	sleep $((outage / 5))
+	echo "   record files rotated while it was stopped: $(($(rotated) - before))"
+	start_alerts "$A"
+	caught_up 120
+	if [ "$outage" -gt 330 ]; then check report --expect-not-sent hook-aged || failed=1; else check report || failed=1; fi
+
+	say "3. the webhooks' receiver down for $outage s"
+	stop "$HOOK_PID"; HOOK_PID=""
+	replay -addr localhost:8080 "$CSIC/csic-test-anomalous.json" > /dev/null || fail "replay"
+	sleep $((outage / 2))
+	replay -addr localhost:8080 "$CSIC/csic-validation-anomalous.json" > /dev/null || fail "replay"
+	sleep $((outage - outage / 2))
+	start_hooks "$A"
+	# A failed destination waits at most 5 minutes between tries.
+	caught_up 360
+	if [ "$outage" -gt 330 ]; then check report --failing hook,hook-30,hook-aged || failed=1; else check report || failed=1; fi
+
+	# One at a time: 8 at a time are about 3,000 a second, more than
+	# ids-live's 2 workers analyse, and its queue drops the rest (T7); the
+	# storm is of alerts, so every request of it must be analysed.
+	say "4. a storm: the anomalous requests 32 times over, one at a time, in one minute (at least 1,000 alerts, every request analysed)"
+	sleep $(((60 - 10#$(date +%S)) % 60 + 1))
+	t0=$(now); minute=$(date -u +%Y-%m-%dT%H:%M:00Z)
+	replay -addr localhost:8080 -keepalive -repeat 32 -parallel 1 "$CSIC/csic-validation-anomalous.json" "$CSIC/csic-test-anomalous.json" || fail "replay"
+	caught_up 120
+	flushed "$(now)"
+	check report --since "$t0" --storm "$minute" || failed=1
+	local hwm
+	hwm=$(awk '/VmHWM/ {print $2}' /proc/"$ALERTS_PID"/status)
+	echo "   ids-alerts used at most $((hwm / 1024)) MB ($hwm kB) since it started again in step 2"
+	[ "$hwm" -le 30720 ] || { echo "   FAILED: more than 30 MB"; failed=1; }
+
+	say "5. the requests' time through Caddy, 396 requests x 10, 8 at a time, ids-alerts stopped and sending; the CPU seconds each program used meanwhile"
+	# cpu PID...: the CPU seconds the processes used so far.
+	cpu() { for p in "$@"; do awk '{printf "%.2f ", ($14 + $15) / 100}' /proc/"$p"/stat; done; }
+	# Started again, ids-alerts first sends the alerts of the round it was
+	# stopped for: the round sending is measured once it has, so it holds
+	# only its own alerts (until 9 December 2026 it held part of both). After
+	# each round, ids-live's gap records of it are waited for: they come
+	# once a minute, and a gap record of two rounds would count in both.
+	local c0 c1 r0 t1 rounds=""
+	for round in 1 2; do
+		for state in stopped sending; do
+			if [ $state = stopped ]; then stop "$ALERTS_PID"; ALERTS_PID=""; else start_alerts "$A"; caught_up 120; fi
+			c0=$(cpu "$CADDY_PID" "$APP_PID" "$LIVE_PID" "$SINK_PID" "$HOOK_PID" ${ALERTS_PID:+"$ALERTS_PID"})
+			r0=$(now)
+			printf "   ids-alerts %s: " $state; replay -addr localhost:8080 -keepalive -repeat 10 -parallel 8 $(FILES)
+			sleep 3
+			t1=$(now)
+			rounds="$rounds $state,$r0,$t1"
+			c1=$(cpu "$CADDY_PID" "$APP_PID" "$LIVE_PID" "$SINK_PID" "$HOOK_PID" ${ALERTS_PID:+"$ALERTS_PID"})
+			python3 -c 'import sys; a, b = sys.argv[1].split(), sys.argv[2].split(); n = ["caddy", "testapp", "ids-live", "syslog receivers", "webhook receiver", "ids-alerts"]
+print("      CPU seconds, during the replay and 3 s after:", ", ".join(f"{n[i]} {float(b[i]) - float(a[i]):.2f}" for i in range(len(a))))' "$c0" "$c1"
+			flushed "$t1"
+		done
+	done
+	caught_up 300
+	# 8 at a time are more than ids-live's 2 workers analyse, and its queue
+	# drops the rest (T7): how many of each round's requests it did not
+	# analyse, from the gap records, with ids-alerts stopped and sending.
+	local r
+	for r in $rounds; do
+		IFS=, read -r state r0 t1 <<<"$r"
+		echo "   ids-alerts $state: not analysed of the 3960, from the gap records: $(check gaps --since "$r0" --until "$t1")"
+	done
+	check report || failed=1
+
+	say "6. the secrets: the webhooks' addresses and the signing secret, looked for where ids-alerts and ids-live write"
+	local where
+	for secret in "$(cat "$A/marker")" "$(cut -c7- "$A/secret")"; do
+		where=$(grep -rlF -- "$secret" "$A/ids-alerts.log" "$A/check.txt" "$A/state" "$A/records" "$LAB/ids-live.log" 2>/dev/null)
+		[ -z "$where" ] || { echo "   FAILED: a secret in $where"; failed=1; }
+	done
+	echo "   searched $(ls "$A/state" | wc -l) state files, $(ls "$A/records" | wc -l) record files and the logs"
+	echo "   the stuck SIEM's state: $(python3 -c 'import json,sys; d=json.load(open(sys.argv[1]))["destinations"]["siem-stuck"]; d.pop("recent",None); d.pop("place",None); print(json.dumps(d)[:600])' "$A/state/state.json")"
+	stop_all
+	[ "$failed" = 0 ] && say "alerts: all as expected" || say "alerts: NOT as expected"
+	return $failed
+}
+
+# rsyslog, the real one (section 13, item 5): every alert of the last
+# alerts scenario sent again, over TLS (JSON), TCP (CEF) and UDP (JSON), to
+# rsyslog in a container made from the install plan's Fedora test image,
+# with lab/rsyslog-ids.conf. rsyslog, its TLS module and mmjsonparse are
+# installed in the container, never on this machine; the container stays,
+# stopped, for the next run.
+RSYSLOG_CT=ids-rsyslog
+pm() {
+	if [ -n "$HOME_XDG_DATA" ]; then XDG_DATA_HOME=$HOME_XDG_DATA podman "$@"; else env -u XDG_DATA_HOME podman "$@"; fi
+}
+rsyslog_lab() {
+	local R=$LAB/rsyslog failed=0
+	[ -d "$LAB/alerts/records" ] || fail "run lab.sh alerts first: its records are sent again"
+	if ! pm container exists $RSYSLOG_CT; then
+		pm run -d --name $RSYSLOG_CT --network host localhost/ids-test-fedora sleep infinity > /dev/null || fail "pm run"
+	fi
+	pm start $RSYSLOG_CT > /dev/null || fail "pm start"
+	pm exec $RSYSLOG_CT rpm -q rsyslog-gnutls rsyslog-mmjsonparse openssl > /dev/null 2>&1 ||
+		pm exec $RSYSLOG_CT dnf install -y -q rsyslog rsyslog-gnutls rsyslog-mmjsonparse openssl > /dev/null || fail "dnf install in the container"
+	say "rsyslog: $(pm exec $RSYSLOG_CT rpm -q rsyslog) in the container $RSYSLOG_CT; the alerts of the alerts scenario over TLS, TCP and UDP"
+	rm -rf "$R"; mkdir -p "$R/records"
+	pm cp "$REPO/lab/rsyslog-ids.conf" $RSYSLOG_CT:/etc/rsyslog-ids.conf || fail "pm cp"
+	pm exec $RSYSLOG_CT bash -c '
+		set -e
+		mkdir -p /etc/rsyslog-ids /var/log/ids-alerts /var/lib/rsyslog
+		cd /etc/rsyslog-ids
+		if [ ! -s cert.pem ]; then
+			openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 30 -subj "/CN=ids lab rsyslog CA" \
+				-addext basicConstraints=critical,CA:TRUE -addext keyUsage=critical,keyCertSign,cRLSign -keyout ca-key.pem -out ca.pem 2>/dev/null
+			openssl req -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -subj "/CN=localhost" -keyout key.pem -out req.csr 2>/dev/null
+			openssl x509 -req -in req.csr -CA ca.pem -CAkey ca-key.pem -CAcreateserial -days 30 -out cert.pem \
+				-extfile <(printf "subjectAltName=DNS:localhost,IP:127.0.0.1\nextendedKeyUsage=serverAuth\nkeyUsage=critical,digitalSignature") 2>/dev/null
+			chmod 600 key.pem ca-key.pem
+		fi
+		[ -s /run/rsyslog-ids.pid ] && kill "$(cat /run/rsyslog-ids.pid)" 2>/dev/null && sleep 1 || true
+		rm -f /var/log/ids-alerts/got.jsonl
+		rsyslogd -N1 -f /etc/rsyslog-ids.conf > /dev/null
+		rsyslogd -f /etc/rsyslog-ids.conf -i /run/rsyslog-ids.pid' || fail "rsyslog in the container"
+	pm cp $RSYSLOG_CT:/etc/rsyslog-ids/ca.pem "$R/ca.pem" || fail "pm cp"
+	python3 - "$R" "$REPO" <<'PY'
+import json, os, sys
+r, repo = sys.argv[1], sys.argv[2]
+d = lambda name, **kw: dict({"name": name, "kind": "syslog", "max_age_minutes": 1440}, **kw)
+m = {"format": 1, "policy": os.path.join(repo, "configs", "csic-shop.json"), "rule_sets": repo,
+     "records": {"dir": os.path.join(r, "records"), "keep_files": 1000},
+     "alerts": {"hostname": "ids-lab", "dashboard_url": "https://ids.example.org:8443", "secrets": os.path.join(r, "secrets.json"), "destinations": [
+         d("rs-tls", address="localhost:36514", ca_file=os.path.join(r, "ca.pem")),
+         d("rs-tcp", address="127.0.0.1:36515", transport="tcp", format="cef"),
+         d("rs-udp", address="127.0.0.1:36516", transport="udp")]}}
+json.dump(m, open(os.path.join(r, "machine.json"), "w"), indent=2)
+fd = os.open(os.path.join(r, "secrets.json"), os.O_WRONLY | os.O_CREAT, 0o600)
+os.write(fd, b'{"schema": 1, "destinations": {}}'); os.close(fd)
+PY
+	# ids-alerts takes its places at the end of an empty folder; the
+	# records come after, all at once.
+	start_alerts "$R"
+	cat $(ls "$LAB/alerts/records"/records-*.jsonl 2>/dev/null | sort) "$LAB/alerts/records/records.jsonl" > "$R/records/records.jsonl"
+	local want got
+	want=$(grep -c '"alert":true' "$R/records/records.jsonl")
+	for i in $(seq 240); do
+		got=$(pm exec $RSYSLOG_CT grep -c '"input": *"tls"' /var/log/ids-alerts/got.jsonl 2>/dev/null)
+		[ "${got:-0}" -ge "$want" ] && break
+		sleep 1
+	done
+	sleep 3
+	stop "$ALERTS_PID"; ALERTS_PID=""
+	pm exec $RSYSLOG_CT bash -c 'kill "$(cat /run/rsyslog-ids.pid)"; rm -f /run/rsyslog-ids.pid'
+	pm cp $RSYSLOG_CT:/var/log/ids-alerts/got.jsonl "$R/got.jsonl" || fail "pm cp"
+	pm stop -t 2 $RSYSLOG_CT > /dev/null
+	python3 - "$R" <<'PY' || failed=1
+import collections, glob, json, os, re, sys
+r = sys.argv[1]
+live, alerts = set(), {}
+for line in open(os.path.join(r, "records", "records.jsonl")):
+    x = json.loads(line)
+    if x["type"] == "start" and (x.get("input") or {}).get("kind") == "live":
+        live.add(x["run"])
+    elif x["type"] == "request" and x.get("alert") and x["run"] in live:
+        alerts[x["id"]] = x["time"]
+got = collections.defaultdict(list)
+for line in open(os.path.join(r, "got.jsonl")):
+    g = json.loads(line)
+    got[g["input"]].append(g)
+ok = True
+print(f"  the records hold {len(alerts)} alerts of live runs")
+for inp in ("tls", "tcp", "udp"):
+    lines = got[inp]
+    bad = []
+    ids = collections.Counter()
+    for g in lines:
+        if g["hostname"] != "ids-lab" or g["app"] != "ids" or 'sequenceId="' not in g["sd"]:
+            bad.append("header: " + json.dumps({k: g[k] for k in ("hostname", "app", "msgid", "sd")}))
+        if inp == "tcp":
+            m = re.search(r"externalId=(\S+)", g["msg"])
+            if not g["msg"].startswith("CEF:0|ids-system|ids|") or not m or "cs3=https://ids.example.org:8443/" not in g["msg"]:
+                bad.append("a CEF line cut or wrong: " + g["msg"][-80:])
+                continue
+            if g["msgid"] == "alert":
+                ids[m.group(1)] += 1
+        else:
+            if g["parsed"] != "OK" or g["schema"] != "1" or g["type"] != g["msgid"]:
+                bad.append(f"not parsed by mmjsonparse ({g['parsed']}), {len(g['msg'])} bytes: {g['msg'][-60:]}")
+                continue
+            if g["type"] == "alert":
+                ids[g["id"]] += 1
+    missing = [i for i in alerts if i not in ids]
+    strange = [i for i in ids if i not in alerts]
+    twice = sum(1 for c in ids.values() if c > 1)
+    longest = max((len(g["msg"]) for g in lines), default=0)
+    shortened = collections.Counter(g.get("shortened") for g in lines if g.get("shortened"))
+    print(f"  {inp}: {len(lines)} messages; {len(ids)} of {len(alerts)} alerts, {twice} more than once, {len(missing)} missing; "
+          f"{len(bad)} not read right; the longest MSG {longest} bytes; made smaller: {dict(shortened)}")
+    for b in bad[:3]:
+        print("    " + b)
+    if bad or twice or strange or (missing and inp != "udp"):
+        ok = False
+        print("    FAILED")
+    elif missing:
+        print(f"    UDP is best effort: {len(missing)} lost")
+print("  all as expected" if ok else "  NOT as expected")
+sys.exit(0 if ok else 1)
+PY
+	[ "$failed" = 0 ] && say "rsyslog: all as expected" || say "rsyslog: NOT as expected"
+	return $failed
+}
+
+[ $# -gt 0 ] || { sed -n '2,19p' "$0"; exit 2; }
 for s in "$@"; do
 	case $s in
 	build) build ;;
@@ -339,6 +650,8 @@ for s in "$@"; do
 	tls) tls_ip ;;
 	responses) responses ;;
 	leaks) leaks ;;
+	alerts) alerts_lab ;;
+	rsyslog) rsyslog_lab ;;
 	*) echo "unknown: $s"; exit 2 ;;
 	esac
 done

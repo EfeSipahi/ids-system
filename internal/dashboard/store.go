@@ -1,16 +1,13 @@
 package dashboard
 
 import (
-	"bufio"
 	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"os"
 	"path/filepath"
 	"slices"
-	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -27,8 +24,8 @@ type store struct {
 	dir string
 
 	mu      sync.RWMutex
-	files   []*recordFile // oldest first; the current file is last
-	entries []*entry      // in the order read
+	follow  *record.Follower // the files, oldest first; the current file is last
+	entries []*entry         // in the order read
 	byID    map[string]*entry
 	starts  map[string]record.Start // by run, without the rule list
 	runs    []string                // runs in the order first seen
@@ -46,11 +43,7 @@ type store struct {
 }
 
 // recordFile is one file and how far it has been read.
-type recordFile struct {
-	name   string
-	info   os.FileInfo
-	offset int64 // the first byte not read yet
-}
+type recordFile = record.FollowedFile
 
 // entry is what the lists, filters and counts need of one request record.
 type entry struct {
@@ -144,86 +137,28 @@ type gapEntry struct {
 }
 
 func newStore(dir string) *store {
-	return &store{dir: dir, byID: map[string]*entry{}, starts: map[string]record.Start{}, rules: map[string][]record.Rule{}}
+	return &store{dir: dir, follow: record.NewFollower(dir), byID: map[string]*entry{}, starts: map[string]record.Start{}, rules: map[string][]record.Rule{}}
+}
+
+// files returns the record files known, oldest first; the current file is
+// last.
+func (s *store) files() []*recordFile {
+	return s.follow.Files()
 }
 
 // refresh reads what was added to the files since the last call. It
 // notices when the current file was renamed by rotation, and forgets the
 // records of files that were deleted.
 func (s *store) refresh() error {
-	rotated, err := record.RotatedFiles(s.dir)
-	if err != nil {
-		return err
-	}
-	names := append(rotated, record.CurrentFile)
-	infos := map[string]os.FileInfo{}
-	for _, name := range names {
-		info, err := os.Stat(filepath.Join(s.dir, name))
-		if err == nil {
-			infos[name] = info
-		} else if !errors.Is(err, os.ErrNotExist) {
-			return err
-		}
-	}
-
 	s.mu.Lock()
 	defer s.mu.Unlock()
-
-	// A known file may now have another name: the current file becomes a
-	// rotated one. The same file on disk keeps its read position.
-	var kept []*recordFile
-	for _, f := range s.files {
-		found := ""
-		for name, info := range infos {
-			if os.SameFile(f.info, info) {
-				found = name
-				break
-			}
+	return s.follow.Poll(s.forget, func(f *recordFile, offset int64, line []byte) {
+		if line == nil {
+			s.broken++ // longer than record.MaxLine
+			return
 		}
-		if found == "" {
-			s.forget(f)
-			continue
-		}
-		f.name = found
-		f.info = infos[found]
-		kept = append(kept, f)
-	}
-	s.files = kept
-
-	for _, name := range names {
-		info, ok := infos[name]
-		if !ok {
-			continue
-		}
-		f := s.file(name)
-		if f == nil {
-			f = &recordFile{name: name, info: info}
-			s.files = append(s.files, f)
-		}
-		if err := s.read(f); err != nil {
-			return err
-		}
-	}
-	sort.SliceStable(s.files, func(i, j int) bool { return fileOrder(s.files[i].name) < fileOrder(s.files[j].name) })
-	return nil
-}
-
-// fileOrder sorts rotated files by name, which holds their time, and the
-// current file last.
-func fileOrder(name string) string {
-	if name == record.CurrentFile {
-		return "\xff"
-	}
-	return name
-}
-
-func (s *store) file(name string) *recordFile {
-	for _, f := range s.files {
-		if f.name == name {
-			return f
-		}
-	}
-	return nil
+		s.add(f, offset, line)
+	})
 }
 
 // forget drops the records of a file that no longer exists.
@@ -251,49 +186,6 @@ func (s *store) forget(f *recordFile) {
 		}
 	}
 	s.gaps = gaps
-}
-
-// maxLine is the longest line that is read. The writer's limits keep a
-// record far below it, even with full_requests.
-const maxLine = 4 << 20
-
-// read reads the complete lines after f.offset. A last line without its
-// newline is still being written; it is read on a later call.
-func (s *store) read(f *recordFile) error {
-	file, err := os.Open(filepath.Join(s.dir, f.name))
-	if err != nil {
-		if errors.Is(err, os.ErrNotExist) {
-			return nil
-		}
-		return err
-	}
-	defer file.Close()
-	if info, err := file.Stat(); err == nil && info.Size() < f.offset {
-		// The file is shorter than what was read: it is not the same
-		// file any more. Read it again from the start.
-		s.forget(f)
-		f.offset = 0
-	}
-	if _, err := file.Seek(f.offset, io.SeekStart); err != nil {
-		return err
-	}
-	r := bufio.NewReaderSize(file, 64<<10)
-	for {
-		line, err := r.ReadBytes('\n')
-		if err != nil {
-			// io.EOF: nothing more, or a last line without its newline.
-			if errors.Is(err, io.EOF) {
-				return nil
-			}
-			return err
-		}
-		if len(line) <= maxLine {
-			s.add(f, f.offset, line)
-		} else {
-			s.broken++
-		}
-		f.offset += int64(len(line))
-	}
 }
 
 // add indexes one line.
@@ -426,7 +318,7 @@ func (s *store) load(id string) (json.RawMessage, error) {
 	var offset int64
 	var length int
 	if ok {
-		name, offset, length = e.file.name, e.offset, e.length
+		name, offset, length = e.file.Name, e.offset, e.length
 	}
 	s.mu.RUnlock()
 	if !ok {

@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/EfeSipahi/ids-system/internal/alerts"
 	"github.com/EfeSipahi/ids-system/internal/config"
 	"github.com/EfeSipahi/ids-system/internal/jsonedit"
 )
@@ -251,6 +252,31 @@ func importSetup(o importOptions, out io.Writer) error {
 	if machine.Records != nil {
 		machine.Records.Dir = o.recordsTo
 	}
+	// Where alerts go comes with the setup, if it has it; its secrets never
+	// do (docs/alerts/development-plan-alerts-out.md, section 12).
+	machine.Alerts = starter.Alerts
+	var alertNotes []string
+	if m.Alerts != nil {
+		a := *m.Alerts
+		a.Secrets = "" // this machine's secrets file
+		a.Destinations = slices.Clone(a.Destinations)
+		for i := range a.Destinations {
+			d := &a.Destinations[i]
+			for _, p := range []*string{&d.CAFile, &d.CertFile} {
+				if *p == "" {
+					continue
+				}
+				if !filepath.IsAbs(*p) {
+					*p = filepath.Join(filepath.Dir(o.config), *p)
+				}
+				alertNotes = append(alertNotes, fmt.Sprintf("alerts: destination %s names %s, which must be on this machine", d.Name, *p))
+			}
+			if d.Kind == alerts.KindWebhook || d.CertFile != "" {
+				alertNotes = append(alertNotes, fmt.Sprintf("alerts: destination %s waits for its secrets, which never come with a setup: set them on the dashboard, or in %s", d.Name, alerts.DefaultSecrets))
+			}
+		}
+		machine.Alerts = &a
+	}
 	machineRaw, err := json.MarshalIndent(machine, "", "  ")
 	if err != nil {
 		return err
@@ -262,6 +288,9 @@ func importSetup(o importOptions, out io.Writer) error {
 		return err
 	}
 	fmt.Fprintf(out, "  %s: the policy %s, records in %s\n", machineTo, rel, o.recordsTo)
+	for _, note := range alertNotes {
+		fmt.Fprintf(out, "  %s\n", note)
+	}
 
 	if records != "" {
 		if err := asideFolder(o.recordsTo, stamp, out); err != nil {

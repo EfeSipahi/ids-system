@@ -19,7 +19,8 @@
 # Git), with:
 #   install.sh                  the installer
 #   bin/                        ids-live, ids-dashboard, ids-config,
-#                               ids-offline, and Caddy with ids_copy; static
+#                               ids-offline, ids-alerts, and Caddy with
+#                               ids_copy; static
 #   share/rule-sets/            each coreruleset-VERSION: its setup file,
 #                               rules/ and LICENSE
 #   share/crs-tests/            CRS's tests as requests, for the Sandbox
@@ -94,7 +95,7 @@ mkdir -p "$OUT/bin" "$OUT/share/rule-sets" "$OUT/doc" "$OUT/licenses"
 echo "The programs ..."
 (cd "$SRC" && CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath \
 	-ldflags "-s -w -X $MODULE/internal/version.Version=$VERSION" \
-	-o "$OUT/bin/" ./cmd/ids-live ./cmd/ids-dashboard ./cmd/ids-config ./cmd/ids-offline) || fail "go build"
+	-o "$OUT/bin/" ./cmd/ids-live ./cmd/ids-dashboard ./cmd/ids-config ./cmd/ids-offline ./cmd/ids-alerts) || fail "go build"
 
 echo "Caddy $CADDY_VERSION with ids_copy ..."
 (cd "$SRC" && CGO_ENABLED=0 GOOS=linux GOARCH=amd64 XCADDY_GO_BUILD_FLAGS="-trimpath -ldflags=-s" \
@@ -122,7 +123,7 @@ echo "The installer, units and starter files ..."
 cp "$SRC/install/install.sh" "$OUT/"
 chmod 0755 "$OUT/install.sh"
 cp -r "$SRC/install/systemd" "$SRC/install/sysusers.d" "$SRC/install/tmpfiles.d" "$SRC/install/etc" "$OUT/"
-for doc in install/install.md engine/policy-format.md engine/profile-format.md live/copy-format.md records/records-format.md; do
+for doc in install/install.md engine/policy-format.md engine/profile-format.md live/copy-format.md records/records-format.md alerts/alerts-format.md; do
 	[ -f "$SRC/docs/$doc" ] || fail "docs/$doc is missing"
 	cp "$SRC/docs/$doc" "$OUT/doc/"
 done

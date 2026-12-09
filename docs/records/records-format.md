@@ -1,13 +1,13 @@
 # Record format
 
-Written: 23 October 2026. Updated 25 October 2026: applications and profiles (A04, decisions F1–F11), only as optional fields. Updated 18 November 2026: the live input `ids-live` (A01, decisions T1–T12), as optional fields and the new record type `gap`. Updated 23 November 2026: own rules ([development-plan-own-rules.md](../engine/development-plan-own-rules.md)), two optional fields of `rules[]`. Updated 6 December 2026: exceptions of groups, tags and paths, and rules tried out ([development-plan-config-format.md](../engine/development-plan-config-format.md), Q4 and Q5), as optional fields. Updated 7 December 2026: the response rules ([development-plan-response-rules.md](../engine/development-plan-response-rules.md), B6 to B9), as optional fields. Checked against the code and the lab's records on 19 November 2026; the request version and response encoding of the live input are described more exactly. Schema version: **1**.
+Written: 23 October 2026. Updated 25 October 2026: applications and profiles (A04, decisions F1–F11), only as optional fields. Updated 18 November 2026: the live input `ids-live` (A01, decisions T1–T12), as optional fields and the new record type `gap`. Updated 23 November 2026: own rules ([development-plan-own-rules.md](../engine/development-plan-own-rules.md)), two optional fields of `rules[]`. Updated 9 December 2026: `ids-alerts` reads the files too and sends the live input's alerts by syslog and webhook ([development-plan-alerts-out.md](../alerts/development-plan-alerts-out.md)); the format did not change. Updated 6 December 2026: exceptions of groups, tags and paths, and rules tried out ([development-plan-config-format.md](../engine/development-plan-config-format.md), Q4 and Q5), as optional fields. Updated 7 December 2026: the response rules ([development-plan-response-rules.md](../engine/development-plan-response-rules.md), B6 to B9), as optional fields. Checked against the code and the lab's records on 19 November 2026; the request version and response encoding of the live input are described more exactly. Schema version: **1**.
 
 This is the contract between the programs that write records and the programs that read them. Readers never change a record file: the dashboard keeps people's marks on records, its users and its change log in its own state folder ([dashboard-state.md](../dashboard/dashboard-state.md)).
 
 ```
 files:   request files ──▶ ids-offline ──writes──▶ records/*.jsonl ──reads──▶ ids-dashboard
-live:    proxy copies  ──▶ ids-live ─────writes──▶ (same files)
-later:                                                             ──reads──▶ webhook, syslog, MCP (I1)
+live:    proxy copies  ──▶ ids-live ─────writes──▶ (same files)    ──reads──▶ ids-alerts ──sends──▶ syslog, webhooks
+later:                                                             ──reads──▶ MCP (I1)
 ```
 
 The decisions behind it are R1–R7 and V4 (main plan, section 11.22). The code is in `internal/record`. Three golden tests pin the format of a request record: `internal/record/testdata/request-record.json` without applications, `request-record-profile.json` for a request of an application with a profile, and `request-record-live.json` for a request of the live input. The profile files themselves are described in `docs/engine/profile-format.md`.

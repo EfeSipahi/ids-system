@@ -879,6 +879,8 @@ type enginePage struct {
 	Live          *liveStatus   `json:"live,omitempty"`
 	NotAnalysed   int64         `json:"not_analysed_last_hour"`
 	NotAnalysedBy []missedCount `json:"not_analysed_by"`
+	// AlertsOut says whether ids-alerts sends (alerts_out_api.go).
+	AlertsOut *alertsLine `json:"alerts_out,omitempty"`
 }
 
 func (s *store) enginePage() enginePage {
@@ -936,9 +938,9 @@ func (s *store) enginePageAt(now time.Time) enginePage {
 			}
 		}
 	}
-	for _, f := range s.files {
-		if info, err := os.Stat(filepath.Join(s.dir, f.name)); err == nil {
-			p.Files = append(p.Files, fileRow{Name: f.name, Size: info.Size(), Modified: info.ModTime().UTC()})
+	for _, f := range s.files() {
+		if info, err := os.Stat(filepath.Join(s.dir, f.Name)); err == nil {
+			p.Files = append(p.Files, fileRow{Name: f.Name, Size: info.Size(), Modified: info.ModTime().UTC()})
 		}
 	}
 	for _, e := range s.entries {

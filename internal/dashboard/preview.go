@@ -59,6 +59,12 @@ type preview struct {
 	// Upgrade is the report of a pending change of the rule set's version
 	// (Q6 of docs/engine/development-plan-config-format.md).
 	Upgrade *upgrade.Report `json:"upgrade,omitempty"`
+	// AlertsOut is what the changes do to the alerts sent out
+	// (alerts_out_api.go).
+	AlertsOut *alertsPreview `json:"alerts_out,omitempty"`
+	// OnlyAlerts is true when the changes are all of the alerts sent
+	// out: the records are not worked on.
+	OnlyAlerts bool `json:"only_alerts,omitempty"`
 }
 
 // maxExamples is how many removed alerts the preview lists.

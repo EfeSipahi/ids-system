@@ -34,6 +34,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/EfeSipahi/ids-system/internal/alerts"
 	"github.com/EfeSipahi/ids-system/internal/engine"
 	"github.com/EfeSipahi/ids-system/internal/httpmodel"
 	"github.com/EfeSipahi/ids-system/internal/live"
@@ -97,6 +98,10 @@ type Product struct {
 	// .../coreruleset-4.30.0; "" in format 0.
 	RuleSetDir string `json:"-"`
 
+	// Alerts is the machine file's alerts section, for ids-config check;
+	// nil without one.
+	Alerts *alerts.Config `json:"-"`
+
 	// raw is the policy as read, for the fingerprint; machineRaw the
 	// machine file, for MachineState.
 	raw        []byte
@@ -126,6 +131,11 @@ type Machine struct {
 	// or "go" for Go's regexp alone, as before RE2 (O6 of
 	// docs/engine/development-plan-re2.md).
 	RegexpEngine string `json:"regexp_engine,omitempty"`
+	// Alerts are the destinations ids-alerts sends alerts and the IDS's
+	// health to (docs/alerts/development-plan-alerts-out.md); their
+	// secrets are in a file of their own. The other programs only check
+	// the section, and a change of it alone is not a change for ids-live.
+	Alerts *alerts.Config `json:"alerts,omitempty"`
 }
 
 // Load reads the configuration file at path. Relative paths in it start at
@@ -200,6 +210,12 @@ func parseMachine(path string, raw []byte, readFile func(string) ([]byte, error)
 	if err := validateMachine(m.Records, m.Live); err != nil {
 		return nil, fmt.Errorf("%s: %w", path, err)
 	}
+	if m.Alerts != nil {
+		m.Alerts.JoinPaths(dir)
+		if err := m.Alerts.Validate(); err != nil {
+			return nil, fmt.Errorf("%s: %w", path, err)
+		}
+	}
 	switch m.RegexpEngine {
 	case "", "re2", "go":
 	default:
@@ -213,7 +229,7 @@ func parseMachine(path string, raw []byte, readFile func(string) ([]byte, error)
 	if err != nil {
 		return nil, err
 	}
-	p.MachinePath, p.machineRaw = path, raw
+	p.MachinePath, p.machineRaw, p.Alerts = path, raw, m.Alerts
 	return p, nil
 }
 
@@ -540,11 +556,19 @@ func part(h hash.Hash, data []byte) {
 // MachineState identifies the content of the machine file the
 // configuration was read through, or is "" without one. The machine file
 // is not part of the fingerprint (choice 4), so ids-live compares this too.
+// The alerts section is left out: it is for ids-alerts, and a change of
+// it alone must not start a new run of ids-live.
 func (p *Product) MachineState() string {
 	if p.machineRaw == nil {
 		return ""
 	}
-	sum := sha256.Sum256(p.machineRaw)
+	raw := p.machineRaw
+	var top map[string]json.RawMessage
+	if json.Unmarshal(raw, &top) == nil {
+		delete(top, "alerts")
+		raw, _ = json.Marshal(top) // the keys sorted, the sections as written
+	}
+	sum := sha256.Sum256(raw)
 	return hex.EncodeToString(sum[:])
 }
 

@@ -1,0 +1,5 @@
+IDS alert on ids-1: csic-shop, score 10 (threshold 5)
+`GET /tienda1/publico/pagar.jsp` from `203.0.113.9`
+932240 `Remote Command Execution: Unix Command Injection evasion attempt detected`
+942130 `SQL Injection Attack: SQL Boolean-based attack detected`
+<https://ids.example.org:8443/alerts/65eq3fm2b5c7jhhkttmwuuztgr|Open in the dashboard>

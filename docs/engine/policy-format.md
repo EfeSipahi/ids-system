@@ -83,8 +83,74 @@ An application's exceptions add to these. A rule off for every application can't
 | `records` | As before: [records-format.md](../records/records-format.md), section 1 |
 | `live` | The live input's settings, as before |
 | `regexp_engine` | What runs the `@rx` expressions: `"re2"`, the default, Google's RE2 through the `go-re2` library; or `"go"`, Go's `regexp` alone, as before 8 December 2026. RE2 finds the same matches and the same matched text, and is much faster on long values ([development-plan-re2.md](development-plan-re2.md)); `"go"` is the way back should it ever misbehave (O6). `ids-config check` names the one in use. Left out: `"re2"` |
+| `alerts` | Where `ids-alerts` sends the alerts and the IDS's health: section 5.1. Left out: nowhere |
 
-The machine file is not part of the configuration's fingerprint: a change of the records settings is taken by `ids-live` with a new run of the same fingerprint. `ids-live` watches both files.
+The machine file is not part of the configuration's fingerprint: a change of the records settings is taken by `ids-live` with a new run of the same fingerprint. `ids-live` watches both files. A change of `alerts` alone is not a change for `ids-live`; `ids-alerts` takes it within 3 seconds.
+
+### 5.1. `alerts`
+
+Added 8 December 2026 ([development-plan-alerts-out.md](../alerts/development-plan-alerts-out.md)). The events are described in [alerts-format.md](../alerts/alerts-format.md).
+
+```json
+"alerts": {
+  "dashboard_url": "https://ids.example.org:8443",
+  "hostname": "ids-1",
+  "secrets": "/etc/ids/alerts-secrets.json",
+  "destinations": [
+    {"name": "siem", "kind": "syslog", "address": "siem.example.org:6514", "format": "cef",
+     "ca_file": "/etc/ids/alerts/siem-ca.pem", "heartbeat_minutes": 5},
+    {"name": "team-chat", "kind": "webhook", "shown_as": "https://chat.example.org/…", "body": "chat",
+     "only": {"types": ["alert", "summary", "health"], "applications": ["csic-shop"], "score_from": 10}}
+  ]
+}
+```
+
+| Field | Content |
+| --- | --- |
+| `dashboard_url` | The dashboard's address as people reach it, for the links in events. Left out: events have no link |
+| `hostname` | The name of this IDS in events. Left out: the machine's own name |
+| `secrets` | The secrets file, relative to the machine file. Left out: `/etc/ids/alerts-secrets.json` |
+| `destinations` | The destinations, each with the fields below. Empty: `ids-alerts` waits quietly |
+
+Fields of a destination:
+
+| Field | For | Content | Left out |
+| --- | --- | --- | --- |
+| `name` | both | 1 to 64 letters, digits, `-`, `_` or `.`; the key of its secrets and its place in the records. A renamed destination is a new one | required |
+| `kind` | both | `syslog` or `webhook` | required |
+| `address` | syslog | `host:port` | required |
+| `transport` | syslog | `tls`, `tcp` or `udp`. Without TLS, only to this machine unless `insecure` (AO11) | `tls` |
+| `format` | syslog | `json` (RFC 5424 with the event's JSON) or `cef` | `json` |
+| `facility` | syslog | `user`, `daemon`, `auth`, `authpriv`, `security`, or `local0` to `local7` | `local0` |
+| `ca_file` | both | The CA that signed the receiver's certificate, when it isn't one the system trusts | the system's CAs |
+| `cert_file` | syslog over TLS | A client certificate; its key is in the secrets file | none |
+| `shown_as` | webhook | How the address is shown: its scheme and host, such as `https://chat.example.org/…`. The address itself is a secret | "its address in the secrets file" |
+| `body` | webhook | `json` (the event) or `chat` (`{"text": ...}` for Slack, Mattermost, Discord's Slack form) | `json` |
+| `form` | both | `record` (the record without `full`) or `summary` | `record` for syslog, `summary` for a webhook |
+| `max_bytes` | both | The largest event, 1,024 to 1,048,576 bytes; a larger one is made smaller step by step (AO12) | 1,452 over UDP (one Ethernet datagram), 8,192 over TCP or TLS, 20,480 for a webhook |
+| `per_minute` | both | At most this many alerts a minute; the rest of a minute becomes one summary event. `0`: no limit | `0` for syslog, `30` for a webhook |
+| `max_age_minutes` | both | An alert older than this is not sent, and counted in a `not_sent` event (AO7) | `60` |
+| `heartbeat_minutes` | both | Sends a heartbeat this often (AO17). `0`: none | `0` |
+| `insecure` | both | `true` allows a connection without TLS to another machine | `false` |
+| `only` | both | Narrows what the destination gets: `types` (`alert`, `summary`, `health`), `applications` (`none` for requests of no application), `score_from` (an alert's score, or its response score). A test always passes | everything |
+
+The secrets file, readable only by `ids-alerts` and the dashboard:
+
+```json
+{"schema": 1, "destinations": {
+  "team-chat": {"url": "https://chat.example.org/hooks/EXAMPLE", "signing_secrets": ["whsec_EXAMPLE"]},
+  "siem": {"client_key_pem": "-----BEGIN PRIVATE KEY-----\n..."}}}
+```
+
+| Field | Content |
+| --- | --- |
+| `url` | A webhook's whole address, a secret: Slack's, for one, holds its key in the path |
+| `signing_secrets` | One or two Standard Webhooks secrets, `whsec_` and the base64 of 24 to 64 bytes; with two, both sign while a receiver changes over |
+| `client_key_pem` | The key of a syslog destination's `cert_file` |
+
+The dashboard's Settings page changes the section through the change path, an admin's with the password (AO10): a destination added, changed or removed, and `dashboard_url` and `hostname`. It writes the secrets file with them, keeping its owner, group and mode, and never puts a secret in a version or the change log ([dashboard-state.md](../dashboard/dashboard-state.md), section 9.1).
+
+`ids-config check` checks the section without the secrets and lists the destinations. `ids-alerts -check` checks the secrets too, and `ids-alerts -test NAME` sends one test event and says what came back. A destination whose secret is missing waits, with "secret not set"; the others go on.
 
 ## 6. Format 0
 
@@ -96,7 +162,7 @@ A file without `format` is of format 0: one file with `files` (the rule files, i
 
 | Command | What it does |
 | --- | --- |
-| `ids-config check FILE` | Loads a policy or machine file as `ids-live` would, with its rules and profiles, and says what it holds: the files, the rule set, the rules that run, the exceptions, the groups and tags off, the rules tried out, the applications, the records folder and the fingerprint; or what is wrong |
+| `ids-config check FILE` | Loads a policy or machine file as `ids-live` would, with its rules and profiles, and says what it holds: the files, the rule set, the rules that run, the exceptions, the groups and tags off, the rules tried out, the applications, the records folder, where alerts are sent and the fingerprint; or what is wrong |
 | `ids-config convert [-print] FILE` | Section 6 |
 | `ids-config upgrade [-to VERSION] FILE` | Without `-to`, lists the versions of the rule set on this machine. With it, says what that version would change, and changes nothing: the files added and removed; the rules new, gone and changed (compared as parsed, the release in `ver` aside); what the engine can't run in it; whether the policy as it is loads with it; the exceptions, of the policy and the applications, that point at rules gone or changed or whose group or tag covers other rules; and the settings no file of the version mentions any more |
 

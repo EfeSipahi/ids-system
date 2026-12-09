@@ -104,7 +104,7 @@ async (mcpPage) => {
     // 4. The parts of a card: a block part keeps 16px from the next part,
     // the parts of one form 12px, Copy 8px above its code; anything else at
     // least 8px.
-    const blockPart = ".table-wrap, table, pre, ul, ol, dl, .form-grid, .inline-form, .form-actions, .button-row";
+    const blockPart = ".table-wrap, table, pre, ul, ol, dl, .form-grid, .inline-form, .form-actions, .button-row, cds-inline-notification";
     const formPart = ".form-grid, .inline-form, .form-actions";
     const boxPart = blockPart + ", .card, fieldset, details, .raw-tools, .button-row, .test-bar, .mark-bar, .export-bar, button, a.button, input, select, textarea";
     for (const c of cards) {

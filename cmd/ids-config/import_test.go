@@ -49,7 +49,10 @@ func importLayout(t *testing.T) (string, importOptions) {
 }
 `)
 	write(filepath.Join(old, "configs", "shop.machine.json"), `{"format": 1, "policy": "shop.json", "rule_sets": "`+repo+`",
-  "records": {"dir": "../records", "max_file_mb": 3, "keep_files": 7, "full_requests": false, "secret_names": ["pin"], "max_age_days": 30}}
+  "records": {"dir": "../records", "max_file_mb": 3, "keep_files": 7, "full_requests": false, "secret_names": ["pin"], "max_age_days": 30},
+  "alerts": {"hostname": "ids-old", "secrets": "../dev-secrets.json", "destinations": [
+    {"name": "siem", "kind": "syslog", "address": "siem.example.org:6514", "ca_file": "siem-ca.pem"},
+    {"name": "chat", "kind": "webhook", "shown_as": "https://chat.example.org/…", "body": "chat"}]}}
 `)
 	copyIn("profiles/csic-shop.json", filepath.Join(old, "profiles", "shop.json"))
 	copyIn("testdata/own-rules/own-rules.conf", filepath.Join(old, "own-rules", "shop.conf"))
@@ -138,6 +141,20 @@ func TestImport(t *testing.T) {
 		m.Records.MaxFileMB != 3 || m.Records.KeepFiles != 7 || m.Records.MaxAgeDays != 30 || len(m.Records.SecretNames) != 1 ||
 		m.Live == nil || m.Live.Socket != "/run/ids-live/copies.sock" {
 		t.Errorf("machine file %+v, records %+v", m, m.Records)
+	}
+	if a := m.Alerts; a == nil || a.Hostname != "ids-old" || a.Secrets != "" || len(a.Destinations) != 2 || a.Destinations[0].CAFile != filepath.Join(old, "configs", "siem-ca.pem") {
+		t.Errorf("alerts %+v", m.Alerts)
+	}
+	for _, want := range []string{
+		"alerts: destination siem names " + filepath.Join(old, "configs", "siem-ca.pem") + ", which must be on this machine",
+		"alerts: destination chat waits for its secrets, which never come with a setup: set them on the dashboard, or in /etc/ids/alerts-secrets.json",
+	} {
+		if !strings.Contains(text, want) {
+			t.Errorf("no %q:\n%s", want, text)
+		}
+	}
+	if strings.Contains(text, "destination siem waits") {
+		t.Errorf("siem needs no secret:\n%s", text)
 	}
 	if _, err := os.Stat(filepath.Join(o.etc, "configs", machineName+".before-import-20261207T120000Z")); err != nil {
 		t.Errorf("the starter machine file was not kept aside: %v", err)

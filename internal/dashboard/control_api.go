@@ -265,6 +265,12 @@ func (s *Server) preview(object string) preview {
 		p.Error = err.Error()
 		return p
 	}
+	// Changes of the alerts sent out alone change nothing the records
+	// could tell.
+	if !slices.ContainsFunc(list, func(ch pendingChange) bool { return !slices.Contains(alertsKinds, ch.Kind) }) {
+		p.AlertsOut, p.OnlyAlerts = s.alertsPreview(before.Alerts, b.product.Alerts, list), true
+		return p
+	}
 	beforeRules, err := s.control.previewRules(before)
 	if err != nil {
 		p.Error = "the rules of the configuration on disk do not load: " + err.Error()
@@ -285,6 +291,9 @@ func (s *Server) preview(object string) preview {
 	}
 	out := s.store.previewChanges(object, before, b.product, beforeRules, afterRules)
 	out.Changes = len(list)
+	if object == objectGlobal {
+		out.AlertsOut = s.alertsPreview(before.Alerts, b.product.Alerts, list)
+	}
 	return out
 }
 

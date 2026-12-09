@@ -29,6 +29,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/EfeSipahi/ids-system/internal/alerts"
 	"github.com/EfeSipahi/ids-system/internal/config"
 	"github.com/EfeSipahi/ids-system/internal/engine"
 	"github.com/EfeSipahi/ids-system/internal/httpmodel"
@@ -99,7 +100,7 @@ const (
 // analyst may propose (W9).
 var (
 	appKinds     = []string{kindRuleOff, kindRuleSkip, kindRuleOn, kindSetting, kindSettingRemove, kindException, kindExceptionRemove, kindMode, kindLevel, kindHosts, kindPaths, kindRemoveApp, kindProfile, kindRestore}
-	globalKinds  = []string{kindDefaultLevel, kindExclude, kindInclude, kindException, kindExceptionRemove, kindRuleSet, kindFiles, kindBodyLimit, kindRequireProfile, kindRecords, kindLive, kindAddApp, kindOwnRuleAdd, kindOwnRuleEdit, kindOwnRuleRemove, kindRestore}
+	globalKinds  = []string{kindDefaultLevel, kindExclude, kindInclude, kindException, kindExceptionRemove, kindRuleSet, kindFiles, kindBodyLimit, kindRequireProfile, kindRecords, kindLive, kindAddApp, kindOwnRuleAdd, kindOwnRuleEdit, kindOwnRuleRemove, kindAlertsDestination, kindAlertsRemove, kindAlertsSection, kindRestore}
 	analystKinds = []string{kindRuleOff, kindRuleSkip, kindRuleOn, kindSetting, kindException}
 	ownKinds     = []string{kindOwnRuleAdd, kindOwnRuleEdit, kindOwnRuleRemove}
 )
@@ -163,7 +164,16 @@ type pendingChange struct {
 	// from Reason, and what kindExceptionRemove takes back.
 	Exception *profile.Exception `json:"exception,omitempty"`
 	// RuleSet is the version of kindRuleSet.
-	RuleSet  string    `json:"rule_set,omitempty"`
+	RuleSet string `json:"rule_set,omitempty"`
+	// Destination is an alerts destination as the form gives it, without
+	// its secrets (alerts_out.go). Secrets come with the change, and are
+	// kept apart from it before it is written; SecretNotes say what it
+	// does to them, without them.
+	Destination   *alerts.Destination `json:"destination,omitempty"`
+	Secrets       *secretsChange      `json:"secrets,omitempty"`
+	SecretNotes   []string            `json:"secret_notes,omitempty"`
+	AlertsSection *alertsSection      `json:"alerts_section,omitempty"`
+
 	Name     string    `json:"name,omitempty"`
 	Version  string    `json:"version,omitempty"`
 	Reason   string    `json:"reason,omitempty"`
@@ -337,7 +347,15 @@ func (c *control) try(object string, ch pendingChange) (pendingChange, error) {
 	return c.addOrTry(object, ch, false)
 }
 
+// addOrTry adds or tries a change. The change it returns never has the
+// secrets it came with.
 func (c *control) addOrTry(object string, ch pendingChange, write bool) (pendingChange, error) {
+	out, err := c.addOrTrySecrets(object, ch, write)
+	out.Secrets = nil
+	return out, err
+}
+
+func (c *control) addOrTrySecrets(object string, ch pendingChange, write bool) (pendingChange, error) {
 	if c.path == "" {
 		return ch, errNoConfig
 	}
@@ -363,10 +381,23 @@ func (c *control) addOrTry(object string, ch pendingChange, write bool) (pending
 			return ch, err
 		}
 	}
+	// The alerts' secrets after the pending changes and this one.
+	var secrets *alerts.Secrets
+	if slices.Contains(alertsKinds, ch.Kind) {
+		if secrets, err = c.prepareAlerts(p.Objects[object], &ch); err != nil {
+			return ch, err
+		}
+	}
 	list := append(slices.Clone(p.Objects[object]), ch)
 	b, err := c.build(object, list)
 	if err != nil {
 		return ch, err
+	}
+	if ch.Kind == kindAlertsDestination {
+		if err := finishAlerts(&ch, b, secrets); err != nil {
+			return ch, err
+		}
+		list[len(list)-1] = ch
 	}
 	// A change of the rule set's version is added even when the rules would
 	// not load with it: its preview's upgrade report says why. Applying
@@ -379,7 +410,20 @@ func (c *control) addOrTry(object string, ch pendingChange, write bool) (pending
 	if !write {
 		return ch, nil
 	}
+	// The secrets go to their own file; the pending changes never hold
+	// them.
+	list[len(list)-1].Secrets = nil
 	p.Objects[object] = list
+	if ch.Secrets != nil {
+		values, err := c.readPendingSecrets()
+		if err != nil {
+			return ch, err
+		}
+		values[ch.ID] = *ch.Secrets
+		if err := c.writePendingSecrets(values, p); err != nil {
+			return ch, err
+		}
+	}
 	return ch, c.writePending(p)
 }
 
@@ -398,7 +442,10 @@ func (c *control) drop(object, id string) (pendingChange, error) {
 	}
 	ch := list[i]
 	p.Objects[object] = slices.Delete(slices.Clone(list), i, i+1)
-	return ch, c.writePending(p)
+	if err := c.writePending(p); err != nil {
+		return ch, err
+	}
+	return ch, c.forgetSecrets(p)
 }
 
 var errNoPending = errors.New("no such pending change")
@@ -581,6 +628,8 @@ func checkChange(object string, ch *pendingChange) error {
 		if ch.Rule < engine.OwnFirstID || ch.Rule > engine.OwnLastID {
 			return errors.New("give the number of the own rule")
 		}
+	case kindAlertsDestination, kindAlertsRemove, kindAlertsSection:
+		return checkAlertsChange(ch)
 	case kindRestore:
 		if !validVersionID(ch.Version) {
 			return errors.New("give the version to undo")
@@ -1304,6 +1353,8 @@ func (w *work) applyGlobal(ch pendingChange) error {
 		return w.addApp(ch)
 	case kindOwnRuleAdd, kindOwnRuleEdit, kindOwnRuleRemove:
 		return w.applyOwn(ch)
+	case kindAlertsDestination, kindAlertsRemove, kindAlertsSection:
+		return w.applyAlerts(ch)
 	default:
 		return fmt.Errorf("kind %q is not a change for every application", ch.Kind)
 	}
@@ -1485,6 +1536,8 @@ type applied struct {
 	Version version `json:"version"`
 	// Unchanged is true when the changes left every file as it was.
 	Unchanged bool `json:"unchanged,omitempty"`
+	// Notes say more of what was done, or what could not be.
+	Notes []string `json:"notes,omitempty"`
 }
 
 // apply applies an object's pending changes together, as one version.
@@ -1515,10 +1568,30 @@ func (c *control) apply(object, user, reason string) (applied, error) {
 	if err := c.check(b); err != nil {
 		return applied{}, err
 	}
+	// The alerts' secrets are not in the versions (section 11 of
+	// docs/alerts/development-plan-alerts-out.md): those added are written
+	// before the machine file, so that ids-alerts finds a new
+	// destination's secrets with it, and those of destinations removed
+	// after it.
+	var plan *secretsPlan
+	var notes []string
+	if object == objectGlobal {
+		if plan, notes, err = c.planSecrets(list, b.product); err != nil {
+			return applied{}, err
+		}
+	}
 	v := version{Object: object, Time: c.now().UTC(), User: user, Reason: reason, Items: list, Undoes: b.undoing}
-	if len(b.files) == 0 {
+	if len(b.files) == 0 && plan == nil {
 		delete(p.Objects, object)
-		return applied{Version: v, Unchanged: true}, c.writePending(p)
+		if err := c.writePending(p); err != nil {
+			return applied{}, err
+		}
+		return applied{Version: v, Unchanged: true, Notes: notes}, c.forgetSecrets(p)
+	}
+	if plan != nil && !sameSecrets(plan.union, plan.base) {
+		if err := writeSecrets(plan.path, plan.union); err != nil {
+			return applied{}, fmt.Errorf("the alerts' secrets file %s could not be written, so nothing was changed: %w", plan.path, err)
+		}
 	}
 	if err := c.saveVersion(&v, b.files); err != nil {
 		return applied{}, err
@@ -1539,12 +1612,32 @@ func (c *control) apply(object, user, reason string) (applied, error) {
 			return applied{}, fmt.Errorf("%s could not be written: %w; the files before it are written, and version %s keeps them all", f.path, err, v.ID)
 		}
 	}
+	if plan != nil && !sameSecrets(plan.final, plan.union) {
+		if err := writeSecrets(plan.path, plan.final); err != nil {
+			notes = append(notes, fmt.Sprintf("The secrets of the destinations removed could not be deleted from %s: %v", plan.path, err))
+		}
+	}
 	if fp, err := b.product.Fingerprint(b.product.Level()); err == nil {
 		v.Fingerprint = fp
 		c.writeMeta(v)
 	}
+	if plan != nil || slices.ContainsFunc(list, func(ch pendingChange) bool { return slices.Contains(alertsKinds, ch.Kind) }) {
+		notes = append(notes, "The alerts' settings reach ids-alerts within a few seconds; it does not stop.")
+	}
 	delete(p.Objects, object)
-	return applied{Version: v}, c.writePending(p)
+	if err := c.writePending(p); err != nil {
+		return applied{}, err
+	}
+	return applied{Version: v, Notes: notes}, c.forgetSecrets(p)
+}
+
+// forgetSecrets drops the secrets of changes no longer pending.
+func (c *control) forgetSecrets(p pendingFile) error {
+	values, err := c.readPendingSecrets()
+	if err != nil || len(values) == 0 {
+		return err
+	}
+	return c.writePendingSecrets(values, p)
 }
 
 // previewRules returns a configuration's rules for the preview when it

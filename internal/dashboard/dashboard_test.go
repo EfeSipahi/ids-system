@@ -250,7 +250,7 @@ func TestStoreFollowsRotation(t *testing.T) {
 			t.Errorf("load(%s): %v", id, err)
 		}
 	}
-	if names := []string{s.files[0].name, s.files[1].name}; names[0] != filepath.Base(rotated) || names[1] != record.CurrentFile {
+	if names := []string{s.files()[0].Name, s.files()[1].Name}; names[0] != filepath.Base(rotated) || names[1] != record.CurrentFile {
 		t.Errorf("files = %v", names)
 	}
 
@@ -702,9 +702,16 @@ func TestLoadConfig(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := Config{Listen: DefaultListen, RecordsDir: filepath.Join(filepath.Dir(dir), "records"), StateDir: "/var/lib/ids", SessionIdleMinutes: DefaultIdleMinutes, path: filepath.Join(dir, "dashboard.json")}
+	// ids-alerts's state is beside the dashboard's by default:
+	// /var/lib/ids/alerts beside /var/lib/ids/dashboard when installed.
+	want := Config{Listen: DefaultListen, RecordsDir: filepath.Join(filepath.Dir(dir), "records"), StateDir: "/var/lib/ids", SessionIdleMinutes: DefaultIdleMinutes, AlertsState: "/var/lib/alerts", path: filepath.Join(dir, "dashboard.json")}
 	if !reflect.DeepEqual(cfg, want) {
 		t.Errorf("config = %+v, want %+v", cfg, want)
+	}
+	// Given, it starts at the configuration's folder, as the other paths.
+	cfg, err = LoadConfig(write(`{"records_dir": "r", "state_dir": "s", "alerts_state": "a"}`))
+	if err != nil || cfg.AlertsState != filepath.Join(dir, "a") {
+		t.Errorf("alerts_state = %q, %v", cfg.AlertsState, err)
 	}
 	// The test tab's paths start at the configuration's folder too.
 	cfg, err = LoadConfig(write(`{"records_dir": "r", "state_dir": "s", "test_configs": ["a.json", "/etc/ids/b.json"], "test_requests_dir": "../crs"}`))

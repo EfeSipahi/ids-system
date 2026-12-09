@@ -1672,6 +1672,36 @@ All five stages of [docs/dashboard/development-plan-marks-users.md](dashboard/de
 
 **Next in the order:** the user's choice: a false positive turned into an exception (with a preview and a history), settings pages, more views, or the response rules (K8) and alerts by webhook and syslog.
 
+### 11.52. Alerts sent out by syslog and webhook — 8 December 2026
+
+The user asked for a plan to send alerts by syslog and webhook ("okay lets write plan for integrating syslog and webhook"), the step after the response rules in the order of section 11.22 (R6), after asking whether they are for other systems such as a SIEM. Before approving, the user asked whether the plan was comprehensive; it was then extended with measurements on the records, examples of every message, the failure cases, security, the tests and the risks. The measurements found a flaw of the first version: every live alert record is larger than the 2,048 bytes a UDP syslog receiver should take, and 544 of 12,269 alert records of the request files are larger than rsyslog's default 8 KB; AO12 settles it.
+
+The user approved all seventeen decisions as recommended ("i approve all decisions"):
+
+1. AO1: a new program, `ids-alerts`, with its own unit and user, follows the record files; `ids-live` keeps no network.
+2. AO2: alerts, and the IDS's health: `ids-live` silent, no copier, copies dropped, events not sent, a destination failing.
+3. AO3: only the live input's runs.
+4. AO4: syslog over TLS, TCP and UDP; RFC 5424 with the event as JSON, or CEF.
+5. AO5: a webhook's body as JSON or a chat text, signed as Standard Webhooks has it.
+6. AO6: a summary or the whole record, chosen per destination; `full` never.
+7. AO7: at least once: each destination keeps its place in the files on disk, with an age limit of one hour by default.
+8. AO8: a limit per destination in alerts a minute, the rest in one summary; none for syslog, 30 for a webhook by default.
+9. AO9: the settings in an `alerts` section of the machine file, the secrets in `/etc/ids/alerts-secrets.json`.
+10. AO10: in the dashboard, destinations through the change path, a test button and each destination's state; admins only, with the password.
+11. AO11: TLS required, except to the machine itself, unless a destination says `"insecure": true`.
+12. AO12: a size limit per destination (UDP 2,048 bytes, TCP and TLS 8,192, a webhook 20,480); an event over it made smaller in fixed steps, never cut in the middle. On 9 December 2026 the user set UDP's to 1,452 bytes, one Ethernet datagram, as RFC 5426 recommends ("1452 bytes, go with your recommendation"), after stage 9 saw larger datagrams lost as fragments.
+13. AO13: a webhook's redirect never followed.
+14. AO14: no proxy; the environment's proxy settings ignored.
+15. AO15: link-local, multicast and unspecified addresses refused, checked on the address connected to.
+16. AO16: a health problem told when it begins and ends, and again every 4 hours while it lasts.
+17. AO17: a heartbeat that a destination can ask for.
+
+The plan is [docs/alerts/development-plan-alerts-out.md](alerts/development-plan-alerts-out.md), with sixteen choices of how, approved with the decisions, and ten stages. It also found a fault of the records, older than the plan: `analysis.body_reason` has no length limit and no masking (the plan's section 3.4).
+
+Stages 1 to 8 were done on 8 December 2026: the record follower shared by the dashboard and `ids-alerts`, the events, syslog, webhooks and the program, with its `alerts` section in the machine file, the installer, checked in the Fedora and Debian containers, and the dashboard's card "Alerts sent out" on the Settings page, whose changes go through the change path with the secrets kept out of the versions. The plan's notes say where the work went beyond its text.
+
+Stages 9 and 10 were done on 9 December 2026, so the plan is finished; it was committed and pushed the same day. The full checks ran in the lab through Caddy (`lab/lab.sh alerts`), with seven destinations, ten-minute outages and a storm of 1,824 alerts in a minute, and with rsyslog 8.2604.0 in the Fedora test container, installed there with the user's OK ("yes install rsyslog in the container"). Every check of the plan's section 15 passed, at most 28 MB of memory. They found four faults, all fixed: a minute's summary lost on a stop, 55 MB while catching up, CEF health events without their destination, and UDP datagrams lost as fragments. For the last, the user set UDP's size limit to 1,452 bytes (AO12, above). `install.md` has a new section 8 on receiving the alerts: rsyslog over TLS with `mmjsonparse`, UDP, and a SIEM's file agent. Left open: `analysis.body_reason`, left for later by the user on 9 December 2026 (the plan's note 7). The CPU `ids-alerts` used in the last run's timing, twice the earlier runs', was a fault of the lab's step 5, fixed the same day: `ids-live` is no slower while `ids-alerts` sends (the plan's note 8).
+
 ### 11.51. RE2 for regular expressions — 8 December 2026
 
 The user asked to look at the speed of long request values (open point 1 of `context.md`, section 3.2). Measured: 10 KB of text in a form takes 60 ms at level 1 and 132 ms at level 4, 100 KB 226 ms and 717 ms, growing in step with the length; 78% of it is in Go's `regexp`, whose NFA carries thousands of states a byte through CRS's long expressions without a fixed word, above all the four Unix command rules 932230, 932235, 932250 and 932260 (47 of the 59 ms). RE2 through the `go-re2` library (RE2 compiled to Go code, no cgo) ran all 258 request expressions over 10 KB in 5 ms against 210 ms, agreed with Go's `regexp` in all 9,652,038 comparisons on CRS's test values and on the matched text of all 477,019 matches, and, once each byte that isn't UTF-8 is given to it as U+FFFD, on values with stray bytes too; coregex was slower than Go's `regexp`. A prototype brought 10 KB of text to 3.0 ms and an ordinary GET from 0.76 to 0.48 ms. Approved by the user on 8 December 2026, all as recommended ("approve all and start"):

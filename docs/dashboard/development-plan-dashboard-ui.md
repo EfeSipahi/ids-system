@@ -423,7 +423,7 @@ The user's choice: the pages move from the header to a navigation panel on the l
    | Under the tabs, the breadcrumbs, the filters and the boxes above the filters | 16 px |
    | Between cards, and between the items of a stack | 16 px |
    | Inside a card, its padding | 16 px |
-   | After a block part of a card (a table, a code box, a list, a form, a row of buttons) | 16 px |
+   | After a block part of a card (a table, a code box, a list, a form, a row of buttons, a banner) | 16 px |
    | Between the parts of one form (two forms, a form and its buttons) | 12 px |
    | Between form rows | 12 px |
    | Between buttons side by side | 8 px |
@@ -452,7 +452,8 @@ The user's choice: the pages move from the header to a navigation panel on the l
    - after the fix: 25 pages, with the own-rule form open and a Test tab answer, at 1366 light, 1920 light and 1366 dark: no finding, no page left unchecked;
    - screenshots of 14 pages in the three views looked at; the radio rows (point 6.3) were found there and fixed;
    - a network blip in WSL (`ERR_NETWORK_CHANGED`) once broke a run's navigation for the rest of a view; the check now tries a page three times and lists any page left unchecked, and such a round does not count.
-8. How to run the check: in Playwright MCP, log in to the dashboard in a new context made with `ignoreHTTPSErrors`, and leave it open; then run `browser_run_code_unsafe` with `filename` set to `tools/spacing-check.js`. The script holds no password, logs in nowhere and changes nothing; it returns "No findings" or each finding with its page and views. A new context also starts with an empty cache: the browser keeps `app.css` under its versioned address.
+8. Added on 8 December 2026, approved by the user as recommended: a banner (Carbon's inline notification) inside a card is a block part, 16 px above the part after it. On the Engine page the banner "Running, but no copier is connected." touched the list under it (0 px); the check found it. One CSS rule and the check's list of block parts.
+9. How to run the check: in Playwright MCP, log in to the dashboard in a new context made with `ignoreHTTPSErrors`, and leave it open; then run `browser_run_code_unsafe` with `filename` set to `tools/spacing-check.js`. The script holds no password, logs in nowhere and changes nothing; it returns "No findings" or each finding with its page and views. A new context also starts with an empty cache: the browser keeps `app.css` under its versioned address.
 
 ## Contrast, short texts and card hover (5 December 2026)
 

@@ -353,8 +353,9 @@ details.card[open] > summary { margin-bottom: 16px; }
 /* Space between the parts of a card (the Spacing section of
    docs/dashboard/development-plan-dashboard-ui.md): a block part keeps 16px
    (Carbon's spacing-05) from the part after it, the parts of one form 12px
-   (spacing-04); a paragraph keeps its own 8px. */
-.card > :is(.table-wrap, table, pre, ul, ol, dl, .form-grid, .inline-form, .form-actions, .button-row):not(:last-child) { margin-bottom: 16px; }
+   (spacing-04); a paragraph keeps its own 8px. A banner (an inline
+   notification) is a block part too (8 December 2026). */
+.card > :is(.table-wrap, table, pre, ul, ol, dl, .form-grid, .inline-form, .form-actions, .button-row, cds-inline-notification):not(:last-child) { margin-bottom: 16px; }
 .card > :is(.form-grid, .inline-form, .form-actions):has(+ :is(.form-grid, .inline-form, .form-actions)) { margin-bottom: 12px; }
 .grid-2 { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
 .grid-2x2 { display: grid; gap: 16px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -384,6 +385,7 @@ details.card[open] > summary { margin-bottom: 16px; }
 .badge.above::before { background: transparent; border: 2px solid var(--muted); width: 6px; height: 6px; }
 .badge.excluded::before { background: var(--muted); border-radius: 1px; }
 .badge.off::before { background: var(--muted); width: 10px; height: 2px; border-radius: 0; }
+.badge.failing::before { background: var(--error); border-radius: 1px; }
 .badge.tried::before { background: transparent; border: 2px dashed var(--success); width: 6px; height: 6px; }
 .badge.profile::before { background: transparent; border: 2px solid var(--tag-purple); border-radius: 1px; width: 6px; height: 6px; transform: rotate(45deg); }
 .part-head h2 { font-size: 1.25rem; margin: 0; }
@@ -781,6 +783,18 @@ ul.changes .what { font-weight: 600; display: flex; flex-wrap: wrap; gap: 8px; a
 .item-actions { display: flex; gap: 8px; margin-top: 4px; }
 .preview { border-left: 3px solid var(--interactive); padding-left: 16px; margin: 8px 0 16px; }
 .preview h3 { margin: 0; font-size: 1rem; }
+/* The alerts sent out (docs/alerts/development-plan-alerts-out.md, section 11) */
+.preview h4, .alerts-form h4 { margin: 0; font-size: 0.875rem; font-weight: 600; }
+.alerts-form h3 { margin: 0; font-size: 1rem; }
+.alerts-form { padding-top: 16px; border-top: 1px solid var(--border-subtle); }
+table.alerts-out td { vertical-align: top; }
+table.alerts-out td.state { min-width: 14rem; }
+.alerts-out-body > :empty { display: none; }
+/* The card is a part of the Settings page of its own, under the view */
+#alerts-out-box:empty { display: none; }
+#alerts-out-box { margin-top: 16px; }
+.item-actions.stacked { flex-direction: column; align-items: stretch; margin-top: 0; }
+pre.secret-once { font-size: 0.875rem; }
 /* The line that names a list of the preview keeps a paragraph's 8px above
    its table. */
 .preview .sub + :is(table, .table-wrap) { margin-top: 8px; }
@@ -813,7 +827,7 @@ table.history td { vertical-align: top; }
 .form-row select, .form-row input, .form-row textarea { max-width: min(36rem, 100%); }
 .check-row { display: flex; gap: 8px; align-items: center; }
 .inline-form { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: end; margin-top: 12px; }
-.stack > .inline-form { margin-top: 0; }
+.stack > .inline-form, .stack > .form-actions { margin-top: 0; }
 .inline-form .form-row input { min-width: 12rem; }
 /* Beside a 40px field a button is 40px too: Carbon's md size for both */
 .inline-form:has(.form-row) button:not(.copy) { min-height: 40px; }

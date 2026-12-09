@@ -37,3 +37,11 @@ func unlockFile(f *os.File) {
 		f.Close()
 	}
 }
+
+// fileGID returns the group of a file.
+func fileGID(info os.FileInfo) int {
+	if st, ok := info.Sys().(*syscall.Stat_t); ok {
+		return int(st.Gid)
+	}
+	return -1
+}

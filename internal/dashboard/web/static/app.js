@@ -1750,6 +1750,7 @@
   // (W4), on one page, each control naming its reach (W5).
   function settingsPage() {
     changesPanel("global", document.getElementById("changes"));
+    alertsOutCard(document.getElementById("alerts-out-box"));
     const notice = el("div", { "aria-live": "polite" });
     every(async () => {
       const p = await api("/api/settings");
@@ -1856,6 +1857,330 @@
     });
   }
 
+  // ---- Alerts sent out (docs/alerts/development-plan-alerts-out.md, section 11) ----
+
+  // The facilities a syslog destination may use, and the defaults of a
+  // destination's settings (internal/alerts/config.go).
+  const facilities = ["local0", "local1", "local2", "local3", "local4", "local5", "local6", "local7", "user", "daemon", "auth", "authpriv", "security"];
+  const alertDefaults = {
+    syslog: { transport: "tls", format: "json", facility: "local0", form: "record", per_minute: 0, max_bytes: { tls: 8192, tcp: 8192, udp: 1452 } },
+    webhook: { body: "json", form: "summary", per_minute: 30, max_bytes: 20480 },
+  };
+
+  // destFilters says what a destination's filter lets through.
+  function destFilters(d) {
+    const f = d.only;
+    if (!f) return "everything";
+    const parts = [];
+    if (f.types && f.types.length) parts.push(f.types.join(", "));
+    if (f.applications && f.applications.length) parts.push("of " + f.applications.join(", "));
+    if (f.score_from) parts.push(`score ${f.score_from} or more`);
+    return parts.length ? parts.join("; ") : "everything";
+  }
+
+  // destState is a destination's state, as ids-alerts writes it.
+  function destState(row, running) {
+    const st = row.state;
+    if (row.waits) return el("div", {}, el("div", {}, el("span", { class: "badge off" }, "Waits")), row.waits);
+    if (!st) return el("span", { class: "muted" }, running ? "nothing sent yet" : "–");
+    return el("div", {},
+      st.last_error ? el("div", {}, el("div", {}, el("span", { class: "badge failing" }, st.error_since ? `Fails since ${fmtTime(st.error_since)}` : "Last error")), el("div", { class: "wrap" }, st.last_error)) : null,
+      el("div", {}, st.last_sent ? `Last sent ${fmtTime(st.last_sent)} (${ago(st.last_sent)})` : "Nothing sent yet"),
+      el("div", { class: "sub" }, `${nf.format(st.sent)} sent, ${nf.format(st.waiting)} waiting, ${nf.format(st.not_sent)} not sent`));
+  }
+
+  // alertsOutCard is the Settings page's card of the destinations
+  // ids-alerts sends alerts and health events to: their state, and for an
+  // admin the forms that add, change and remove them as pending changes,
+  // and the test button. It reads its data on its own, every few seconds;
+  // an open form is left alone.
+  function alertsOutCard(box) {
+    if (!box) return;
+    const notice = el("div", { "aria-live": "polite" });
+    const head = el("div", { class: "stack" });
+    const table = el("div", {});
+    const form = el("div", {});
+    let key = "", data = null;
+    const testing = new Set();
+
+    const test = async (name) => {
+      testing.add(name);
+      draw(data);
+      try {
+        const a = await send("/api/alerts-out/test", { name });
+        refill(notice, banner(a.sent ? "success" : "error", `Test to ${name}: ${a.sent ? "sent" : "not sent"}.`, a.result));
+      } catch (err) {
+        if (err.message !== "login required") refill(notice, banner("error", `Test to ${name}: not sent.`, err.message));
+      }
+      testing.delete(name);
+      draw(data);
+    };
+    const remove = (name) => {
+      if (!window.confirm(`Remove the destination ${name}? It goes to the pending changes; when they are applied, its secrets are deleted and its place in the records is forgotten.`)) return;
+      addChange("global", { kind: "alerts_remove", name }, notice);
+    };
+
+    const draw = (a) => {
+      if (!a.configured) {
+        refill(head, el("p", { class: "muted" }, "The alerts sent out are set in the machine file. ", a.why || ""));
+        refill(table);
+        return;
+      }
+      const n = a.destinations.length;
+      refill(head,
+        a.problem ? banner("error", "ids-alerts says something is wrong.", a.problem) : null,
+        n && !a.running ? banner("warning", "ids-alerts is not running.", `Nothing is sent: ${a.state_error || "it has not written its state"}. Where the IDS is installed: systemctl status ids-alerts.`) : null,
+        a.secrets_error ? banner("error", "The secrets file can't be read.", a.secrets_error) : null,
+        kv([
+          ["ids-alerts", a.running ? `runs${a.version ? ", version " + a.version : ""}; its state was written ${fmtTime(a.written)}` : n ? "not running" : "waits for a destination"],
+          ["Events name this machine", a.host + (a.hostname ? "" : " (its own name)")],
+          ["Links in events lead to", a.dashboard_url || "nowhere: no dashboard address is set"],
+          ["Machine file", el("code", {}, a.machine_file)],
+          ["Secrets file", el("code", {}, a.secrets_file)]]),
+        a.admin ? el("div", { class: "form-actions" },
+          el("button", { type: "button", class: "small", onclick: () => openSection(a) }, "Change the links and the machine's name"),
+          el("button", { type: "button", class: "small", onclick: () => openForm(null) }, "Add a destination", icon("add"))) : null,
+        // A message starts with a program's name, in lower case: it is
+        // given as is.
+        a.open.map((p) => banner("warning", `Health: ${p.check}${p.destination ? " of " + p.destination : ""}, since ${fmtTime(p.since)}.`, [p.message])));
+      refill(table, n ? el("div", { class: "table-wrap" }, el("table", { class: "wide alerts-out" },
+        el("thead", {}, el("tr", {}, ["Name", "Sends", "Address", "Gets", "Secrets", "State"].map((h) => el("th", {}, h)), a.admin ? el("th", {}, "") : null)),
+        el("tbody", {}, a.destinations.map((row) => {
+          const d = row.destination, sys = d.kind === "syslog";
+          const def = alertDefaults[d.kind] || {};
+          const per = d.per_minute === undefined || d.per_minute === null ? def.per_minute : d.per_minute;
+          return el("tr", {},
+            el("td", { class: "mono" }, d.name),
+            el("td", {}, el("div", {}, sys ? `syslog over ${d.transport || def.transport}` : "webhook"),
+              el("div", { class: "sub" }, sys ? `${d.format || def.format}, ${d.facility || def.facility}, ${d.form || def.form} form` : `${d.body || def.body} body, ${d.form || def.form} form`)),
+            el("td", { class: "mono" }, row.where),
+            el("td", {}, el("div", {}, destFilters(d)), el("div", { class: "sub" }, per ? `at most ${nf.format(per)} ${per === 1 ? "alert" : "alerts"} a minute` : "no limit a minute")),
+            el("td", {}, row.secrets.length ? row.secrets.map((s) => el("div", { class: "nowrap" }, `${s.label}: ${s.set ? (s.count > 1 ? s.count + " set" : "set") : "not set"}`)) : el("span", { class: "muted" }, "none needed")),
+            el("td", { class: "state" }, destState(row, a.running)),
+            a.admin ? el("td", {}, el("div", { class: "item-actions stacked" },
+              el("button", { type: "button", class: "small", onclick: () => openForm(row) }, "Change"),
+              el("button", { type: "button", class: "small", onclick: () => remove(d.name) }, "Remove"),
+              el("button", { type: "button", class: "small", disabled: testing.has(d.name), onclick: () => test(d.name) }, testing.has(d.name) ? "Sending…" : "Send a test"))) : null);
+        }))))
+        : el("p", { class: "empty" }, "No destination yet: alerts stay on this machine, in the records and on this dashboard."));
+    };
+
+    // openSection is the form of the section's own settings.
+    const openSection = (a) => {
+      const url = el("input", { name: "dashboard-url", value: a.dashboard_url || "", placeholder: "https://ids.example.org:8443", autocomplete: "off" });
+      const host = el("input", { name: "hostname", value: a.hostname || "", placeholder: `${a.host}, this machine's own name`, autocomplete: "off" });
+      refill(form, el("div", { class: "stack alerts-form" },
+        el("h3", {}, "Links and the machine's name"),
+        el("div", { class: "form-grid" },
+          formRow("Dashboard's address", url, "Where people reach this dashboard; events link to their alert there. Empty: no link."),
+          formRow("This machine's name in events", host, "Empty: the machine's own name.")),
+        el("div", { class: "form-actions" },
+          el("button", { type: "button", class: "primary", onclick: async () => {
+            if (await addChange("global", { kind: "alerts_section", alerts_section: { dashboard_url: url.value.trim(), hostname: host.value.trim() } }, notice)) refill(form);
+          } }, "Add to the pending changes"),
+          el("button", { type: "button", onclick: () => refill(form) }, "Cancel"))));
+      url.focus();
+    };
+
+    // openForm is the form of a destination: a new one when row is null.
+    const openForm = (row) => {
+      const d = row ? row.destination : { kind: "syslog" };
+      const has = (name) => row ? row.secrets.find((s) => s.name === name) : null;
+      const field = (name, value, attrs) => el("input", Object.assign({ name, value: value === undefined || value === null ? "" : String(value), autocomplete: "off" }, attrs || {}));
+      const choice = (name, options, value) => {
+        const s = el("select", { name }, options.map(([v, t]) => el("option", { value: v }, t)));
+        s.value = value;
+        return s;
+      };
+      const name = field("name", d.name, { placeholder: "siem", maxlength: 64, disabled: !!row });
+      const kind = choice("kind", [["syslog", "Syslog: a SIEM or log server"], ["webhook", "Webhook: a chat or an HTTPS address"]], d.kind);
+      kind.disabled = !!row;
+      // Syslog
+      const address = field("address", d.address, { placeholder: "siem.example.org:6514" });
+      const transport = choice("transport", [["tls", "TLS (RFC 5425)"], ["tcp", "TCP, without TLS"], ["udp", "UDP, without TLS, best effort"]], d.transport || "tls");
+      const format = choice("format", [["json", "RFC 5424 with JSON"], ["cef", "CEF"]], d.format || "json");
+      const facility = choice("facility", facilities.map((f) => [f, f]), d.facility || "local0");
+      const caFile = field("ca-file", d.ca_file, { placeholder: "the system's CAs" });
+      const certFile = field("cert-file", d.cert_file, { placeholder: "none" });
+      // Webhook
+      const body = choice("body", [["json", "JSON: the event as it is"], ["chat", "Chat: one message (Slack, Mattermost, Discord, Teams)"]], d.body || "json");
+      // Both
+      const formSel = choice("form", [["", "the default"], ["summary", "Summary: no matched values, query or cookies"], ["record", "Record: the alert's record, masked as kept"]], d.form || "");
+      const maxBytes = field("max-bytes", d.max_bytes, { type: "number", min: 1024, max: 1048576, inputmode: "numeric" });
+      const perMinute = field("per-minute", d.per_minute, { type: "number", min: 0, max: 100000, inputmode: "numeric" });
+      const maxAge = field("max-age", d.max_age_minutes, { type: "number", min: 1, max: 10080, placeholder: "60, the default", inputmode: "numeric" });
+      const beat = field("heartbeat", d.heartbeat_minutes, { type: "number", min: 0, max: 1440, placeholder: "none", inputmode: "numeric" });
+      const insecure = el("input", { type: "checkbox", name: "insecure", checked: !!d.insecure });
+      const only = d.only || {};
+      const types = ["alert", "summary", "health"].map((t) => el("input", { type: "checkbox", name: "type-" + t, checked: !only.types || !only.types.length || only.types.includes(t), "aria-label": t }));
+      const apps = field("applications", (only.applications || []).join(", "), { placeholder: "every application" });
+      const scoreFrom = field("score-from", only.score_from || "", { type: "number", min: 0, placeholder: "any score", inputmode: "numeric" });
+      // Secrets: password fields; a key is read from its file, never shown.
+      const secrets = { remove: [] };
+      const secretBox = el("div", { class: "stack" });
+      const urlInput = el("input", { type: "password", name: "webhook-url", autocomplete: "off", placeholder: "https://chat.example.org/hooks/…" });
+      let replaceURL = !has("url") || !has("url").set;
+      let key = null, keyName = "";
+      const keyFile = el("input", { type: "file", name: "client-key", accept: ".pem,.key" });
+      keyFile.addEventListener("change", async () => {
+        const f = keyFile.files[0];
+        key = f ? await f.text() : null;
+        keyName = f ? f.name : "";
+        drawSecrets();
+      });
+      const drawSecrets = () => {
+        const web = kind.value === "webhook";
+        const signing = has("signing_secrets");
+        const parts = [];
+        if (web) {
+          parts.push(replaceURL ? formRow("Address", urlInput, ["The whole address, which is a secret: it is kept in the secrets file, and shown only by its host.", "A chat's incoming webhook address lets anyone who has it post into the channel. After saving it shows as set, with Replace."])
+            : el("div", { class: "inline-form" }, el("span", {}, "Address: set"), el("button", { type: "button", class: "small", onclick: () => { replaceURL = true; drawSecrets(); urlInput.focus(); } }, "Replace")));
+          const now = signing && signing.set ? `Signing secrets: ${signing.count} set` : "Signing secret: not set; requests are not signed";
+          parts.push(el("div", { class: "inline-form" }, el("span", {}, secrets.signing_secret ? "Signing secret: a new one, shown below" : secrets.remove.includes("signing_secrets") ? "Signing secrets: removed" : now),
+            el("button", { type: "button", class: "small", onclick: async () => {
+              try {
+                const made = await send("/api/alerts-out/signing-secret", {});
+                secrets.signing_secret = made.secret;
+                secrets.remove = secrets.remove.filter((r) => r !== "signing_secrets");
+                drawSecrets();
+              } catch (err) {
+                if (err.message !== "login required") refill(notice, banner("error", "No signing secret made.", err.message));
+              }
+            } }, signing && signing.set ? "Make a new signing secret" : "Make a signing secret"),
+            signing && signing.set && !secrets.signing_secret ? el("button", { type: "button", class: "small", onclick: () => { secrets.remove = ["signing_secrets"]; drawSecrets(); } }, "Remove the signing secrets") : null,
+            signing && signing.count > 1 && !secrets.signing_secret ? el("button", { type: "button", class: "small", onclick: () => { secrets.remove = ["old_signing_secret"]; drawSecrets(); } }, "Remove the old one") : null));
+          if (secrets.signing_secret) {
+            parts.push(banner("info", "Give this signing secret to the receiver now.", "It is shown only this once; after saving, the dashboard says only that it is set."),
+              el("pre", { class: "block secret-once" }, secrets.signing_secret), copyButton(secrets.signing_secret, "the signing secret"));
+            if (signing && signing.set) {
+              const keep = el("input", { type: "checkbox", name: "keep-old", checked: secrets.keep_old !== false, onchange: (e) => { secrets.keep_old = e.target.checked; } });
+              secrets.keep_old = keep.checked;
+              parts.push(el("label", { class: "check-row" }, keep, " Keep signing with the old one too, while the receiver changes over (Standard Webhooks)"));
+            }
+          }
+        } else {
+          const k = has("client_key_pem");
+          parts.push(formRow("Key of the client certificate", keyFile, [key ? `${keyName} is chosen; it is sent with the change and kept in the secrets file.` : k && k.set ? "Set. Choose a file to replace it." : "For mutual TLS, with the client certificate above; read from its file, never shown.", "The key is a secret: it goes into the secrets file, which only ids-alerts and the dashboard read."]));
+          if (k && k.set && !key) parts.push(el("div", { class: "form-actions" }, el("button", { type: "button", class: "small", onclick: () => { secrets.remove = ["client_key_pem"]; drawSecrets(); } }, secrets.remove.includes("client_key_pem") ? "The key goes with the change" : "Remove the key")));
+        }
+        refill(secretBox, parts);
+      };
+      const syslogBox = el("div", { class: "form-grid" },
+        formRow("Address", address, "host:port of the syslog server; 6514 is syslog over TLS."),
+        formRow("Transport", transport, ["TLS unless the server is this machine.", "TCP and UDP carry the events in the clear: to another machine they need Allow without TLS below (AO11). UDP loses messages without anyone seeing it."]),
+        formRow("Format", format, "JSON for Elastic, Splunk, Graylog, Loki; CEF for ArcSight, QRadar, Sentinel."),
+        formRow("Facility", facility),
+        formRow("CA file", caFile, "The CA of the server's certificate, as a full path in /etc/ids; empty for the system's CAs."),
+        formRow("Client certificate", certFile, "For mutual TLS, a full path in /etc/ids; its key is a secret, below."));
+      const webBox = el("div", { class: "form-grid" },
+        formRow("Body", body, "Chat writes one short message, with nothing from the request able to notify anyone or become a link."),
+        formRow("CA file", caFile.cloneNode(), "Only for a private CA; empty for the system's CAs."));
+      const webCa = webBox.querySelector("input");
+      webCa.value = caFile.value;
+      const showKind = () => {
+        const web = kind.value === "webhook";
+        syslogBox.hidden = web;
+        webBox.hidden = !web;
+        const def = alertDefaults[kind.value];
+        const size = web ? def.max_bytes : def.max_bytes[transport.value] || 8192;
+        maxBytes.placeholder = `${nf.format(size)}, the default`;
+        perMinute.placeholder = def.per_minute ? `${def.per_minute}, the default; 0 for no limit` : "no limit, the default";
+        formSel.options[0].textContent = `the default: ${def.form}`;
+        drawSecrets();
+      };
+      kind.addEventListener("change", showKind);
+      transport.addEventListener("change", showKind);
+      const num = (input) => (input.value === "" ? undefined : Number(input.value));
+      const save = async () => {
+        const web = kind.value === "webhook";
+        const dest = { name: name.value.trim(), kind: kind.value };
+        if (web) Object.assign(dest, { body: body.value, ca_file: webCa.value.trim() || undefined });
+        else Object.assign(dest, { address: address.value.trim(), transport: transport.value, format: format.value, facility: facility.value, ca_file: caFile.value.trim() || undefined, cert_file: certFile.value.trim() || undefined });
+        Object.assign(dest, { form: formSel.value || undefined, max_bytes: num(maxBytes), per_minute: num(perMinute), max_age_minutes: num(maxAge), heartbeat_minutes: num(beat), insecure: insecure.checked || undefined });
+        const chosen = ["alert", "summary", "health"].filter((t, i) => types[i].checked);
+        const f = {};
+        if (chosen.length < 3) f.types = chosen;
+        if (lines(apps.value).length) f.applications = lines(apps.value);
+        if (num(scoreFrom)) f.score_from = num(scoreFrom);
+        if (Object.keys(f).length) dest.only = f;
+        const sec = {};
+        if (web && replaceURL && urlInput.value.trim()) sec.url = urlInput.value.trim();
+        if (web && secrets.signing_secret) { sec.signing_secret = secrets.signing_secret; sec.keep_old = !!secrets.keep_old; }
+        if (!web && key) sec.client_key_pem = key;
+        if (secrets.remove.length) sec.remove = secrets.remove;
+        const change = { kind: "alerts_destination", destination: dest };
+        if (row) change.name = d.name;
+        if (Object.keys(sec).length) change.secrets = sec;
+        if (await addChange("global", change, notice)) {
+          urlInput.value = "";
+          refill(form);
+        }
+      };
+      refill(form, el("div", { class: "stack alerts-form" },
+        el("h3", {}, row ? `Change the destination ${d.name}` : "Add a destination"),
+        el("div", { class: "form-grid" },
+          formRow("Name", name, row ? "A destination's name stays: its place in the records goes by it." : "Letters, digits, '-', '_' and '.'; it names the destination in events and on this page."),
+          formRow("Kind", kind)),
+        syslogBox, webBox,
+        el("h4", {}, "Secrets"), secretBox,
+        el("h4", {}, "What it gets"),
+        el("div", { class: "form-grid" },
+          formRow("Form", formSel, ["Summary leaves out matched values, the query and cookies.", "Record sends the alert's record, masked as the records keep it; full requests are never sent."]),
+          el("div", { class: "form-row" }, el("span", { class: "field-label" }, "Types"), el("div", { class: "inline-form" }, types.map((b, i) => el("label", { class: "check-row" }, b, " " + ["Alerts", "Summaries of a minute past the limit", "Health events"][i])))),
+          formRow("Applications", apps, "Comma-separated; none for requests of no application. Empty: every application."),
+          formRow("From a score of", scoreFrom, "Alerts whose score, or response score, is at least this."),
+          formRow("Alerts a minute", perMinute, "Past it, one summary for the rest of the minute."),
+          formRow("Size limit, bytes", maxBytes, "A larger event is made smaller, step by step."),
+          formRow("Oldest event sent, minutes", maxAge, "Older ones, after an outage, are counted as not sent."),
+          formRow("Heartbeat, minutes", beat, "A heartbeat event this often, for a receiver to see that nothing broke."),
+          el("label", { class: "check-row" }, insecure, " Allow without TLS to another machine (insecure): anyone on the way can read and change the events")),
+        el("div", { class: "form-actions" },
+          el("button", { type: "button", class: "primary", onclick: save }, row ? "Add the change to the pending changes" : "Add to the pending changes"),
+          el("button", { type: "button", onclick: () => refill(form) }, "Cancel")),
+        el("p", { class: "muted" }, "The change waits with the other pending changes at the top of the page; its preview shows a sample event and what the destination would have got in the last 24 hours. An admin applies it with their password.")));
+      showKind();
+      (row ? address : name).focus();
+    };
+
+    const load = async (force) => {
+      const a = await api("/api/alerts-out");
+      // The state's time changes every second; the rest seldom.
+      const k = JSON.stringify(a, (k2, v) => (k2 === "written" ? undefined : v));
+      if (!force && k === key) return;
+      key = k;
+      data = a;
+      draw(a);
+    };
+    refill(box, el("section", { class: "card", id: "alerts-out" },
+      el("div", { class: "title-row card-title" }, el("h2", {}, "Alerts sent out"),
+        about("ids-alerts sends each alert of a live run, and the IDS's own health, to syslog servers and webhooks: a SIEM, a chat. A replay or a run of files is a test and is not sent. Each destination is read from the records on its own, so one that is down holds no other back.", "About the alerts sent out")),
+      el("div", { class: "stack alerts-out-body" }, head, notice, table, form)));
+    load(true).then(() => {
+      // The Engine page links here; the card comes after the page.
+      if (location.hash === "#alerts-out") document.getElementById("alerts-out").scrollIntoView();
+    }).catch((err) => { if (err.message !== "login required") refill(head, banner("error", "The alerts sent out could not be loaded.", err.message)); });
+    setInterval(() => { if (!live.paused) load(false).catch(() => {}); }, poll);
+  }
+
+  // alertsPreviewPart is what pending changes do to the alerts sent out
+  // (section 11, item 4).
+  function alertsPreviewPart(ao) {
+    return el("div", { class: "stack" },
+      el("h3", {}, "What they would do to the alerts sent out"),
+      ao.lines.length ? el("ul", { class: "plain" }, ao.lines.map((l) => el("li", {}, l))) : el("p", { class: "muted" }, "Nothing that ids-alerts sees."),
+      ao.destinations.map((d) => el("div", { class: "stack" },
+        el("h4", {}, d.name),
+        el("p", {}, `In the last 24 hours, from the alerts of live runs kept, it would have got ${nf.format(d.alerts)} ${d.alerts === 1 ? "alert" : "alerts"}`,
+          d.summaries ? `, and ${nf.format(d.summaries)} ${d.summaries === 1 ? "summary" : "summaries"} for ${nf.format(d.over_limit)} more past its limit` : "",
+          d.checked ? (d.checked < d.alerts ? `; of the newest ${nf.format(d.checked)}, ${nf.format(d.smaller)} would be made smaller to fit` : `; ${d.smaller ? nf.format(d.smaller) + " of them" : "none"} would be made smaller to fit`) : "",
+          d.refused ? `, and ${nf.format(d.refused)} would not fit even then` : "", "."),
+        d.warnings.map((w) => banner("warning", w)),
+        el("details", { "data-key": "alerts-sample-" + d.name },
+          el("summary", {}, `A sample event, made from ${d.sample_from}`),
+          d.sample_error ? banner("error", "No sample.", d.sample_error)
+            : [d.sample_shortened ? el("p", { class: "muted" }, `Made smaller to fit: ${d.sample_shortened}.`) : null, el("pre", { class: "block" }, d.sample)]))));
+  }
+
   function settingsHistoryPage() {
     changesPanel("global", document.getElementById("changes"));
     historyPage("global");
@@ -1947,6 +2272,7 @@
     };
     const effects = (pv) => {
       if (pv.error) return banner("error", "These changes can't be applied as they are.", pv.error);
+      if (pv.only_alerts && pv.alerts_out) return el("div", { class: "preview stack" }, alertsPreviewPart(pv.alerts_out));
       const of = pv.records ? `the ${nf.format(pv.records)} records of ${who === "every application" ? "every application" : who} kept${pv.since ? " since " + fmtTime(pv.since) : ""}` : "";
       // A version of the rule set that does not load: the report alone.
       if (pv.upgrade && !pv.upgrade.loads) return el("div", { class: "preview stack" }, upgradeReport(pv.upgrade),
@@ -1966,6 +2292,7 @@
         pv.examples.length ? el("div", {}, el("div", { class: "sub" }, pv.alerts_removed > pv.examples.length ? `The first ${pv.examples.length} of them` : "They are"),
           listTable(pv.examples, { verdict: true, apps: object === "global" })) : null,
         pv.upgrade ? upgradeReport(pv.upgrade) : null,
+        pv.alerts_out ? alertsPreviewPart(pv.alerts_out) : null,
         pv.untested.length ? el("div", {}, el("div", { class: "sub" }, "What the records can't tell"),
           el("ul", { class: "plain" }, pv.untested.map((t) => el("li", { class: "muted" }, t))),
           analyst ? el("p", { class: "inline-form" }, goLink("/test?" + query({ pending: object }), "Try a request with them in the sandbox"),
@@ -1985,8 +2312,10 @@
         if (!state.reason.trim()) { refill(notice, banner("error", "Not applied.", "give a reason: the change log and the version keep it")); reason.focus(); return; }
         act({ action: "apply", reason: state.reason.trim(), password: state.password }, (a) => {
           state.reason = state.password = "";
-          refill(notice, banner("success", a.unchanged ? "Applied; no file changed." : `Applied as version ${a.version.id}.`,
-            a.unchanged ? "The files already were as these changes make them." : "ids-live takes it within a few seconds, without stopping; the History tab shows when it runs it."));
+          // Changes of the alerts sent out alone are for ids-alerts.
+          const alertsOnly = a.version && (a.version.changes || []).every((c) => c.kind.startsWith("alerts_"));
+          const said = a.unchanged ? "The files already were as these changes make them." : alertsOnly ? "" : "ids-live takes it within a few seconds, without stopping; the History tab shows when it runs it.";
+          refill(notice, banner("success", a.unchanged ? "Applied; no file changed." : `Applied as version ${a.version.id}.`, [said, ...(a.notes || [])].filter(Boolean).join(" ")));
         });
       } }, `Apply ${n === 1 ? "this change" : "these " + n + " changes"} for ${who}`, icon("checkmark"));
       refill(box, notice, el("section", { class: "card pending" },
@@ -3289,8 +3618,11 @@
             changed ? el("div", {}, el("span", { class: "chip changed", title: "The configuration is not the one of the run before" }, "changed")) : null));
       });
       const level = l ? l.engine.paranoia_level : 0;
+      const out = p.alerts_out;
       replace(el("div", { class: "stack" },
         liveInputCard(p, ctl),
+        out ? card("Alerts sent out", out.ok ? el("p", {}, out.line) : banner("warning", out.line),
+          el("p", {}, goLink("/settings#alerts-out", "The destinations, on the Settings page"))) : null,
         l ? card("Running configuration", kv([
           ["Started", fmtTime(startedAt(l))],
           ["Run", el("code", {}, l.run)],

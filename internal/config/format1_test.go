@@ -149,6 +149,31 @@ func TestMachineFile(t *testing.T) {
 		t.Errorf("after a records change: fingerprint %s (was %s), state %q (was %q)", fp2, fp, p.MachineState(), state)
 	}
 
+	// The alerts section is for ids-alerts: checked here, its paths from
+	// the machine's folder, and a change of it alone is no change for
+	// ids-live.
+	state = p.MachineState()
+	alertsSection := `, "alerts": {"secrets": "s.json", "destinations": [{"name": "siem", "kind": "syslog", "address": "127.0.0.1:514", "transport": "udp", "ca_file": ""}]}}`
+	withAlerts := strings.TrimSuffix(strings.Replace(machine, `"keep_files": 3`, `"keep_files": 4`, 1), "}") + alertsSection
+	write(t, configs, "p.machine.json", withAlerts)
+	if p, err = Load(path); err != nil {
+		t.Fatal(err)
+	}
+	if p.Alerts == nil || p.Alerts.SecretsPath() != filepath.Join(configs, "s.json") || len(p.Alerts.Destinations) != 1 {
+		t.Errorf("alerts = %+v", p.Alerts)
+	}
+	if p.MachineState() != state {
+		t.Error("a change of the alerts section changed the machine state")
+	}
+	write(t, configs, "p.machine.json", strings.Replace(withAlerts, `"transport": "udp"`, `"transport": "udp", "only": {"types": ["alerts"]}`, 1))
+	if _, err = Load(path); err == nil || !strings.Contains(err.Error(), `alerts: destination siem: only.types: "alerts" is alert, summary or health`) {
+		t.Errorf("a bad alerts section: %v", err)
+	}
+	write(t, configs, "p.machine.json", strings.Replace(withAlerts, `"transport": "udp"`, `"transport": "udp", "colour": 1`, 1))
+	if _, err = Load(path); err == nil || !strings.Contains(err.Error(), `unknown field "colour"`) {
+		t.Errorf("an unknown field in alerts: %v", err)
+	}
+
 	// rule_sets names the folder of the rule sets, from the machine's
 	// folder (choice 5).
 	other := t.TempDir()

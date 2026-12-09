@@ -45,6 +45,13 @@ The documents of this repository, by section. Start with [context.md](../context
 | --- | --- |
 | [records-format.md](records/records-format.md) | The records format: JSON Lines files, runs, gaps and fields |
 
+## Alerts sent out: [alerts/](alerts/)
+
+| Document | What it is |
+| --- | --- |
+| [development-plan-alerts-out.md](alerts/development-plan-alerts-out.md) | The plan for sending alerts and the IDS's health to syslog servers and webhooks: `ids-alerts` (AO1–AO17) |
+| [alerts-format.md](alerts/alerts-format.md) | The contract of the events `ids-alerts` sends: their types and fields, how syslog, CEF and webhooks carry them |
+
 ## Dashboard: [dashboard/](dashboard/)
 
 | Document | What it is |

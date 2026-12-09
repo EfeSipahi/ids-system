@@ -49,6 +49,11 @@ type Config struct {
 	// MarksMaxAgeDays drops, once a day, the marks of alerts older than
 	// this many days; 0 keeps them (W19).
 	MarksMaxAgeDays int `json:"marks_max_age_days"`
+	// AlertsState is the folder where ids-alerts writes its state, which
+	// the Settings page shows (docs/alerts/development-plan-alerts-out.md,
+	// section 11). Left out, the folder alerts beside state_dir, as
+	// /var/lib/ids/alerts is beside /var/lib/ids/dashboard.
+	AlertsState string `json:"alerts_state"`
 	// CertNames are more names and addresses the dashboard's own
 	// certificate carries, such as one it is reached at through a VPN
 	// (W20).
@@ -85,7 +90,7 @@ func LoadConfig(path string) (Config, error) {
 		return Config{}, fmt.Errorf("%s: invalid JSON: unexpected content after the configuration", path)
 	}
 	dir := filepath.Dir(path)
-	paths := []*string{&cfg.RecordsDir, &cfg.StateDir, &cfg.TLSCert, &cfg.TLSKey, &cfg.TestRequestsDir, &cfg.IDSConfig}
+	paths := []*string{&cfg.RecordsDir, &cfg.StateDir, &cfg.TLSCert, &cfg.TLSKey, &cfg.TestRequestsDir, &cfg.IDSConfig, &cfg.AlertsState}
 	for i := range cfg.TestConfigs {
 		paths = append(paths, &cfg.TestConfigs[i])
 	}
@@ -108,6 +113,9 @@ func (c Config) withDefaults() Config {
 	}
 	if c.SessionIdleMinutes == 0 {
 		c.SessionIdleMinutes = DefaultIdleMinutes
+	}
+	if c.AlertsState == "" && c.StateDir != "" {
+		c.AlertsState = filepath.Join(filepath.Dir(c.StateDir), "alerts")
 	}
 	return c
 }

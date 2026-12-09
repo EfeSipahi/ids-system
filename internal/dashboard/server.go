@@ -46,6 +46,10 @@ type Server struct {
 	sandbox sandboxStore
 	disk    diskState
 	analyse *analyser
+	// tests and previews are the alerts' test button's times and the
+	// previews of destinations (alerts_out_api.go).
+	tests    alertsTests
+	previews previewCache
 	// marksPruned is when the marks' maximum age was last applied.
 	marksPruned time.Time
 	// cert is the certificate served; the settings page may make a new
@@ -255,6 +259,9 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("GET /api/versions", s.requireAPI(RoleViewer, s.apiVersions))
 	mux.Handle("GET /api/control", s.requireAPI(RoleViewer, s.apiControl))
 	mux.Handle("GET /api/settings", s.requireAPI(RoleViewer, s.apiSettings))
+	mux.Handle("GET /api/alerts-out", s.requireAPI(RoleViewer, s.apiAlertsOut))
+	mux.Handle("POST /api/alerts-out/test", s.requireAPI(RoleAdmin, s.apiAlertsTest))
+	mux.Handle("POST /api/alerts-out/signing-secret", s.requireAPI(RoleAdmin, s.apiAlertsSigningSecret))
 	mux.Handle("GET /api/records-page", s.requireAPI(RoleViewer, s.apiRecordsPage))
 	mux.Handle("GET /api/dashboard-settings", s.requireAPI(RoleAdmin, s.apiDashboardSettings))
 	mux.Handle("POST /api/dashboard-settings", s.requireAPI(RoleAdmin, s.apiDashboardSettingsPost))
@@ -734,7 +741,16 @@ func (s *Server) writeTestError(w http.ResponseWriter, err error) {
 }
 
 func (s *Server) apiEngine(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, http.StatusOK, s.store.enginePageAt(s.now()))
+	p := s.store.enginePageAt(s.now())
+	a := s.alertsOut(false)
+	p.AlertsOut = &alertsLine{Line: a.Line, OK: a.OK}
+	writeJSON(w, http.StatusOK, p)
+}
+
+// alertsLine is the Engine page's line on the alerts sent out.
+type alertsLine struct {
+	Line string `json:"line"`
+	OK   bool   `json:"ok"`
 }
 
 // Watch reads the record files for new lines until ctx ends.

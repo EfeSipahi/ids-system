@@ -11,3 +11,9 @@ func lockFile(path string, wait bool) (*os.File, error) {
 }
 
 func unlockFile(f *os.File) {}
+
+// fileGID returns -1 on systems other than Linux: a file keeps the group
+// it is made with.
+func fileGID(info os.FileInfo) int {
+	return -1
+}

@@ -41,7 +41,10 @@ ETC=/etc/ids
 MACHINE=$ETC/configs/ids.machine.json
 STATE=/var/lib/ids/dashboard
 RECORDS=/var/lib/ids/records
-PROGRAMS="ids-live ids-dashboard ids-config ids-offline"
+ALERTS=/var/lib/ids/alerts
+SECRETS=$ETC/alerts-secrets.json
+PROGRAMS="ids-live ids-dashboard ids-config ids-offline ids-alerts"
+SERVICES="ids-live.service ids-dashboard.service ids-alerts.service"
 
 say() { printf '%s\n' "$*"; }
 fail() {
@@ -82,7 +85,7 @@ put_tree() {
 # update restarts only the services whose files changed.
 sums() {
 	local f
-	for f in "$BIN/ids-live" "$UNITS/ids-live.service" "$BIN/ids-dashboard" "$UNITS/ids-dashboard.service" "$BIN/caddy" "$UNITS/caddy.service"; do
+	for f in "$BIN/ids-live" "$UNITS/ids-live.service" "$BIN/ids-dashboard" "$UNITS/ids-dashboard.service" "$BIN/caddy" "$UNITS/caddy.service" "$BIN/ids-alerts" "$UNITS/ids-alerts.service"; do
 		if [ -f "$(r "$f")" ]; then sha256sum "$(r "$f")" | cut -d' ' -f1; else echo none; fi
 	done
 }
@@ -194,10 +197,13 @@ or run it with --no-caddy and build Caddy with ids_copy yourself
 	else
 		local type path mode rest
 		while read -r type path mode rest; do
-			[ "$type" = d ] || continue
-			mkdir -p "$(r "$path")"
+			case "$type" in
+			d) mkdir -p "$(r "$path")" ;;
+			f) [ -e "$(r "$path")" ] || : >"$(r "$path")" ;;
+			*) continue ;;
+			esac
 			chmod "$mode" "$(r "$path")"
-		done < <(grep -h '^d ' "${tmpfiles[@]}")
+		done < <(grep -h '^[df] ' "${tmpfiles[@]}")
 	fi
 
 	# The programs, the rule sets, CRS's tests, the units and the documents.
@@ -209,6 +215,7 @@ or run it with --no-caddy and build Caddy with ids_copy yourself
 	put_tree "$HERE/share/crs-tests" "$SHARE/crs-tests"
 	put "$HERE/systemd/ids-live.service" "$UNITS/ids-live.service" 0644
 	put "$HERE/systemd/ids-dashboard.service" "$UNITS/ids-dashboard.service" 0644
+	put "$HERE/systemd/ids-alerts.service" "$UNITS/ids-alerts.service" 0644
 	[ "$caddy" = yes ] && put "$HERE/systemd/caddy.service" "$UNITS/caddy.service" 0644
 	put_tree "$HERE/doc" "$DOC"
 	put_tree "$HERE/licenses" "$DOC/licenses"
@@ -291,7 +298,7 @@ or run it with --no-caddy and build Caddy with ids_copy yourself
 	fi
 
 	systemctl daemon-reload
-	local units="ids-live.service ids-dashboard.service"
+	local units="$SERVICES"
 	[ "$caddy" = yes ] && units="$units caddy.service"
 	# shellcheck disable=SC2086 # units is a list
 	systemctl enable --quiet $units
@@ -301,7 +308,7 @@ or run it with --no-caddy and build Caddy with ids_copy yourself
 			# one of ids-live drops the copies of those seconds (counted).
 			local after restart="" i=0 u
 			after=$(sums)
-			for u in ids-live ids-dashboard caddy; do
+			for u in ids-live ids-dashboard caddy ids-alerts; do
 				local b a
 				b=$(sed -n "$((i * 2 + 1)),$((i * 2 + 2))p" <<<"$before")
 				a=$(sed -n "$((i * 2 + 1)),$((i * 2 + 2))p" <<<"$after")
@@ -347,7 +354,8 @@ summary() {
 	fp=$(journalctl -u ids-dashboard.service -n 30 --no-pager -o cat 2>/dev/null | grep 'Certificate SHA-256 fingerprint' | tail -n 1 || true)
 	[ -n "$fp" ] && say "  $fp"
 	newer_rule_set
-	say "Settings: $ETC (the policy: $MACHINE). Status: systemctl status ids-live ids-dashboard"
+	say "Settings: $ETC (the policy: $MACHINE). Status: systemctl status ids-live ids-dashboard ids-alerts"
+	say "Alerts sent out: the machine file's alerts section, secrets in $SECRETS (doc/policy-format.md, section 5.1)"
 	[[ "$units" == *caddy* ]] && say "Caddy: edit /etc/caddy/Caddyfile to give each site ids_copy, then: systemctl reload caddy"
 	return 0
 }
@@ -386,7 +394,7 @@ cmd_uninstall() {
 		[ "$answer" = yes ] || fail "nothing was removed"
 	fi
 
-	local units="ids-live.service ids-dashboard.service"
+	local units="$SERVICES"
 	[ "$caddy" = yes ] && units="$units caddy.service"
 	# shellcheck disable=SC2086
 	systemctl disable --now $units >/dev/null 2>&1 || true
@@ -402,10 +410,10 @@ cmd_uninstall() {
 	if [ "$purge" = yes ]; then
 		rm -rf "$ETC" /var/lib/ids
 		if [ "$caddy" = yes ]; then rm -rf /etc/caddy /var/lib/caddy; fi
-		for u in ids-live ids-dashboard $([ "$caddy" = yes ] && echo caddy); do
+		for u in ids-live ids-dashboard ids-alerts $([ "$caddy" = yes ] && echo caddy); do
 			userdel "$u" 2>/dev/null || true
 		done
-		for g in ids ids-copy $([ "$caddy" = yes ] && echo caddy); do
+		for g in ids ids-copy ids-alerts $([ "$caddy" = yes ] && echo caddy); do
 			groupdel "$g" 2>/dev/null || true
 		done
 		say "Deleted the settings, records, state and users."
@@ -431,10 +439,17 @@ cmd_import() {
 	need_systemd
 	[ -f "$SHARE/manifest" ] || fail "install the IDS first, then import"
 
-	systemctl stop ids-live.service ids-dashboard.service
+	# shellcheck disable=SC2086 # SERVICES is a list
+	systemctl stop $SERVICES
 	if ! "$BIN/ids-config" import "${args[@]}" "$config"; then
-		systemctl start ids-live.service ids-dashboard.service || true
+		# shellcheck disable=SC2086
+		systemctl start $SERVICES || true
 		fail "the import was refused or failed; the services run again as they were"
+	fi
+	# The alerts' places were in the records just replaced: kept aside, so
+	# each destination starts at the end of the imported records.
+	if [ -f "$ALERTS/state.json" ]; then
+		mv "$ALERTS/state.json" "$ALERTS/state.json.before-import-$(date -u +%Y%m%dT%H%M%SZ)"
 	fi
 
 	# The owners and permissions of section 3.1.
@@ -442,6 +457,10 @@ cmd_import() {
 	find "$ETC" -type d -exec chmod 2750 {} +
 	find "$ETC" -type f -exec chmod 0640 {} +
 	chmod 0600 "$ETC"/dashboard.json*
+	# The alerts' secrets: never the group ids, which ids-live is in.
+	[ -f "$SECRETS" ] || : >"$SECRETS"
+	chown ids-dashboard:ids-alerts "$SECRETS"
+	chmod 0640 "$SECRETS"
 	chown -R ids-live:ids "$RECORDS"
 	chmod 2770 "$RECORDS"
 	find "$RECORDS" -type f -exec chmod 0660 {} +
@@ -456,11 +475,12 @@ cmd_import() {
 		printf '%s\n' "$check" >&2
 		fail "the imported configuration does not load as ids-live; the services stay stopped"
 	fi
-	systemctl start ids-live.service ids-dashboard.service
+	# shellcheck disable=SC2086
+	systemctl start $SERVICES
 	if [[ " ${args[*]} " == *" -dashboard-config "* ]]; then
 		say "The dashboard's users, marks and history are those of the setup you imported; its address is the one that setup had."
 	fi
-	summary "ids-live.service ids-dashboard.service" yes
+	summary "$SERVICES" yes
 }
 
 case "${1:-}" in

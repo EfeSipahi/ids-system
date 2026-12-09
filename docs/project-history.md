@@ -443,6 +443,17 @@ After the faster matching, long request values were still slow: 10 KB of text in
 3. The trap found on the way: RE2 stops reading at a byte that isn't valid UTF-8, where Go's engine reads it as a replacement character, so a single stray byte would have hidden an attack. Each such byte is given to RE2 as Go's engine reads it, and the positions of the matched text mapped back.
 4. The proof was as for the faster matching: every CRS expression both ways on CRS's values, on long values and on values with stray bytes (over 2 million matches, the same match and the same text each time), whole requests at two levels, fuzzing, and the standard runs identical request by request. A machine-file setting switches back to Go's engine.
 
+
+### 4.24. Alerts sent out by syslog and webhook (8–9 December)
+
+The order set on 23 October had alerts sent by webhook and syslog after the response rules. The user asked for the plan, asked whether it was complete before approving it, had it extended with measurements, examples, failure cases, security and tests, and approved all seventeen decisions (AO1–AO17, main plan section 11.52).
+
+1. A new program, `ids-alerts`, with its own user and unit, follows the record files as the dashboard does. It sends each alert of the live input, and each sign that the IDS isn't working, to syslog servers (RFC 5424 with JSON, or CEF; over TLS, TCP or UDP) and to webhooks (JSON or a chat text, signed as Standard Webhooks describes). `ids-live` keeps no network, and a slow destination can't slow the analysis.
+2. Delivery is at least once. Each destination keeps its own place in the files, so a stop, an outage or a rotation loses nothing that is still in the files. A limit per minute turns the rest of a minute into one summary.
+3. Secrets, webhook addresses among them, are kept in a file only `ids-alerts` and the dashboard read: never in the machine file, a version or the change log. The dashboard's Settings page adds, changes, tests and removes destinations through the change path.
+4. It was checked in the lab through Caddy, with seven destinations and ten-minute outages, and with a real rsyslog in a container. Every alert arrived once, within about a second of its record. In a storm of 1,824 alerts in a minute, a chat webhook got 30 alerts and one summary of the rest. `ids-alerts` used at most 28 MB of memory.
+5. The checks found four faults, all fixed: a summary lost on a stop, memory past the limit while catching up, a CEF field missing, and UDP messages lost as fragments. For the last, the user set UDP's size limit to one Ethernet datagram, 1,452 bytes.
+
 ## 5. How the work was done
 
 ### 5.1. Decisions before code
@@ -602,15 +613,19 @@ The output names where each rule matched but not the matched text (M11). Coraza 
 | Caddy writes a file into the home folder whatever its storage setting says | After the first test with a real Caddy | Tests and the lab point Caddy's data folder at their own folder |
 | Caddy's reverse proxy unzips gzip for a client that did not ask for it | The lab's response check | Documented; the check now asks for gzip |
 | With CPU pinning, the lab script saved the IDs of helper shells, so a timing run stopped nothing and left programs running | The process list after the run | Those numbers were thrown away; the script starts the pinning itself and waits for each run's own ready line |
+| A stop within a minute past a destination's limit lost that minute's summary | The full checks of the alerts (9 December) | The minute's count is saved with the destination's place in the files |
+| `ids-alerts` took 55 MB of memory catching up seven destinations at once | The lab's memory check | Smaller batches and a soft memory limit: at most 28 MB |
+| The lab's timing step counted part of `ids-alerts`'s catch-up as its sending, and its gap check ran before `ids-live` wrote that minute's gaps | A CPU figure twice the earlier runs', looked at before the commit (9 December) | The step waits for both. `ids-live` is no slower while `ids-alerts` sends; `ids-alerts` takes about 3.3 ms of CPU per alert for seven destinations |
+| About a quarter of UDP syslog messages were lost on this machine | The lab, and rsyslog in a container | WSL's loopback dropped the fragments of datagrams over 1,500 bytes. The default limit is now 1,452 bytes, one Ethernet datagram, as RFC 5426 recommends |
 | A comparison run during the work wrote into the repository's `records/` folder, which holds the team's own records | Checking the folder afterwards | The added lines were removed from a copy; check runs always get a temporary records folder |
 
 ## 8. What the results do not show
 
-1. **Not full CRS compatibility.** Response rules (CRS files 950–980) are not run; they need a copy of each response and wait for the proxy decision.
+1. **Not full CRS compatibility.** The response rules (CRS files 950–956 and 959) run since 7 December (section 4.21); the 13 rules of phase 5 in file 980, which only write ModSecurity's log line, are left out.
 2. **No request has been run through ModSecurity itself.** ModSecurity behaviour comes from its source code and from running single C functions.
 3. **The CRS tests are not detection or false-alarm rates.** They show agreement with CRS's expectations on its own test requests.
 4. **The CSIC data is old and synthetic** (one shop application from 2010), and its "anomalous" label includes many requests that are not attacks of these types. The numbers in sections 4.5 and 4.8 are not rates for real traffic. The shop's profile was written from its training records, which therefore no longer measure false alarms; the ML test set had been looked at before.
-5. Live traffic was measured in a lab, not on a real site. The requests were the CSIC files, replayed on one machine; the times hold for that machine, where the analysis shared four CPUs with the site. Only Caddy can send copies so far. Response bodies are copied but not analysed until the response rules.
+5. Live traffic was measured in a lab, not on a real site. The requests were the CSIC files, replayed on one machine; the times hold for that machine, where the analysis shared four CPUs with the site. Only Caddy can send copies so far. Response bodies are analysed by the response rules since 7 December.
 6. An alert is the rule layer's score at the CRS threshold, or a profile finding of an application in `alert` mode, not the planned decision of all layers.
 
 ## 9. What comes next
@@ -621,7 +636,7 @@ The order the team decided on 12 October 2026, with the first step widened on 23
 2. Hand-written application profiles (A04): **done on 25 October** (section 4.8).
 3. Live traffic through Caddy (A01, A08): done on 18 November and closed on 19 November (section 4.9).
 4. A test tab in the dashboard: done on 19 November (section 4.10). Marks, users with roles and a change log: done on 20 November (section 4.11).
-5. Next, the team's choice: turning a false positive into an exception with a preview and a history, settings pages, more views, or the response rules and alerts sent by webhook and syslog (decided on 23 October). `ids-offline` keeps its name (decided 19 November).
+5. Next, the team's choice: turning a false positive into an exception with a preview and a history, settings pages, more views, or the response rules and alerts sent by webhook and syslog (decided on 23 October). `ids-offline` keeps its name (decided 19 November). The response rules were done on 7 December (section 4.21), and alerts sent by syslog and webhook on 9 December (section 4.24).
 6. Moving the ML model into Go through ONNX, and the decision mechanism (A10, A05, A07, A06).
 7. Prevention, learned profiles, other protocols, and an Nginx input.
 
@@ -637,6 +652,7 @@ Each step needs its own decisions before work starts. Other open points: realist
 | [development-plan-rule-layer.md](engine/development-plan-rule-layer.md) | The 8-stage plan of 11 October, with results per stage |
 | [development-plan-all-request-rules.md](engine/development-plan-all-request-rules.md) | Plans A–F, with results per plan |
 | [development-plan-records-dashboard.md](dashboard/development-plan-records-dashboard.md) | The plan for records, alerts, and the dashboard, with notes per stage |
+| [development-plan-alerts-out.md](alerts/development-plan-alerts-out.md) | The plan for alerts sent out by syslog and webhook (AO1–AO17), with notes per stage |
 | [development-plan-dashboard-ui.md](dashboard/development-plan-dashboard-ui.md) | The dashboard UI plan: problems, decisions U1–U8, notes and checks |
 | [development-plan-profiles.md](engine/development-plan-profiles.md) | The profile plan: decisions F1–F11, stages, notes with every measurement, the CSIC results |
 | [development-plan-proxy.md](live/development-plan-proxy.md) | The plan for live traffic through Caddy: research, decisions T1–T12, stages, notes with every lab measurement |

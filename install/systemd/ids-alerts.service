@@ -1,0 +1,62 @@
+# ids-alerts: sends the IDS's alerts and its health to syslog servers and
+# webhooks (docs/alerts/development-plan-alerts-out.md; the events:
+# docs/alerts/alerts-format.md). It follows the records ids-live writes and
+# keeps each destination's place in /var/lib/ids/alerts.
+#
+# The destinations are the machine file's "alerts" section; their secrets
+# are in /etc/ids/alerts-secrets.json. Both are read again every 3 seconds.
+# With no destination it waits. Checks, as its user:
+#   runuser -u ids-alerts -- /usr/local/bin/ids-alerts -check
+#   runuser -u ids-alerts -- /usr/local/bin/ids-alerts -test NAME
+
+[Unit]
+Description=IDS alerts sent out (ids-alerts)
+Documentation=file:/usr/local/share/doc/ids/install.md
+Wants=network-online.target
+After=network-online.target
+StartLimitIntervalSec=120
+StartLimitBurst=5
+
+[Service]
+Type=simple
+User=ids-alerts
+Group=ids-alerts
+SupplementaryGroups=ids
+ExecStart=/usr/local/bin/ids-alerts -config /etc/ids/configs/ids.machine.json -state /var/lib/ids/alerts
+Restart=on-failure
+RestartSec=3s
+TimeoutStopSec=20s
+UMask=0027
+
+# What it may reach: read /etc/ids and the records, write its places in
+# /var/lib/ids/alerts; the network, for its destinations.
+# The group ids may write the records; ids-alerts only reads them.
+ReadWritePaths=/var/lib/ids/alerts
+ReadOnlyPaths=/etc/ids /var/lib/ids/records
+InaccessiblePaths=-/var/lib/ids/dashboard
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged
+SystemCallErrorNumber=EPERM
+
+[Install]
+WantedBy=multi-user.target

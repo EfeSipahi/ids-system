@@ -21,6 +21,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/EfeSipahi/ids-system/internal/alerts"
 	"github.com/EfeSipahi/ids-system/internal/config"
 	"github.com/EfeSipahi/ids-system/internal/engine"
 	"github.com/EfeSipahi/ids-system/internal/profile"
@@ -168,6 +169,15 @@ func check(args []string, stdout, stderr io.Writer) int {
 		w("Live socket", "%s", cfg.Live.Socket)
 	}
 	w("Regular expressions", "%s", rules.RegexpEngine())
+	if a := cfg.Alerts; a != nil {
+		w("Alerts secrets", "%s (not checked here; ids-alerts -check reads them)", a.SecretsPath())
+		if len(a.Destinations) == 0 {
+			w("Alerts sent to", "none")
+		}
+		for _, d := range a.Destinations {
+			w("Alerts sent to", "%s", alerts.Describe(d))
+		}
+	}
 	w("Fingerprint", "%s", fp)
 	for _, note := range rules.Notes() {
 		fmt.Fprintf(stdout, "Note: %s\n", note)
