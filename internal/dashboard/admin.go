@@ -58,12 +58,18 @@ type change struct {
 	Filter  string         `json:"filter,omitempty"`
 	IDs     []string       `json:"ids,omitempty"`
 	Before  map[string]int `json:"before,omitempty"`
+	// Confirm is a person's confirming of the assistant's marks (MA4);
+	// After counts the verdicts they confirmed.
+	Confirm bool           `json:"confirm,omitempty"`
+	After   map[string]int `json:"after,omitempty"`
 	// A change to the IDS (W7–W11): its object, what it does, its
 	// reason, and the version it made.
 	Object  string   `json:"object,omitempty"`
 	What    []string `json:"what,omitempty"`
 	Reason  string   `json:"reason,omitempty"`
 	Version string   `json:"version,omitempty"`
+	// Via is the name of the access token the change was made with.
+	Via string `json:"via,omitempty"`
 }
 
 // changeLog appends to the change log. It is only ever appended to (G5).
@@ -234,7 +240,7 @@ func (s *Server) confirm(w http.ResponseWriter, r *http.Request, user, password 
 
 // apiUsers lists the users for the Users page.
 func (s *Server) apiUsers(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, http.StatusOK, map[string]any{"users": s.auth.users.infos(), "roles": Roles, "you": s.auth.user(sessionToken(r))})
+	writeJSON(w, http.StatusOK, map[string]any{"users": s.auth.users.infos(), "roles": Roles, "you": s.who(r).User})
 }
 
 // userChange is what the Users page posts.
@@ -249,7 +255,7 @@ type userChange struct {
 // password of a user, after the admin's password (G4), and logs it (G5).
 // A new password is in the answer, once.
 func (s *Server) apiUsersChange(w http.ResponseWriter, r *http.Request) {
-	admin := s.auth.user(sessionToken(r))
+	admin := s.who(r).User
 	var uc userChange
 	if err := readJSON(w, r, maxAdminBody, &uc); err != nil {
 		badRequest(w, err)
@@ -273,6 +279,13 @@ func (s *Server) apiUsersChange(w http.ResponseWriter, r *http.Request) {
 		role := u.role(uc.Name)
 		if err = u.remove(uc.Name); err == nil {
 			c.Action, c.Role = actionUserRemoved, role
+			// The user's access tokens go with them.
+			if n, terr := s.tokens.removeOwner(uc.Name); terr != nil {
+				s.log.Printf("tokens of %s: %v", uc.Name, terr)
+				answer["warning"] = "the user is removed, but their access tokens could not be: " + terr.Error() + "; they no longer work, and can be revoked on this page"
+			} else if n > 0 {
+				c.What = []string{fmt.Sprintf("%d access tokens removed with the user", n)}
+			}
 		}
 	case "role":
 		old := u.role(uc.Name)
@@ -314,7 +327,7 @@ type passwordChange struct {
 // apiAccount changes the user's own password (G4). The session goes on
 // with a new token; the user's other sessions end.
 func (s *Server) apiAccount(w http.ResponseWriter, r *http.Request) {
-	user := s.auth.user(sessionToken(r))
+	user := s.who(r).User
 	var pc passwordChange
 	if err := readJSON(w, r, maxAdminBody, &pc); err != nil {
 		badRequest(w, err)
@@ -346,6 +359,11 @@ func (s *Server) apiAccount(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, answer)
 }
 
+// logKinds are the kinds the Log page may ask for: everything, the
+// changes, the logins, or one action of the change log.
+var logKinds = []string{"", "change", "login", actionMark, actionUserAdded, actionUserRemoved, actionRoleChanged, actionPasswordReset, actionPasswordChanged,
+	actionChangesApplied, actionChangeAdded, actionChangeProposed, actionChangeDropped, actionChangeTurnedDown, actionTokenCreated, actionTokenRevoked}
+
 // apiLog gives a page of the change log and the logins (G5).
 func (s *Server) apiLog(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
@@ -359,8 +377,7 @@ func (s *Server) apiLog(w http.ResponseWriter, r *http.Request) {
 		page = n
 	}
 	kind := q.Get("kind")
-	known := []string{"", "change", "login", actionMark, actionUserAdded, actionUserRemoved, actionRoleChanged, actionPasswordReset, actionPasswordChanged}
-	if !slices.Contains(known, kind) {
+	if !slices.Contains(logKinds, kind) {
 		badRequest(w, fmt.Errorf("kind %q is not known", kind))
 		return
 	}

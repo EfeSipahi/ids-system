@@ -1,0 +1,19 @@
+{
+  "applications": [
+    "csic-shop",
+    "none"
+  ],
+  "cut": [
+    "texts longer than their limit end in …: paths and queries at 300 bytes, User-Agents at 200, other request texts at 256"
+  ],
+  "page": 2,
+  "pages": 1,
+  "range": {
+    "from": "0001-01-01T00:00:00Z",
+    "name": "all",
+    "to": "TIME"
+  },
+  "rows": [],
+  "rows_in_all": 4,
+  "total": 4
+}

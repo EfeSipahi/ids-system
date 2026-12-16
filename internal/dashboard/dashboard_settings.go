@@ -81,7 +81,7 @@ func (s *Server) apiDashboardSettings(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) apiDashboardSettingsPost(w http.ResponseWriter, r *http.Request) {
-	user := s.auth.user(sessionToken(r))
+	user := s.who(r).User
 	var req struct {
 		dashboardSettings
 		Reason   string `json:"reason"`

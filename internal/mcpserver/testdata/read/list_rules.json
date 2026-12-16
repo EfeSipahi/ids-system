@@ -1,0 +1,38 @@
+{
+  "page": 1,
+  "pages": 1,
+  "period": {
+    "name": "all",
+    "to": "TIME"
+  },
+  "rules": [
+    {
+      "active": true,
+      "false_positives": 0,
+      "file": "REQUEST-942-APPLICATION-ATTACK-SQLI.conf",
+      "fired": 5,
+      "group": "SQL injection",
+      "phase": 2,
+      "rule": 942100
+    },
+    {
+      "active": true,
+      "false_positives": 0,
+      "file": "REQUEST-949-BLOCKING-EVALUATION.conf",
+      "fired": 4,
+      "group": "Anomaly score",
+      "phase": 2,
+      "rule": 949110
+    },
+    {
+      "active": true,
+      "false_positives": 0,
+      "file": "REQUEST-930-APPLICATION-ATTACK-LFI.conf",
+      "fired": 1,
+      "group": "Path traversal and file access",
+      "phase": 2,
+      "rule": 930100
+    }
+  ],
+  "total": 3
+}

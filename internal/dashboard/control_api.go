@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/EfeSipahi/ids-system/internal/config"
+	"github.com/EfeSipahi/ids-system/internal/profile"
 	"github.com/EfeSipahi/ids-system/internal/record"
 	"github.com/EfeSipahi/ids-system/internal/upgrade"
 )
@@ -42,6 +43,9 @@ type changeRequest struct {
 	Version  string         `json:"version,omitempty"`
 	Reason   string         `json:"reason,omitempty"`
 	Password string         `json:"password,omitempty"`
+	// Broad says that a proposal made with an access token is meant to
+	// be broad (MC4): without it, a broad one is refused.
+	Broad bool `json:"broad,omitempty"`
 }
 
 // changesAnswer is an object's pending changes, with what the user may do
@@ -65,7 +69,7 @@ func (s *Server) apiChanges(w http.ResponseWriter, r *http.Request) {
 		badRequest(w, err)
 		return
 	}
-	role := s.auth.users.role(s.auth.user(sessionToken(r)))
+	role := s.who(r).Role
 	a := changesAnswer{Object: object, Reach: reach(object), Configured: s.control.path != "", Items: []pendingChange{},
 		Propose: allows(role, RoleAnalyst), Apply: allows(role, RoleAdmin), Password: object == objectGlobal}
 	if a.Configured {
@@ -94,8 +98,8 @@ func (s *Server) apiProposals(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) apiChangesPost(w http.ResponseWriter, r *http.Request) {
-	user := s.auth.user(sessionToken(r))
-	role := s.auth.users.role(user)
+	q := s.who(r)
+	user, role := q.User, q.Role
 	var cr changeRequest
 	if err := readJSON(w, r, maxChangeBody, &cr); err != nil {
 		badRequest(w, err)
@@ -109,15 +113,33 @@ func (s *Server) apiChangesPost(w http.ResponseWriter, r *http.Request) {
 	refuse := func(msg string) {
 		writeJSON(w, http.StatusForbidden, map[string]string{"error": msg})
 	}
+	// An access token proposes, an undo too, and takes back its own
+	// proposals; a person applies and turns down (MC3, choice 5; MA1,
+	// MA2 of docs/mcp/development-plan-mcp-2.md).
+	if q.Token != nil && cr.Action != "add" && cr.Action != "drop" && cr.Action != "undo" {
+		refuse("an access token proposes changes (add, undo) and takes back its own proposals (drop); a person applies them or turns them down on the dashboard")
+		return
+	}
 	if cr.Action == "undo" {
 		v, err := s.control.readVersion(cr.Version)
 		if err != nil {
 			writeJSON(w, http.StatusNotFound, map[string]string{"error": "no such version"})
 			return
 		}
+		if q.Token != nil {
+			msg, err := s.tokenUndoRefusal(v)
+			if err != nil {
+				writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+				return
+			}
+			if msg != "" {
+				refuse(msg)
+				return
+			}
+		}
 		cr.Object = v.Object
 		cr.Action = "add"
-		cr.Change = &pendingChange{Kind: kindRestore, Version: v.ID}
+		cr.Change = &pendingChange{Kind: kindRestore, Version: v.ID, Reason: cr.Reason}
 	}
 	if err := checkObject(cr.Object); err != nil {
 		badRequest(w, err)
@@ -131,13 +153,26 @@ func (s *Server) apiChangesPost(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		ch := *cr.Change
-		ch.User, ch.Proposal, ch.ID, ch.What = user, !admin, "", ""
+		// A token's change is always a proposal, an admin's token's too
+		// (MA1).
+		ch.User, ch.Proposal, ch.ID, ch.What = user, !admin || q.Token != nil, "", ""
+		ch.Via, ch.TokenID, ch.Broad = q.via(), "", broadChange(cr.Object, ch)
 		if !admin && !analystMay(cr.Object, ch) {
 			refuse("an analyst may propose a rule exception for an application, or an own rule written with the form; other changes need an admin")
 			return
 		}
+		if q.Token != nil {
+			ch.TokenID = q.Token.ID
+			if !s.tokenMayPropose(w, q, cr, ch) {
+				return
+			}
+		}
 		ch, err := s.control.add(cr.Object, ch)
 		if err != nil {
+			if q.Token != nil {
+				// A change that could not be added is not a proposal.
+				s.tokens.giveBack(q.Token.ID, limitProposals)
+			}
 			s.controlError(w, err)
 			return
 		}
@@ -145,7 +180,7 @@ func (s *Server) apiChangesPost(w http.ResponseWriter, r *http.Request) {
 		if ch.Proposal {
 			action = actionChangeProposed
 		}
-		s.logChange(change{User: user, Action: action, Object: cr.Object, What: []string{ch.What}, Reason: ch.Reason})
+		s.logChange(change{User: user, Action: action, Object: cr.Object, What: []string{ch.What}, Reason: ch.Reason, Via: q.via()})
 		writeJSON(w, http.StatusOK, ch)
 	case "drop", "turn_down":
 		list, err := s.control.pending(cr.Object)
@@ -166,6 +201,9 @@ func (s *Server) apiChangesPost(w http.ResponseWriter, r *http.Request) {
 		case cr.Action == "turn_down" && cr.Reason == "":
 			badRequest(w, errors.New("say why the proposal is turned down"))
 			return
+		case q.Token != nil && ch.TokenID != q.Token.ID:
+			refuse("an access token may take back only the proposals made with it")
+			return
 		case !admin && (!ch.Proposal || ch.User != user):
 			refuse("an analyst may drop only their own proposals")
 			return
@@ -178,7 +216,7 @@ func (s *Server) apiChangesPost(w http.ResponseWriter, r *http.Request) {
 		if cr.Action == "turn_down" {
 			action = actionChangeTurnedDown
 		}
-		s.logChange(change{User: user, Action: action, Object: cr.Object, What: []string{ch.What}, Target: ch.User, Reason: cr.Reason})
+		s.logChange(change{User: user, Action: action, Object: cr.Object, What: []string{ch.What}, Target: ch.User, Reason: cr.Reason, Via: q.via()})
 		writeJSON(w, http.StatusOK, map[string]string{"dropped": ch.ID})
 	case "apply":
 		if !admin {
@@ -236,6 +274,9 @@ func (s *Server) apiPreview(w http.ResponseWriter, r *http.Request) {
 		badRequest(w, err)
 		return
 	}
+	if !s.tokenLimit(w, s.who(r), limitHeavy) {
+		return
+	}
 	writeJSON(w, http.StatusOK, s.preview(object))
 }
 
@@ -255,6 +296,15 @@ func (s *Server) preview(object string) preview {
 	if len(list) == 0 {
 		return p
 	}
+	return s.previewList(object, list, false)
+}
+
+// previewList works out what a list of changes of an object would do to
+// the configuration on disk: the object's pending changes, or one change
+// alone (apiPreviewOne). With check, it also checks that the applications
+// would load, as adding a change does.
+func (s *Server) previewList(object string, list []pendingChange, check bool) preview {
+	p := preview{Object: object, Reach: reach(object), ByRule: []item{}, Examples: []row{}, Untested: []string{}, Changes: len(list)}
 	before, err := config.Load(s.control.path)
 	if err != nil {
 		p.Error = "the configuration on disk does not load: " + err.Error()
@@ -288,6 +338,17 @@ func (s *Server) preview(object string) preview {
 		}
 		p.Error = "the rules would not load: " + err.Error()
 		return p
+	}
+	if check {
+		if afterRules != nil {
+			_, err = profile.NewSet(afterRules, b.product.Applications, b.product.RequireProfile)
+		} else {
+			err = s.control.check(b)
+		}
+		if err != nil {
+			p.Error = err.Error()
+			return p
+		}
 	}
 	out := s.store.previewChanges(object, before, b.product, beforeRules, afterRules)
 	out.Changes = len(list)
@@ -434,4 +495,80 @@ func (s *store) liveSince(fingerprint string, at time.Time) time.Time {
 		}
 	}
 	return since
+}
+
+// previewOneAnswer is the preview of one change, with the change as the
+// dashboard read it (its What and broad mark), and how many other changes
+// of the object wait: an admin applies them together.
+type previewOneAnswer struct {
+	preview
+	Change        pendingChange `json:"change"`
+	PendingOthers int           `json:"pending_others"`
+}
+
+// apiPreviewOne previews one change alone against the configuration on
+// disk, without adding it (MC7 of docs/mcp/development-plan-mcp.md): a
+// program, or a person, tries a few forms of a change and proposes the
+// best. It writes nothing, and takes one of the test tab's two slots, as
+// it loads the rules.
+func (s *Server) apiPreviewOne(w http.ResponseWriter, r *http.Request) {
+	q := s.who(r)
+	var cr changeRequest
+	if err := readJSON(w, r, maxChangeBody, &cr); err != nil {
+		badRequest(w, err)
+		return
+	}
+	if s.control.path == "" {
+		writeJSON(w, http.StatusConflict, map[string]string{"error": errNoConfig.Error()})
+		return
+	}
+	if err := checkObject(cr.Object); err != nil {
+		badRequest(w, err)
+		return
+	}
+	if cr.Change == nil {
+		badRequest(w, errors.New("give the change"))
+		return
+	}
+	ch := *cr.Change
+	ch.ID, ch.What, ch.Via, ch.TokenID, ch.Secrets = "", "", "", "", nil
+	refuse := func(msg string) { writeJSON(w, http.StatusForbidden, map[string]string{"error": msg}) }
+	switch {
+	case !allows(q.Role, RoleAdmin) && !analystMay(cr.Object, ch):
+		refuse("an analyst may propose a rule exception for an application, or an own rule written with the form; other changes need an admin")
+		return
+	case q.Token != nil && tokenMay(q.Role, cr.Object, ch) != "":
+		refuse(tokenMay(q.Role, cr.Object, ch))
+		return
+	case slices.Contains(ownKinds, ch.Kind) || slices.Contains(alertsKinds, ch.Kind) || ch.Kind == kindRuleSet || ch.Kind == kindRestore:
+		writeJSON(w, http.StatusUnprocessableEntity, map[string]string{"error": fmt.Sprintf("a change of kind %s is previewed once it is added, with the preview of %s", ch.Kind, reach(cr.Object))})
+		return
+	}
+	if err := checkChange(cr.Object, &ch); err != nil {
+		writeJSON(w, http.StatusUnprocessableEntity, map[string]string{"error": err.Error()})
+		return
+	}
+	ch.Broad = broadChange(cr.Object, ch)
+	if !s.tokenLimit(w, q, limitHeavy) {
+		return
+	}
+	if s.test != nil {
+		select {
+		case s.test.slots <- struct{}{}:
+			defer func() { <-s.test.slots }()
+		case <-r.Context().Done():
+			return
+		}
+	}
+	p := s.previewList(cr.Object, []pendingChange{ch}, true)
+	if p.Error != "" {
+		writeJSON(w, http.StatusUnprocessableEntity, map[string]string{"error": p.Error})
+		return
+	}
+	others, err := s.control.pending(cr.Object)
+	if err != nil {
+		s.controlError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, previewOneAnswer{preview: p, Change: ch, PendingOthers: len(others)})
 }

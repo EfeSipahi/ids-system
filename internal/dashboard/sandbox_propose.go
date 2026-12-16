@@ -356,17 +356,40 @@ func (s *Server) apiSandboxProposal(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	q := s.who(r)
+	if !s.tokenLimit(w, q, limitHeavy) {
+		return
+	}
 	to := r.URL.Query().Get("to")
 	if to == "" {
 		to = objectGlobal
 	}
-	admin := allows(s.auth.users.role(s.auth.user(sessionToken(r))), RoleAdmin)
+	admin := allows(q.Role, RoleAdmin)
 	pr, err := s.proposal(mix, to, admin)
 	if err != nil {
 		s.writeTestError(w, err)
 		return
 	}
+	tokenCannot(q, &pr)
 	writeJSON(w, http.StatusOK, pr)
+}
+
+// tokenCannot adds to a mix's changes why an access token may not propose
+// them (MA3, MA5, MA7 of docs/mcp/development-plan-mcp-2.md): a draft
+// written as text, for one.
+func tokenCannot(q requester, pr *mixProposal) {
+	if q.Token == nil {
+		return
+	}
+	for i, c := range pr.Changes {
+		if c.Cannot != "" {
+			continue
+		}
+		if msg := tokenMay(q.Role, c.Object, c.Change); msg != "" {
+			pr.Changes[i].Cannot = msg
+			pr.Changes[i].Chosen = false
+		}
+	}
 }
 
 // mixProposed is what became of one chosen change.
@@ -387,6 +410,9 @@ func (s *Server) apiSandboxPropose(w http.ResponseWriter, r *http.Request) {
 		To     string   `json:"to"`
 		Keys   []string `json:"keys"`
 		Reason string   `json:"reason"`
+		// Broad, from an access token, says that the broad changes among
+		// the chosen are meant (MC4).
+		Broad bool `json:"broad"`
 	}
 	if err := readJSON(w, r, maxChangeBody, &in); err != nil {
 		badRequest(w, err)
@@ -396,13 +422,15 @@ func (s *Server) apiSandboxPropose(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	user := s.auth.user(sessionToken(r))
-	admin := allows(s.auth.users.role(user), RoleAdmin)
+	q := s.who(r)
+	user := q.User
+	admin := allows(q.Role, RoleAdmin)
 	pr, err := s.proposal(mix, in.To, admin)
 	if err != nil {
 		s.writeTestError(w, err)
 		return
 	}
+	tokenCannot(q, &pr)
 	chosen := map[string]bool{}
 	for _, k := range in.Keys {
 		if !slices.ContainsFunc(pr.Changes, func(c mixChange) bool { return c.Key == k }) {
@@ -429,11 +457,30 @@ func (s *Server) apiSandboxPropose(w http.ResponseWriter, r *http.Request) {
 		}
 		out := mixProposed{What: c.What, Object: c.Object}
 		ch := c.Change
-		ch.Reason, ch.User, ch.Proposal = in.Reason, user, !admin
+		// A token's change is always a proposal (MA1), with the token.
+		ch.Reason, ch.User, ch.Proposal = in.Reason, user, !admin || q.Token != nil
+		ch.Via, ch.Broad = q.via(), broadChange(c.Object, ch)
 		if c.Cannot != "" {
 			out.Error = c.Cannot
 			done = append(done, out)
 			continue
+		}
+		if q.Token != nil {
+			ch.TokenID = q.Token.ID
+			status, msg, err := s.tokenProposalCheck(q, c.Object, in.Broad, ch)
+			if err == nil && status == 0 {
+				if wait := s.tokens.take(q.Token.ID, limitProposals); wait > 0 {
+					msg = "the token's limit of 20 proposals an hour is reached; try again in " + waitText(int(wait.Seconds())+1)
+				}
+			}
+			if err != nil {
+				msg = err.Error()
+			}
+			if msg != "" {
+				out.Error = msg
+				done = append(done, out)
+				continue
+			}
 		}
 		if c.Group == groupDraft && ch.Own == nil {
 			// A draft written as text keeps its text, with the number
@@ -449,6 +496,9 @@ func (s *Server) apiSandboxPropose(w http.ResponseWriter, r *http.Request) {
 		}
 		got, err := s.control.add(c.Object, ch)
 		if err != nil {
+			if q.Token != nil {
+				s.tokens.giveBack(q.Token.ID, limitProposals)
+			}
 			var te *testError
 			if errors.As(err, &te) {
 				out.Error = te.msg
@@ -462,7 +512,7 @@ func (s *Server) apiSandboxPropose(w http.ResponseWriter, r *http.Request) {
 		if got.Proposal {
 			action = actionChangeProposed
 		}
-		s.logChange(change{User: user, Action: action, Object: c.Object, What: []string{got.What}, Reason: got.Reason})
+		s.logChange(change{User: user, Action: action, Object: c.Object, What: []string{got.What}, Reason: got.Reason, Via: q.via()})
 		out.What, out.Proposal = got.What, got.Proposal
 		done = append(done, out)
 	}

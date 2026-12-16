@@ -552,6 +552,11 @@ func sameSecrets(a, b *alerts.Secrets) bool {
 	return bytes.Equal(x, y)
 }
 
+// alertsGroup is the group ids-alerts reads the secrets file by. Tests
+// set a group that does not exist, so that they don't depend on what is
+// installed on the machine.
+var alertsGroup = "ids-alerts"
+
 // writeSecrets writes the secrets file: a new file renamed over the old
 // one. It keeps the file's group, which ids-alerts reads it by, and its
 // mode, at most 0640; a new file gets the group ids-alerts when there is
@@ -565,7 +570,7 @@ func writeSecrets(path string, s *alerts.Secrets) error {
 	mode, gid := os.FileMode(0o600), -1
 	if info, err := os.Stat(path); err == nil {
 		mode, gid = info.Mode().Perm()&0o640, fileGID(info)
-	} else if g, err := user.LookupGroup("ids-alerts"); err == nil {
+	} else if g, err := user.LookupGroup(alertsGroup); err == nil {
 		if n, err := strconv.Atoi(g.Gid); err == nil {
 			mode, gid = 0o640, n
 		}

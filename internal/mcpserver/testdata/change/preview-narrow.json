@@ -1,0 +1,50 @@
+{
+  "alerts": 3,
+  "alerts_added": 0,
+  "alerts_removed": 1,
+  "application": "csic-shop",
+  "broad": false,
+  "by_rule": [
+    {
+      "count": 1,
+      "group": "SQL injection",
+      "msg": "SQL Injection Attack Detected via libinjection",
+      "rule": 942100
+    }
+  ],
+  "examples": [
+    {
+      "alert": true,
+      "application": "csic-shop",
+      "client": "c-client1",
+      "from_request": {
+        "host": "localhost:8080",
+        "locations": [
+          "ARGS:q"
+        ],
+        "method": "GET",
+        "path": "/search"
+      },
+      "groups": [
+        "SQL injection"
+      ],
+      "id": "r5",
+      "review": "false_positive",
+      "rules": [
+        942100,
+        949110
+      ],
+      "score": 5,
+      "time": "2026-11-02T10:04:00Z"
+    }
+  ],
+  "false_positives": 1,
+  "not_reviewed": 0,
+  "pending_others": 0,
+  "real_attacks": 0,
+  "records": 4,
+  "records_removed": 1,
+  "since": "2026-11-02T10:00:00Z",
+  "untested": [],
+  "what": "Rule 942100 skips ARGS:q on /search, /search/* for csic-shop"
+}

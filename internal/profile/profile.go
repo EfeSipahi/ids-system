@@ -355,7 +355,7 @@ func buildHeader(h headerJSON) (*headerRule, error) {
 			return nil, fmt.Errorf("paths: %q: %w", s, err)
 		}
 		if len(pat.paramNames()) > 0 {
-			return nil, fmt.Errorf("paths: %q: use * for a part that changes; {name} is for endpoints", s)
+			return nil, fmt.Errorf("paths: %q: a path here is exact or ends in /* for everything below, as in /item/*; {name} is for endpoints", s)
 		}
 		rule.paths = append(rule.paths, pat)
 	}
@@ -485,7 +485,7 @@ func checkExceptionForm(ex Exception) error {
 	for i, s := range ex.Paths {
 		pat, err := parsePattern(s)
 		if err == nil && len(pat.paramNames()) > 0 {
-			err = errors.New("use * for a part that changes; {name} is for endpoints")
+			err = errors.New("a path here is exact or ends in /* for everything below, as in /item/*; {name} is for endpoints")
 		}
 		if err != nil {
 			return fmt.Errorf("paths[%d] %q: %w", i, s, err)

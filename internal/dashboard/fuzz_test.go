@@ -2,6 +2,7 @@ package dashboard
 
 import (
 	"encoding/json"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -63,5 +64,28 @@ func FuzzStoreReadsAnyFile(f *testing.F) {
 			s.list(filter{Range: r, Kind: "all", Review: verdictNotReviewed, Page: 1})
 		}
 		s.enginePage()
+	})
+}
+
+// FuzzBearer (section 12 of docs/mcp/development-plan-mcp.md): any
+// Authorization header is read without a panic, and only a Bearer one
+// gives a token.
+func FuzzBearer(f *testing.F) {
+	for _, s := range []string{"Bearer ids_ABC", "bearer  ids_x ", "Basic YQ==", "Bearer", "", "Bearer\tx", "BEARER ids_"} {
+		f.Add(s)
+	}
+	f.Fuzz(func(t *testing.T, h string) {
+		r := httptest.NewRequest("GET", "/api/overview", nil)
+		r.Header["Authorization"] = []string{h}
+		secret, has := bearer(r)
+		if !has {
+			t.Fatal("a header was not seen")
+		}
+		if secret != "" && !strings.EqualFold(h[:min(len(h), 7)], "bearer ") {
+			t.Fatalf("%q gave the token %q", h, secret)
+		}
+		if secret != strings.TrimSpace(secret) {
+			t.Fatalf("token %q has spaces around it", secret)
+		}
 	})
 }

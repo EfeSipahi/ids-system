@@ -77,8 +77,11 @@ type queuedExample struct {
 
 // job is an analysis: running, or the last one done.
 type job struct {
-	ID      string    `json:"id"`
-	User    string    `json:"user"`
+	ID   string `json:"id"`
+	User string `json:"user"`
+	// Via is the access token that started it, if one did (MA6 of
+	// docs/mcp/development-plan-mcp-2.md).
+	Via     string    `json:"via,omitempty"`
 	Started time.Time `json:"started"`
 	Ended   time.Time `json:"ended,omitzero"`
 	Running bool      `json:"running"`
@@ -190,8 +193,10 @@ type analysePage struct {
 }
 
 func (s *Server) apiAnalyse(w http.ResponseWriter, r *http.Request) {
+	q := s.who(r)
+	// A token never writes records (MA6), an admin's neither.
 	p := analysePage{Configs: s.analyseConfigs(), Folder: []testFile{}, MaxBytes: maxAnalyseBytes,
-		Write: allows(s.auth.users.role(s.auth.user(sessionToken(r))), RoleAdmin)}
+		Write: allows(q.Role, RoleAdmin) && q.Token == nil}
 	if p.Configs == nil {
 		p.Configs = []analyseConfig{}
 	}
@@ -218,7 +223,28 @@ func (s *Server) apiAnalyse(w http.ResponseWriter, r *http.Request) {
 // apiAnalyseStart reads the form of an analysis: the files, uploaded or
 // named from the folder, and the choices; and starts it.
 func (s *Server) apiAnalyseStart(w http.ResponseWriter, r *http.Request) {
-	user := s.auth.user(sessionToken(r))
+	q := s.who(r)
+	user := q.User
+	if q.Token != nil {
+		// A token starts an analysis only while none runs, before its
+		// files are read; and at most 6 an hour.
+		s.analyse.mu.Lock()
+		running := s.analyse.running()
+		s.analyse.mu.Unlock()
+		if running != "" {
+			writeJSON(w, http.StatusConflict, map[string]string{"error": running + "; an access token waits for it to end"})
+			return
+		}
+		if !s.tokenLimit(w, q, limitAnalyses) {
+			return
+		}
+	}
+	started := false
+	defer func() {
+		if !started && q.Token != nil {
+			s.tokens.giveBack(q.Token.ID, limitAnalyses)
+		}
+	}()
 	r.Body = http.MaxBytesReader(w, r.Body, maxAnalyseBytes+(1<<20))
 	if err := r.ParseMultipartForm(8 << 20); err != nil {
 		var tooLong *http.MaxBytesError
@@ -278,7 +304,11 @@ func (s *Server) apiAnalyseStart(w http.ResponseWriter, r *http.Request) {
 	switch write {
 	case writeNone:
 	case writeRun, writeReplay:
-		if !allows(s.auth.users.role(user), RoleAdmin) {
+		if q.Token != nil {
+			writeJSON(w, http.StatusForbidden, map[string]string{"error": "an access token never writes records: an analysis made with it is kept on the Analyse files page only"})
+			return
+		}
+		if !allows(q.Role, RoleAdmin) {
 			writeJSON(w, http.StatusForbidden, map[string]string{"error": "only an admin writes records: they go to the records everyone sees"})
 			return
 		}
@@ -410,22 +440,23 @@ func (s *Server) apiAnalyseStart(w http.ResponseWriter, r *http.Request) {
 		sort.SliceStable(order, func(i, j int) bool { return order[i].ex.Time.Before(order[j].ex.Time) })
 	}
 
-	j := &job{ID: strings.ToLower(rand.Text()[:10]), User: user, Started: s.now().UTC(), Running: true, Config: cfgChoice.Name,
+	j := &job{ID: strings.ToLower(rand.Text()[:10]), User: user, Via: q.via(), Started: s.now().UTC(), Running: true, Config: cfgChoice.Name,
 		Level: level, Application: app, Write: write, Files: files, Bytes: total, Total: len(order),
 		Summary: []batch.Group{}, Rows: []jobRow{}, examples: order, surveys: map[string]*profile.Survey{}, mix: run, Notes: notes}
 	if mix != nil {
 		j.Mix, j.MixID, j.MixRules = mix.Name, mix.ID, len(mix.Rules)+len(mix.Drafts)
 	}
 	s.analyse.mu.Lock()
-	if s.analyse.job != nil && s.analyse.job.Running {
+	if running := s.analyse.running(); running != "" {
 		s.analyse.mu.Unlock()
-		writeJSON(w, http.StatusConflict, map[string]string{"error": "an analysis is running; wait for it, or stop it"})
+		writeJSON(w, http.StatusConflict, map[string]string{"error": running + "; wait for it, or stop it"})
 		return
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	j.cancel = cancel
 	s.analyse.job = j
 	s.analyse.mu.Unlock()
+	started = true
 	go s.analyse.run(ctx, j, cfg, level, app)
 	writeJSON(w, http.StatusAccepted, map[string]string{"id": j.ID})
 }
@@ -597,11 +628,32 @@ func (a *analyser) run(ctx context.Context, j *job, cfg *config.Product, level i
 	}
 }
 
+// running says who started the analysis that runs, or is empty when none
+// runs; a.mu is held.
+func (a *analyser) running() string {
+	j := a.job
+	if j == nil || !j.Running {
+		return ""
+	}
+	by := j.User
+	if j.Via != "" {
+		by += " with the access token " + j.Via
+	}
+	return fmt.Sprintf("an analysis is running, started by %s at %s (%d of %d requests)", by, j.Started.Format("15:04 UTC"), j.Done, j.Total)
+}
+
 func (s *Server) apiAnalyseStop(w http.ResponseWriter, r *http.Request) {
+	q := s.who(r)
 	s.analyse.mu.Lock()
 	defer s.analyse.mu.Unlock()
 	if s.analyse.job == nil || !s.analyse.job.Running {
 		writeJSON(w, http.StatusConflict, map[string]string{"error": "no analysis is running"})
+		return
+	}
+	// A token stops only an analysis that its owner's tokens started:
+	// never a person's, nor another user's assistant's.
+	if j := s.analyse.job; q.Token != nil && (j.Via == "" || j.User != q.User) {
+		writeJSON(w, http.StatusForbidden, map[string]string{"error": s.analyse.running() + "; an access token stops only an analysis made with a token of its owner"})
 		return
 	}
 	s.analyse.job.cancel()
@@ -668,6 +720,10 @@ func (s *Server) apiAnalyseTry(w http.ResponseWriter, r *http.Request) {
 	list, err := s.control.pending(req.Object)
 	if err != nil || len(list) == 0 {
 		writeJSON(w, http.StatusConflict, map[string]string{"error": reach(req.Object) + " has no pending changes"})
+		return
+	}
+	// Every request runs twice: heavy for a token.
+	if !s.tokenLimit(w, s.who(r), limitHeavy) {
 		return
 	}
 	before, err := config.Load(s.control.path)

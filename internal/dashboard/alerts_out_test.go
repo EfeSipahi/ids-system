@@ -298,6 +298,17 @@ func TestAlertsOutChanges(t *testing.T) {
 	if strings.Contains(read(t, machine), `"chat"`) || len(readSecrets().Destinations) != 0 {
 		t.Errorf("after the removal:\nmachine %s\nsecrets %+v", read(t, machine), readSecrets())
 	}
+	// An admin's access token never proposes this undo: it would change
+	// where alerts are sent (MA3).
+	// The token is made at the real time, after its owner's; the test's
+	// clock then goes back to the records' time.
+	was := d.clock.now()
+	d.nowClock()
+	tok, _ := d.token(t, "admin", "claude-admin", RoleAdmin)
+	d.clock.set(was)
+	if w := d.bearerDo("POST", "/api/changes", tok, changeRequest{Action: "undo", Version: removed.Version.ID, Reason: "bring chat back"}, nil); w.Code != http.StatusForbidden || !strings.Contains(w.Body.String(), "where alerts are sent") {
+		t.Errorf("a token's undo of an alerts change: %d %s", w.Code, w.Body)
+	}
 	if w := call("POST", "/api/changes", changeRequest{Action: "undo", Version: removed.Version.ID}, admin); w.Code != 200 {
 		t.Fatalf("undo: %d %s", w.Code, w.Body)
 	}
@@ -305,7 +316,11 @@ func TestAlertsOutChanges(t *testing.T) {
 	if pv.AlertsOut == nil || len(pv.AlertsOut.Destinations) != 1 || !strings.Contains(strings.Join(pv.AlertsOut.Destinations[0].Warnings, " "), "secret not set") {
 		t.Errorf("undo preview: %+v", pv.AlertsOut)
 	}
-	apply("chat back")
+	back := apply("chat back")
+	// Nor the undo of that undo, which would remove chat again.
+	if w := d.bearerDo("POST", "/api/changes", tok, changeRequest{Action: "undo", Version: back.Version.ID, Reason: "remove chat again"}, nil); w.Code != http.StatusForbidden || !strings.Contains(w.Body.String(), "where alerts are sent") {
+		t.Errorf("a token's undo of an undo of an alerts change: %d %s", w.Code, w.Body)
+	}
 	decode(t, call("GET", "/api/alerts-out", nil, admin), &card)
 	if len(card.Destinations) != 1 || !strings.Contains(card.Destinations[0].Waits, "secret not set") {
 		t.Errorf("after the undo: %+v", card.Destinations)

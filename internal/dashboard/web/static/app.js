@@ -521,6 +521,12 @@
     v = v || "not_reviewed";
     return el("span", { class: "badge verdict " + v.replace("_", "-"), title: verdictHelp[v] || null }, verdictNames[v] || v);
   }
+  // assistantMark is the assistant's mark that no person has confirmed or
+  // replaced (MA4): shown beside the person's verdict, never as one.
+  function assistantMark(v) {
+    return v ? el("span", { class: "assistant-mark", title: "Marked with an access token, by the assistant. No person has confirmed it, so it doesn't count as a review." },
+      "Assistant: " + (verdictNames[v] || v).toLowerCase()) : null;
+  }
   // analyst is true when the user may mark alerts and use the test tab (G3).
   const analyst = ["analyst", "admin"].includes(body.dataset.role);
 
@@ -897,7 +903,7 @@
           el("td", { class: "num" }, r.incomplete ? el("span", { class: "badge incomplete", title: "The analysis could not inspect every part" }, "Incomplete") : null,
             profileBadge(r.profile_kinds), responseBadge(r), " ", nf.format(r.score)),
           opts.status ? el("td", {}, badge(r, false)) : null,
-          opts.verdict ? el("td", {}, verdictBadge(r.verdict)) : null,
+          opts.verdict ? el("td", {}, verdictBadge(r.verdict), assistantMark(r.assistant_verdict)) : null,
           el("td", { class: "mono", title: r.ip || null }, r.ip || "–"),
           opts.apps ? el("td", { title: appName(r.application || "none") }, appName(r.application || "none")) : null,
           el("td", {}, el("span", { class: "clip", title: target + (r.user_agent ? "\nUser-Agent: " + r.user_agent : "") },
@@ -974,7 +980,8 @@
       // application.
       const liveInput = !app && (o.live || o.not_analysed > 0);
       const missedNote = o.not_analysed_by.slice(0, 2).map((m) => `${nf.format(m.missed)} ${gapReasons[m.reason] || m.reason}`).join(" · ");
-      const reviewed = o.alerts ? `${nf.format(o.not_reviewed)} not reviewed` : "";
+      const reviewed = o.alerts ? [`${nf.format(o.not_reviewed)} not reviewed`,
+        o.by_assistant ? el("a", { href: "/alerts?" + query({ range, app, review: "by_assistant" }) }, ` · ${nf.format(o.by_assistant)} marked by the assistant`) : null] : "";
       const tiles = app ? [
         tile("Alerts", o.alerts, [o.last_alert ? "last alert " + ago(o.last_alert) : "", reviewed], true),
         tile("Records", o.recorded, "a finding or an incomplete analysis"),
@@ -1449,6 +1456,9 @@
     const watch = () => { clearTimeout(timer); timer = setTimeout(load, 700); };
     const expText = (e) => !e ? "" : e.met ? "met" : [e.missing && e.missing.length ? "missing " + e.missing.join(", ") : "", e.unwanted && e.unwanted.length ? "unwanted " + e.unwanted.join(", ") : "", e.missing_log ? "log missing" : "", e.unwanted_log ? "unwanted log" : ""].filter(Boolean).join("; ");
     let shownJob = "";
+    // Who started an analysis: a person, or the assistant with a token of
+    // theirs (MA6).
+    const analysedBy = (j) => j.via ? `the assistant, with the access token ${j.via} of ${j.user}` : j.user;
     const load = async () => {
       let p;
       try { p = await api("/api/analyse"); } catch (err) { return; }
@@ -1458,7 +1468,7 @@
       if (j.running) {
         const bar = el("div", { class: "progress" }, el("div", { class: "bar" }));
         bar.firstChild.style.width = (j.total ? (100 * j.done / j.total).toFixed(1) : 0) + "%";
-        refill(status, card(null, el("p", {}, `Analysing ${nf.format(j.done)} of ${nf.format(j.total)} requests of ${j.files.length} ${j.files.length === 1 ? "file" : "files"}, with ${j.mix ? "the mix " + j.mix + " of " : ""}${j.config}…`), bar,
+        refill(status, card(null, el("p", {}, `Analysing ${nf.format(j.done)} of ${nf.format(j.total)} requests of ${j.files.length} ${j.files.length === 1 ? "file" : "files"}, with ${j.mix ? "the mix " + j.mix + " of " : ""}${j.config}, started by ${analysedBy(j)}…`), bar,
           el("button", { type: "button", class: "small", onclick: async () => { try { await send("/api/analyse/stop", {}); } catch (err) { /* it ended */ } } }, "Stop", icon("stop"))));
         watch();
         return;
@@ -1483,7 +1493,8 @@
         [g.tests, g.flagged, g.passed, g.failed, g.not_inspected].map((v) => el("td", { class: "num" }, nf.format(v))),
         prof ? [g.profile.findings, g.profile.unknown_endpoints, g.profile.alerts, g.profile.no_application].map((v) => el("td", { class: "num" }, nf.format(v))) : null);
       const filter = el("select", { name: "rows" }, option("all", "Every request"), option("alerts", "Alerts"), option("unmet", "Expectations not met"));
-      const table = el("div");
+      // A stack: the table, and the line that shows more 16 px under it.
+      const table = el("div", { class: "stack" });
       let limit = 50;
       const drawRows = () => {
         const rows = j.rows.filter((r) => filter.value === "all" || (filter.value === "alerts" ? r.alert : r.expectation && !r.expectation.met));
@@ -1530,7 +1541,7 @@
         j.error ? banner("error", "The analysis did not finish.", j.error) : null,
         j.stopped ? banner("warning", "Stopped.", `${nf.format(j.requests)} of ${nf.format(j.total)} requests were analysed before the stop.`) : null,
         card(`${j.files.length} ${j.files.length === 1 ? "file" : "files"}, ${nf.format(j.requests)} requests, with ${j.mix ? "the mix " + j.mix : j.config}`,
-          kv([["Started", `${fmtTime(j.started)} by ${j.user}`],
+          kv([["Started", `${fmtTime(j.started)} by ${analysedBy(j)}`],
             ...(j.mix ? [["Rules", `the mix ${j.mix} of ${j.config}: ${count(j.mix_rules, "rule")}, at every level, for every request`]]
               : [["Level", j.level ? String(j.level) : "as configured"], ["Application", j.application || "by Host and path"]]),
             ["Alerts", nf.format(j.alerts)], ["Expectations not met", nf.format(j.unmet)],
@@ -2186,6 +2197,23 @@
     historyPage("global");
   }
 
+  // changeLines are the lines of a pending change in a list: what it does,
+  // marked when proposed and when broad (MC4 of
+  // docs/mcp/development-plan-mcp.md); who added it, and with which access
+  // token; its reason, quoted apart when a program wrote it; and the alert
+  // it came from.
+  function changeLines(ch) {
+    const by = `${ch.proposal ? "Proposed" : "Added"} by ${ch.user}` + (ch.via ? ` with the access token ${ch.via}` : "") + `, ${ago(ch.time)}`;
+    return [
+      el("div", { class: "what" }, ch.what,
+        ch.proposal ? el("span", { class: "badge proposal", title: "An analyst proposed it; an admin applies it or turns it down" }, "Proposed") : null,
+        ch.broad ? el("span", { class: "badge broad", title: "It reaches the whole application: a rule off, a setting, or an exception without paths" }, "Broad") : null),
+      el("div", { class: "sub" }, by + (ch.reason && !ch.via ? ". Reason: " + ch.reason : "")),
+      ch.reason && ch.via ? el("div", { class: "written" }, el("div", { class: "sub muted" }, "Written by the assistant; check it against the preview:"), el("q", {}, ch.reason)) : null,
+      ch.from ? el("div", { class: "sub" }, "From the alert ", el("a", { href: "/alerts/" + encodeURIComponent(ch.from) }, ch.from.slice(0, 12))) : null,
+    ];
+  }
+
   // proposalsPage lists every object's pending changes for the admins (W9).
   function proposalsPage() {
     every(async () => {
@@ -2197,9 +2225,7 @@
         !p.configured ? banner("warning", "Changes are off.", "The dashboard does not know the IDS's configuration; name it as ids_config in the dashboard's configuration file.") : null,
         objects.length ? objects.map(([object, items]) => card(null,
           el("div", { class: "card-head" }, el("h2", {}, `For ${reachName(object)}`), viewAll(link(object), "Look at the preview and apply")),
-          el("ul", { class: "changes" }, items.map((ch) => el("li", {},
-            el("div", { class: "what" }, ch.what, ch.proposal ? el("span", { class: "badge proposal" }, "Proposed") : null),
-            el("div", { class: "sub" }, `${ch.proposal ? "Proposed" : "Added"} by ${ch.user}, ${ago(ch.time)}` + (ch.reason ? ". Reason: " + ch.reason : ""))))))) :
+          el("ul", { class: "changes" }, items.map((ch) => el("li", {}, changeLines(ch)))))) :
           card(null, el("p", { class: "empty" }, "Nothing is pending."))));
     });
   }
@@ -2282,9 +2308,11 @@
         pv.records ? el("p", { class: "muted" }, `Worked out from ${of}: the records keep what each rule found and what it added to the score.`)
           : el("p", { class: "muted" }, "There are no records to try them on."),
         pv.real_attacks ? banner("warning", `${nf.format(pv.real_attacks)} ${pv.real_attacks === 1 ? "alert" : "alerts"} marked real attack would no longer be ${pv.real_attacks === 1 ? "an alert" : "alerts"}.`, "They are first in the list below; look at them before applying.") : null,
+        pv.by_assistant && pv.by_assistant.real_attack ? banner("warning", `${nf.format(pv.by_assistant.real_attack)} ${pv.by_assistant.real_attack === 1 ? "alert" : "alerts"} the assistant marked real attack would no longer be ${pv.by_assistant.real_attack === 1 ? "an alert" : "alerts"}.`, "No person has confirmed these marks; look at them before applying.") : null,
         pv.records ? el("ul", { class: "plain effects" },
           el("li", {}, el("strong", {}, nf.format(pv.alerts_removed)), ` of ${nf.format(pv.alerts)} alerts would no longer be alerts`,
-            pv.alerts_removed ? el("span", { class: "muted" }, ` · ${nf.format(pv.false_positives)} marked false positive, ${nf.format(pv.not_reviewed)} not reviewed`) : null),
+            pv.alerts_removed ? el("span", { class: "muted" }, ` · ${nf.format(pv.false_positives)} marked false positive, ${nf.format(pv.not_reviewed)} not reviewed`) : null,
+            pv.by_assistant ? el("span", { class: "muted" }, ` · the assistant marked ${Object.entries(pv.by_assistant).map(([v, n]) => `${nf.format(n)} ${(verdictNames[v] || v).toLowerCase()}`).join(", ")}, not confirmed by a person`) : null),
           pv.records_removed ? el("li", {}, el("strong", {}, nf.format(pv.records_removed)), " records would no longer be recorded: no finding would be left") : null,
           pv.alerts_added ? el("li", {}, el("strong", {}, nf.format(pv.alerts_added)), " records would become alerts") : null) : null,
         pv.by_rule.length ? el("div", {}, el("div", { class: "sub" }, "Alerts no longer alerts, by the rule that would stop finding them"),
@@ -2321,8 +2349,7 @@
       refill(box, notice, el("section", { class: "card pending" },
         el("div", { class: "card-head" }, el("h2", {}, `Pending changes for ${who}`), el("span", { class: "muted" }, `${n} ${n === 1 ? "change" : "changes"}, applied together as one version`)),
         el("ul", { class: "changes" }, c.items.map((ch) => el("li", {},
-          el("div", { class: "what" }, ch.what, ch.proposal ? el("span", { class: "badge proposal", title: "An analyst proposed it; an admin applies it or turns it down" }, "Proposed") : null),
-          el("div", { class: "sub" }, `${ch.proposal ? "Proposed" : "Added"} by ${ch.user}, ${ago(ch.time)}` + (ch.reason ? ". Reason: " + ch.reason : "")),
+          changeLines(ch),
           c.apply || (ch.proposal && ch.user === me) ? el("div", { class: "item-actions" },
             el("button", { type: "button", class: "small", onclick: () => act({ action: "drop", id: ch.id }) }, ch.proposal && ch.user === me ? "Take back" : "Drop"),
             c.apply && ch.proposal ? el("button", { type: "button", class: "small", onclick: () => {
@@ -2575,11 +2602,25 @@
     const markPicked = el("button", { type: "button", class: "small primary" });
     const markAll = el("button", { type: "button", class: "small" });
     const bar = el("div", { class: "mark-bar" }, el("span", { class: "muted" }, "Mark as"), markVerdict, markNote, el("span", { class: "button-row" }, markPicked, markAll));
+    // The assistant's marks (MA4): a person confirms them, the chosen
+    // records' or every record the filter "marked by the assistant" lists.
+    const byAssistant = new Set(); // records seen with an assistant's mark
+    const confirmPicked = el("button", { type: "button", class: "small" });
+    const confirmAll = el("button", { type: "button", class: "small" });
+    const confirmBar = el("div", { class: "mark-bar" }, el("span", { class: "muted" }, "The assistant's marks"), el("span", { class: "button-row" }, confirmPicked, confirmAll));
     const showBar = () => {
       markPicked.textContent = `Mark ${nf.format(picked.size)} chosen`;
       markPicked.disabled = picked.size === 0;
       markAll.textContent = shown ? `Mark all ${nf.format(shown.total)} that match` : "Mark all that match";
       markAll.disabled = !shown || shown.total === 0;
+      const theirs = [...picked].filter((id) => byAssistant.has(id)).length;
+      const filtered = form.elements.review.value === "by_assistant";
+      confirmPicked.textContent = `Confirm ${nf.format(theirs)} chosen`;
+      confirmPicked.disabled = theirs === 0;
+      confirmAll.textContent = shown ? `Confirm all ${nf.format(shown.total)} that match` : "Confirm all that match";
+      confirmAll.hidden = !filtered;
+      confirmAll.disabled = !shown || shown.total === 0;
+      confirmBar.hidden = !(shown && (filtered && shown.total > 0 || shown.rows.some((r) => r.assistant_verdict)));
     };
     const mark = async (request, count) => {
       const verdict = markVerdict.value;
@@ -2597,6 +2638,28 @@
       return count;
     };
     markPicked.addEventListener("click", () => mark({ ids: [...picked] }));
+    const confirmMarks = async (request) => {
+      try {
+        const answer = await send("/api/marks", Object.assign({ confirm: true, note: markNote.value.trim() }, request));
+        refill(markNotice, banner("success", `The assistant's marks of ${nf.format(answer.marked)} ${answer.marked === 1 ? "record" : "records"} confirmed.`, "They count as your review now. It is written to the log."));
+        picked.clear();
+        markNote.value = "";
+        ownChange = true;
+        view.classList.add("loading");
+        run();
+      } catch (err) {
+        if (err.message !== "login required") refill(markNotice, banner("error", "Not confirmed.", err.message));
+      }
+    };
+    confirmPicked.addEventListener("click", () => confirmMarks({ ids: [...picked].filter((id) => byAssistant.has(id)) }));
+    confirmAll.addEventListener("click", () => {
+      const n = shown ? shown.total : 0;
+      if (window.confirm(`Confirm the assistant's marks of all ${nf.format(n)} ${what(n)} that match these filters? Each keeps the verdict the assistant gave it.`)) {
+        const f = current();
+        delete f.sort;
+        confirmMarks({ filter: query(f) });
+      }
+    });
     markAll.addEventListener("click", () => {
       const n = shown ? shown.total : 0;
       if (window.confirm(`Mark all ${nf.format(n)} ${what(n)} that match these filters as ${verdictNames[markVerdict.value].toLowerCase()}?`)) {
@@ -2645,12 +2708,16 @@
     const draw = (l) => {
       shown = l;
       pending = null;
+      for (const r of l.rows) {
+        if (r.assistant_verdict) byAssistant.add(r.id);
+        else byAssistant.delete(r.id);
+      }
       fresh.hidden = true;
       const ruleLink = (id) => "/alerts?" + query({ ...current(), rule: id });
       showBar();
       const exportQuery = (format) => "/api/export?" + query({ ...current(), format });
       replace(el("div", { class: "stack" }, markNotice, card(null,
-        analyst && l.rows.length ? bar : null,
+        analyst && l.rows.length ? [bar, confirmBar] : null,
         l.rows.length ? el("div", { class: "export-bar" }, el("span", { class: "muted" }, `Export these ${nf.format(l.total)}:`),
           el("a", { class: "button small ghost", href: exportQuery("csv") }, "CSV", icon("download")), el("a", { class: "button small ghost", href: exportQuery("jsonl") }, "JSON Lines", icon("download"))) : null,
         l.rows.length ? [pager(l, "top"), listTable(l.rows, {
@@ -2685,7 +2752,7 @@
       const labels = { rule: "Rule", group: "Group", side: "Found in", app: "Application", ip: "IP", location: "Location", min_score: "Score at least", review: "Review" };
       for (const [f, label] of Object.entries(labels)) {
         const v = form.elements[f].value.trim();
-        const text = f === "app" ? appName(v) : f === "review" ? (verdictNames[v] || v).toLowerCase() : f === "side" ? "the " + v : v;
+        const text = f === "app" ? appName(v) : f === "review" ? (v === "by_assistant" ? "marked by the assistant" : (verdictNames[v] || v).toLowerCase()) : f === "side" ? "the " + v : v;
         if (v) items.push([`${label} ${text}`, () => { form.elements[f].value = ""; }]);
       }
       activeBox.hidden = items.length === 0;
@@ -2958,7 +3025,13 @@
         if (err.message !== "login required") refill(reviewBox, el("h2", {}, "Review"), banner("error", "The marks could not be loaded.", err.message));
         return;
       }
-      const last = m.history.length ? m.history[m.history.length - 1] : null;
+      // The person's newest mark is the review; the assistant's newest mark,
+      // when no person has confirmed or replaced it, is shown apart (MA4).
+      const people = m.history.filter((h) => !h.token);
+      const last = people.length ? people[people.length - 1] : null;
+      const theirs = m.assistant_verdict ? m.history[m.history.length - 1] : null;
+      const earlier = m.history.filter((h) => h !== last && h !== theirs);
+      const byWhom = (h) => h.via ? `the assistant, with the access token ${h.via} of ${h.user}` : h.user;
       const notice = el("div", { "aria-live": "polite" });
       let form = null;
       if (analyst) {
@@ -2978,16 +3051,29 @@
           }
         });
       }
+      const confirm = async () => {
+        try {
+          await send("/api/marks", { confirm: true, note: "", ids: [id] });
+          await loadReview();
+        } catch (err) {
+          if (err.message !== "login required") refill(notice, banner("error", "Not confirmed.", err.message));
+        }
+      };
       refill(reviewBox,
         el("div", { class: "card-head" }, el("h2", {}, "Review"), verdictBadge(m.verdict)),
         last ? el("p", {}, `${verdictNames[last.verdict]}, by ${last.user}, ${fmtTime(last.time)}.`, last.note ? [" ", el("span", { class: "muted" }, "Note: "), last.note] : null)
-          : el("p", { class: "muted" }, "Nobody has marked this record yet."),
+          : el("p", { class: "muted" }, "No person has marked this record yet."),
+        theirs ? el("div", { class: "assistant-review" },
+          el("p", {}, "The assistant marked it ", verdictBadge(theirs.verdict), ` with the access token ${theirs.via} of ${theirs.user}, ${fmtTime(theirs.time)}. No person has confirmed it, so it doesn't count as a review.`,
+            theirs.note ? [" ", el("span", { class: "muted" }, "Note: "), theirs.note] : null),
+          analyst ? el("p", {}, el("button", { type: "button", class: "small", onclick: confirm }, `Confirm: ${verdictNames[theirs.verdict].toLowerCase()}`),
+            el("span", { class: "muted" }, " or choose another verdict below")) : null) : null,
         form, notice,
-        m.history.length > 1 ? el("details", { class: "table-view", "data-key": "marks" }, el("summary", {}, `Earlier marks: ${m.history.length - 1}`),
+        earlier.length ? el("details", { class: "table-view", "data-key": "marks" }, el("summary", {}, `Earlier marks: ${earlier.length}`),
           el("div", { class: "table-wrap" }, el("table", {},
-            el("thead", {}, el("tr", {}, el("th", {}, "Time"), el("th", {}, "User"), el("th", {}, "Verdict"), el("th", {}, "Note"))),
-            el("tbody", {}, m.history.slice(0, -1).reverse().map((h) => el("tr", {},
-              el("td", { class: "nowrap" }, fmtTime(h.time)), el("td", {}, h.user), el("td", {}, verdictBadge(h.verdict)), el("td", { class: "wrap" }, h.note || "–"))))))) : null);
+            el("thead", {}, el("tr", {}, el("th", {}, "Time"), el("th", {}, "By"), el("th", {}, "Verdict"), el("th", {}, "Note"))),
+            el("tbody", {}, earlier.slice().reverse().map((h) => el("tr", {},
+              el("td", { class: "nowrap" }, fmtTime(h.time)), el("td", {}, byWhom(h)), el("td", {}, verdictBadge(h.verdict)), el("td", { class: "wrap" }, h.note || "–"))))))) : null);
     }
     loadReview();
 
@@ -4492,7 +4578,7 @@
     function mixBar() {
       if (!info.mixes.length) return null;
       const sel = el("select", { name: "mix", "aria-label": "The mix" }, info.mixes.map((m) =>
-        option(m.id, `${m.name} · ${count(m.rules, "rule")} · ${count(m.requests, "request")}`)));
+        option(m.id, `${m.name} · ${count(m.rules, "rule")} · ${count(m.requests, "request")}${m.via || m.changed_via ? " · by the assistant" : ""}`)));
       if (mix) sel.value = mix.id;
       sel.addEventListener("change", () => open(sel.value));
       const c = mix && configOf(mix.config);
@@ -4500,6 +4586,9 @@
       if (mix) {
         line = el("p", { class: "muted config-note" }, `${mix.config}${mix.pending ? ", with the pending changes for every application" : ""}`,
           cat && cat.level ? `, at level ${cat.level} for the IDS` : "", ` · changed ${ago(mix.updated)}`,
+          // The assistant's work (MA5): made or last changed with an access token.
+          mix.changed_via ? ` by the assistant, with the access token ${mix.changed_via}` : "",
+          mix.via ? ` · made by the assistant, with the access token ${mix.via}` : "",
           mix.id === info.open ? " · the open mix: the Rules tab adds to it" : null);
       }
       let tools;
@@ -5275,6 +5364,46 @@
     refill(box, el("div", { class: "stack" }, banner(kind, title, text), ...more));
   }
 
+  // ---- Access tokens (MC2, MC10 of docs/mcp/development-plan-mcp.md) ----
+
+  const tokenRoleText = {
+    viewer: "reads the alerts, rules, applications and changes",
+    analyst: "also tries changes and proposes them; an admin applies them",
+    admin: "also reads the users and the log, and proposes any change an admin makes, for every application too; it never applies one, and makes no user or token: a person applies its proposals here",
+  };
+
+  // tokenTable lists tokens, each with a Revoke button; withOwner adds
+  // the owner's column, for the Users page.
+  function tokenTable(list, withOwner, revoke) {
+    if (!list.length) return el("p", { class: "empty" }, withOwner ? "No user has an access token." : "You have no access token.");
+    return el("div", { class: "table-wrap" }, el("table", { class: "users tokens" },
+      el("thead", {}, el("tr", {}, withOwner ? el("th", {}, "User") : null, el("th", {}, "Name"), el("th", {}, "Role"),
+        el("th", {}, "Addresses"), el("th", {}, "Made"), el("th", {}, "Ends"), el("th", {}, "Last used"), el("th", {}, ""))),
+      el("tbody", {}, list.map((t) => el("tr", {},
+        withOwner ? el("td", {}, t.owner) : null,
+        el("td", { class: "nowrap" }, el("code", {}, t.name)),
+        el("td", {}, roleNames[t.role] || t.role),
+        el("td", {}, t.addresses ? "shown" : "pseudonyms"),
+        el("td", { class: "nowrap" }, fmtTime(t.created)),
+        el("td", { class: "nowrap" }, t.ended ? el("span", { class: "muted" }, "ended " + fmtTime(t.expires)) : fmtTime(t.expires)),
+        el("td", {}, t.last_used ? [el("span", { class: "nowrap" }, fmtTime(t.last_used)), t.last_ip ? el("div", { class: "sub muted" }, "from " + t.last_ip) : null]
+          : el("span", { class: "muted" }, "not since the dashboard started")),
+        el("td", { class: "nowrap actions" }, el("button", { type: "button", class: "small danger", onclick: () => revoke(t) }, "Revoke", icon("trash-can"))))))));
+  }
+
+  // revokeToken asks, revokes a token, and says what it did in notice.
+  async function revokeToken(t, notice, after) {
+    const whose = t.owner === me ? "" : ` of ${t.owner}`;
+    if (!window.confirm(`Revoke the access token ${t.name}${whose}? A program that uses it is refused from its next request.`)) return;
+    try {
+      await send("/api/tokens", { action: "revoke", id: t.id });
+      shown(notice, "success", `The token ${t.name}${whose} is revoked.`, "It is written to the log.");
+    } catch (err) {
+      if (err.message !== "login required") shown(notice, "error", "Not revoked.", err.message);
+    }
+    await after();
+  }
+
   async function usersPage() {
     const notice = el("div", { "aria-live": "polite" });
     const password = el("input", { type: "password", name: "password", autocomplete: "current-password", placeholder: "Your password" });
@@ -5321,9 +5450,11 @@
           }, "Remove", icon("trash-can"))));
     }
 
+    const tokens = el("div");
     async function load() {
+      let all;
       try {
-        data = await api("/api/users");
+        [data, all] = await Promise.all([api("/api/users"), api("/api/tokens")]);
       } catch (err) {
         if (err.message !== "login required") failed(err);
         return;
@@ -5331,6 +5462,9 @@
       refill(table, el("div", { class: "table-wrap" }, el("table", { class: "users" },
         el("thead", {}, el("tr", {}, el("th", {}, "User"), el("th", {}, "Role"), el("th", {}, "Added"), el("th", {}, ""))),
         el("tbody", {}, data.users.map(row)))));
+      // An admin's token first (MA1 of docs/mcp/development-plan-mcp-2.md)
+      const byRole = (all.all || []).slice().sort((a, b) => (b.role === "admin") - (a.role === "admin"));
+      refill(tokens, tokenTable(byRole, true, (t) => revokeToken(t, notice, load)));
     }
 
     replace(el("div", { class: "stack" },
@@ -5346,7 +5480,10 @@
         el("label", {}, "Name", newName), el("label", {}, "Role", newRole),
         el("button", { type: "submit", class: "primary" }, "Add user", icon("add"))),
         el("ul", { class: "plain muted" }, ["viewer", "analyst", "admin"].map((r) => el("li", {}, `${roleNames[r]}: ${roleText[r]}.`))),
-        brief("The password is made at random and shown once; pass it on.", "They can change it on their account page."))), false);
+        brief("The password is made at random and shown once; pass it on.", "They can change it on their account page.")),
+      card("Access tokens of every user",
+        brief("Each user makes their own on their account page.", "A program such as ids-mcp, an AI assistant's way into the IDS, sends a token in place of a login. A token is a viewer, an analyst or an admin, never more than its user. An analyst's or an admin's token proposes changes, and a person applies them here; no token applies a change, and none adds a user or a token. Revoking needs no password; removing a user takes out their tokens."),
+        tokens)), false);
     await load();
   }
 
@@ -5374,11 +5511,80 @@
       }
     });
     const role = body.dataset.role || "";
+
+    // Access tokens: make one, list and revoke one's own.
+    const tokensNotice = el("div", { "aria-live": "polite" });
+    const tokensList = el("div");
+    const tName = el("input", { name: "token-name", autocomplete: "off", spellcheck: "false", maxlength: 40, placeholder: "for example claude-laptop" });
+    const tRole = el("select", { name: "token-role" });
+    const tDays = el("select", { name: "token-days" });
+    const tRoleText = el("p", { class: "muted" });
+    const tAddresses = el("input", { type: "checkbox", name: "token-addresses" });
+    const tPassword = el("input", { type: "password", name: "token-password", autocomplete: "current-password" });
+    // An admin's token lasts 7 or 30 days (MA1).
+    let tokenChoices = null;
+    const showRole = () => {
+      tRoleText.textContent = `${roleNames[tRole.value] || tRole.value}: ${tokenRoleText[tRole.value] || ""}.`;
+      if (!tokenChoices) return;
+      const days = tRole.value === "admin" ? tokenChoices.admin_days : tokenChoices.days;
+      const keep = days.includes(Number(tDays.value)) ? Number(tDays.value) : tokenChoices.default_days;
+      refill(tDays, days.map((d) => el("option", { value: d, selected: d === keep }, `${d} days`)));
+    };
+    tRole.addEventListener("change", showRole);
+    const tokenForm = el("form", { class: "account-form" },
+      el("label", {}, "Name, to tell your tokens apart", tName),
+      el("label", {}, "Role", tRole), tRoleText,
+      el("label", {}, "Lasts", tDays),
+      el("label", { class: "check-row" }, tAddresses, " Show clients' addresses (without it, the token sees a pseudonym for each address)"),
+      el("label", {}, "Your password", tPassword),
+      el("div", {}, el("button", { type: "submit", class: "primary" }, "Make token", icon("add"))));
+    let filled = false;
+    async function loadTokens() {
+      let t;
+      try {
+        t = await api("/api/tokens");
+      } catch (err) {
+        if (err.message !== "login required") failed(err);
+        return;
+      }
+      if (!filled) {
+        // An analyst's token is offered first: an admin's is the wider one.
+        const first = t.roles.includes("analyst") ? "analyst" : t.roles[t.roles.length - 1];
+        refill(tRole, t.roles.map((r) => el("option", { value: r, selected: r === first }, roleNames[r] || r)));
+        refill(tDays, t.days.map((d) => el("option", { value: d, selected: d === t.default_days }, `${d} days`)));
+        tokenChoices = { days: t.days, admin_days: t.admin_days || t.days, default_days: t.default_days };
+        showRole();
+        filled = true;
+      }
+      refill(tokensList, tokenTable(t.tokens, false, (x) => revokeToken(x, tokensNotice, loadTokens)));
+    }
+    tokenForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const name = tName.value.trim();
+      try {
+        const answer = await send("/api/tokens", { action: "make", name, role: tRole.value, days: Number(tDays.value), addresses: tAddresses.checked, password: tPassword.value });
+        tName.value = "";
+        tPassword.value = "";
+        tAddresses.checked = false;
+        shown(tokensNotice, "success", `The token ${name} is made.`, "It is shown only now. Copy it into a file that only you can read, and give that file to the program.",
+          el("p", { class: "token-made" }, el("code", {}, answer.token), copyButton(answer.token, "the token")),
+          el("p", { class: "muted" }, "For ids-mcp: save it, for example, as ~/.config/ids-mcp/token with chmod 600, and start ids-mcp with -token-file and that path."));
+        await loadTokens();
+      } catch (err) {
+        if (err.message !== "login required") shown(tokensNotice, "error", "No token made.", err.message);
+      }
+    });
+
     replace(el("div", { class: "stack" },
       notice,
       card("You", kv([["User", me], ["Role", `${roleNames[role] || role}: ${roleText[role] || ""}`]])),
       card("Change your password", form,
-        brief("At least 15 characters.", "Any characters count, and there are no rules about mixing kinds: a few unrelated words make a long password that is easy to remember."))), false);
+        brief("At least 15 characters.", "Any characters count, and there are no rules about mixing kinds: a few unrelated words make a long password that is easy to remember.")),
+      card("Access tokens",
+        brief("A token lets a program act for you without your password.", "A program such as ids-mcp, an AI assistant's way into the IDS, sends it in place of a login. It can do less than you: a viewer's token reads; an analyst's token also proposes changes for an application; an admin's token proposes any change an admin makes. A person applies every proposal here: no token applies a change, adds a user or makes a token. It never sees the full requests, and sees each client address as a pseudonym unless you choose otherwise. It ends after the days you choose, and you can revoke it here."),
+        tokensNotice, tokensList),
+      card("Make a token", tokenForm)), false);
+    await loadTokens();
   }
 
   async function logPage() {
@@ -5389,6 +5595,7 @@
       ["password_reset", "Password reset"], ["password_changed", "Own password changed"],
       ["changes_applied", "IDS changes applied"], ["change_added", "IDS change added"], ["change_proposed", "IDS change proposed"],
       ["change_dropped", "IDS change dropped"], ["change_turned_down", "IDS proposal turned down"],
+      ["token_created", "Access token made"], ["token_revoked", "Access token revoked"],
     ];
     const userSel = el("select", { name: "user" }, el("option", { value: "" }, "Every user"));
     const kindSel = el("select", { name: "kind" }, kinds.map(([v, t]) => el("option", { value: v }, t)));
@@ -5402,7 +5609,8 @@
       if (e.kind === "login") {
         const results = { ok: "logged in", failed: "wrong password at login", wait: "login refused while waiting", logout: "logged out",
           "confirm ok": "confirmed their password", "confirm failed": "wrong password when confirming a change", "confirm wait": "change refused while waiting" };
-        return [results[e.result] || e.result, e.ip ? el("span", { class: "muted" }, " from " + e.ip) : null];
+        const refused = e.result.startsWith("token refused: ") ? "access token refused: " + e.result.slice("token refused: ".length) : "";
+        return [results[e.result] || refused || e.result, e.ip ? el("span", { class: "muted" }, " from " + e.ip) : null];
       }
       const c = e.change;
       switch (c.action) {
@@ -5411,7 +5619,10 @@
         case "role_changed": return `changed the role of ${c.target} from ${c.old_role} to ${c.role}`;
         case "password_reset": return `reset the password of ${c.target}`;
         case "password_changed": return "changed their own password";
-        case "mark": return [`marked ${nf.format(c.records)} ${c.records === 1 ? "record" : "records"} as ${verdictNames[c.verdict] || c.verdict}`,
+        case "mark": return [c.confirm ? `confirmed the assistant's marks of ${nf.format(c.records)} ${c.records === 1 ? "record" : "records"}`
+          : `marked ${nf.format(c.records)} ${c.records === 1 ? "record" : "records"} as ${verdictNames[c.verdict] || c.verdict}`,
+          c.via ? el("span", { class: "muted" }, ", with the access token " + c.via + " (the assistant)") : null,
+          c.after ? el("div", { class: "sub" }, "Confirmed: " + Object.entries(c.after).map(([v, n]) => `${nf.format(n)} ${verdictNames[v] || v}`).join(", ")) : null,
           c.note ? el("div", { class: "sub" }, "Note: " + c.note) : null,
           c.filter ? el("div", { class: "sub" }, "All that matched ", el("a", { href: "/alerts?" + c.filter }, c.filter)) : null,
           c.ids && c.ids.length ? el("div", { class: "sub" }, "Records: ", c.ids.slice(0, 10).map((id, i) => [i ? ", " : "", el("a", { href: "/alerts/" + encodeURIComponent(id) }, id.slice(0, 8))]), c.ids.length > 10 ? ` and ${c.ids.length - 10} more` : "") : null,
@@ -5419,9 +5630,13 @@
         case "changes_applied": case "change_added": case "change_proposed": case "change_dropped": case "change_turned_down": {
           const verbs = { changes_applied: "applied changes for", change_added: "added a pending change for", change_proposed: "proposed a change for", change_dropped: "dropped a pending change for", change_turned_down: `turned down a proposal of ${c.target} for` };
           return [`${verbs[c.action]} ${reachName(c.object)}`, c.version ? el("span", { class: "muted" }, ", version " + c.version) : null,
+            c.via ? el("span", { class: "muted" }, ", with the access token " + c.via) : null,
             (c.what || []).map((w) => el("div", { class: "sub" }, w)),
             c.reason ? el("div", { class: "sub" }, "Reason: " + c.reason) : null];
         }
+        case "token_created": return ["made an access token", (c.what || []).map((w) => el("div", { class: "sub" }, w))];
+        case "token_revoked": return [c.target === e.user ? "revoked their access token" : `revoked an access token of ${c.target}`,
+          (c.what || []).map((w) => el("div", { class: "sub" }, w))];
       }
       return c.action;
     }

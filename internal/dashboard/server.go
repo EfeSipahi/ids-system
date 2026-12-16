@@ -36,9 +36,12 @@ const pollSeconds = 5
 
 // Server is the dashboard.
 type Server struct {
-	cfg     Config
-	store   *store
-	auth    *auth
+	cfg    Config
+	store  *store
+	auth   *auth
+	tokens *tokens
+	// pseudo makes the pseudonyms of addresses that tokens see (view.go).
+	pseudo  *pseudonyms
 	test    *tester
 	changes *changeLog
 	marks   *marks
@@ -87,8 +90,20 @@ func newServer(cfg Config, logOut io.Writer, now func() time.Time) (*Server, err
 	if err != nil {
 		return nil, err
 	}
+	tk, err := openTokens(cfg.StateDir, now)
+	if err != nil {
+		unlockFile(lock)
+		return nil, err
+	}
+	pseudo, err := openPseudonyms(cfg.StateDir)
+	if err != nil {
+		unlockFile(lock)
+		return nil, err
+	}
 	s := &Server{
 		cfg:     cfg,
+		tokens:  tk,
+		pseudo:  pseudo,
 		store:   newStore(cfg.RecordsDir),
 		auth:    newAuth(u, cfg.StateDir, time.Duration(cfg.SessionIdleMinutes)*time.Minute, now),
 		now:     now,
@@ -214,65 +229,77 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("GET /log", page("log", "Change log", RoleAdmin))
 	mux.Handle("GET /account", page("account", "Your account", RoleViewer))
 
-	mux.Handle("GET /api/overview", s.requireAPI(RoleViewer, s.apiOverview))
-	mux.Handle("GET /api/alerts", s.requireAPI(RoleViewer, s.apiAlerts))
-	mux.Handle("GET /api/records/{id}", s.requireAPI(RoleViewer, s.apiRecord))
-	mux.Handle("GET /api/rules", s.requireAPI(RoleViewer, s.apiRules))
-	mux.Handle("GET /api/rules/{id}", s.requireAPI(RoleViewer, s.apiRule))
-	mux.Handle("GET /api/applications", s.requireAPI(RoleViewer, s.apiApplications))
-	mux.Handle("GET /api/applications/{name}", s.requireAPI(RoleViewer, s.apiApplication))
-	mux.Handle("GET /api/engine", s.requireAPI(RoleViewer, s.apiEngine))
-	mux.Handle("GET /api/test", s.requireAPI(RoleAnalyst, s.apiTest))
-	mux.Handle("GET /api/test/files/{name}", s.requireAPI(RoleAnalyst, s.apiTestFile))
-	mux.Handle("POST /api/test", s.requireAPI(RoleAnalyst, s.apiTestRun))
-	mux.Handle("GET /api/test/own/{id}", s.requireAPI(RoleAnalyst, s.apiTestOwn))
-	// The rule sandbox (docs/dashboard/development-plan-rule-sandbox.md).
-	mux.Handle("GET /api/sandbox", s.requireAPI(RoleAnalyst, s.apiSandbox))
-	mux.Handle("POST /api/sandbox", s.requireAPI(RoleAnalyst, s.apiSandboxNew))
+	mux.Handle("GET /api/overview", s.tokenAPI(RoleViewer, s.apiOverview))
+	mux.Handle("GET /api/alerts", s.tokenAPI(RoleViewer, s.apiAlerts))
+	mux.Handle("GET /api/records/{id}", s.tokenAPI(RoleViewer, s.apiRecord))
+	mux.Handle("GET /api/rules", s.tokenAPI(RoleViewer, s.apiRules))
+	mux.Handle("GET /api/rules/{id}", s.tokenAPI(RoleViewer, s.apiRule))
+	mux.Handle("GET /api/applications", s.tokenAPI(RoleViewer, s.apiApplications))
+	mux.Handle("GET /api/applications/{name}", s.tokenAPI(RoleViewer, s.apiApplication))
+	mux.Handle("GET /api/engine", s.tokenAPI(RoleViewer, s.apiEngine))
+	// The Test tab: its examples and own rules' requests are open to an
+	// analyst's token too (stage 7 of docs/mcp/development-plan-mcp-2.md).
+	mux.Handle("GET /api/test", s.tokenAPI(RoleAnalyst, s.apiTest))
+	mux.Handle("GET /api/test/files/{name}", s.tokenAPI(RoleAnalyst, s.apiTestFile))
+	mux.Handle("POST /api/test", s.tokenAPI(RoleAnalyst, s.apiTestRun))
+	mux.Handle("GET /api/test/own/{id}", s.tokenAPI(RoleAnalyst, s.apiTestOwn))
+	// The rule sandbox (docs/dashboard/development-plan-rule-sandbox.md),
+	// open to an analyst's token but for which mix is open, where the
+	// person's Rules tab adds rules (MA5 of docs/mcp/development-plan-mcp-2.md).
+	mux.Handle("GET /api/sandbox", s.tokenAPI(RoleAnalyst, s.apiSandbox))
+	mux.Handle("POST /api/sandbox", s.tokenAPI(RoleAnalyst, s.apiSandboxNew))
 	mux.Handle("POST /api/sandbox/open", s.requireAPI(RoleAnalyst, s.apiSandboxOpen))
-	mux.Handle("GET /api/sandbox/{id}", s.requireAPI(RoleAnalyst, s.apiSandboxMix))
-	mux.Handle("PUT /api/sandbox/{id}", s.requireAPI(RoleAnalyst, s.apiSandboxSave))
-	mux.Handle("DELETE /api/sandbox/{id}", s.requireAPI(RoleAnalyst, s.apiSandboxDelete))
-	mux.Handle("GET /api/sandbox/{id}/catalogue", s.requireAPI(RoleAnalyst, s.apiSandboxCatalogue))
-	mux.Handle("POST /api/sandbox/{id}/rules", s.requireAPI(RoleAnalyst, s.apiSandboxRules))
-	mux.Handle("POST /api/sandbox/{id}/run", s.requireAPI(RoleAnalyst, s.apiSandboxRun))
-	mux.Handle("POST /api/sandbox/{id}/draft", s.requireAPI(RoleAnalyst, s.apiSandboxDraft))
-	mux.Handle("GET /api/sandbox/{id}/proposal", s.requireAPI(RoleAnalyst, s.apiSandboxProposal))
-	mux.Handle("POST /api/sandbox/{id}/propose", s.requireAPI(RoleAnalyst, s.apiSandboxPropose))
-	mux.Handle("POST /api/sandbox/{id}/trace", s.requireAPI(RoleAnalyst, s.apiSandboxTrace))
-	mux.Handle("GET /api/analyse", s.requireAPI(RoleAnalyst, s.apiAnalyse))
-	mux.Handle("POST /api/analyse", s.requireAPI(RoleAnalyst, s.apiAnalyseStart))
-	mux.Handle("POST /api/analyse/stop", s.requireAPI(RoleAnalyst, s.apiAnalyseStop))
-	mux.Handle("POST /api/analyse/try", s.requireAPI(RoleAnalyst, s.apiAnalyseTry))
-	mux.Handle("GET /api/users", s.requireAPI(RoleAdmin, s.apiUsers))
+	mux.Handle("GET /api/sandbox/{id}", s.tokenAPI(RoleAnalyst, s.apiSandboxMix))
+	mux.Handle("PUT /api/sandbox/{id}", s.tokenAPI(RoleAnalyst, s.apiSandboxSave))
+	mux.Handle("DELETE /api/sandbox/{id}", s.tokenAPI(RoleAnalyst, s.apiSandboxDelete))
+	mux.Handle("GET /api/sandbox/{id}/catalogue", s.tokenAPI(RoleAnalyst, s.apiSandboxCatalogue))
+	mux.Handle("POST /api/sandbox/{id}/rules", s.tokenAPI(RoleAnalyst, s.apiSandboxRules))
+	mux.Handle("POST /api/sandbox/{id}/run", s.tokenAPI(RoleAnalyst, s.apiSandboxRun))
+	mux.Handle("POST /api/sandbox/{id}/draft", s.tokenAPI(RoleAnalyst, s.apiSandboxDraft))
+	mux.Handle("GET /api/sandbox/{id}/proposal", s.tokenAPI(RoleAnalyst, s.apiSandboxProposal))
+	mux.Handle("POST /api/sandbox/{id}/propose", s.tokenAPI(RoleAnalyst, s.apiSandboxPropose))
+	mux.Handle("POST /api/sandbox/{id}/trace", s.tokenAPI(RoleAnalyst, s.apiSandboxTrace))
+	// Analyse files, for an analyst's token too, which never writes
+	// records (MA6 of docs/mcp/development-plan-mcp-2.md).
+	mux.Handle("GET /api/analyse", s.tokenAPI(RoleAnalyst, s.apiAnalyse))
+	mux.Handle("POST /api/analyse", s.tokenAPI(RoleAnalyst, s.apiAnalyseStart))
+	mux.Handle("POST /api/analyse/stop", s.tokenAPI(RoleAnalyst, s.apiAnalyseStop))
+	mux.Handle("POST /api/analyse/try", s.tokenAPI(RoleAnalyst, s.apiAnalyseTry))
+	mux.Handle("GET /api/users", s.tokenAPI(RoleAdmin, s.apiUsers))
 	mux.Handle("POST /api/users", s.requireAPI(RoleAdmin, s.apiUsersChange))
-	mux.Handle("GET /api/log", s.requireAPI(RoleAdmin, s.apiLog))
+	mux.Handle("GET /api/log", s.tokenAPI(RoleAdmin, s.apiLog))
 	mux.Handle("POST /api/account", s.requireAPI(RoleViewer, s.apiAccount))
-	mux.Handle("POST /api/marks", s.requireAPI(RoleAnalyst, s.apiMark))
-	mux.Handle("GET /api/marks/{id}", s.requireAPI(RoleViewer, s.apiMarkHistory))
-	mux.Handle("GET /api/changes", s.requireAPI(RoleViewer, s.apiChanges))
-	mux.Handle("POST /api/changes", s.requireAPI(RoleAnalyst, s.apiChangesPost))
-	mux.Handle("GET /api/changes/preview", s.requireAPI(RoleViewer, s.apiPreview))
-	mux.Handle("GET /api/own-rules", s.requireAPI(RoleViewer, s.apiOwnRules))
-	mux.Handle("POST /api/own-rules/draft", s.requireAPI(RoleAnalyst, s.apiOwnDraft))
-	mux.Handle("GET /api/proposals", s.requireAPI(RoleAdmin, s.apiProposals))
-	mux.Handle("GET /api/versions", s.requireAPI(RoleViewer, s.apiVersions))
-	mux.Handle("GET /api/control", s.requireAPI(RoleViewer, s.apiControl))
-	mux.Handle("GET /api/settings", s.requireAPI(RoleViewer, s.apiSettings))
-	mux.Handle("GET /api/alerts-out", s.requireAPI(RoleViewer, s.apiAlertsOut))
+	// Access tokens (tokens.go): who a token is, for ids-mcp; one's own
+	// tokens, and every token for an admin.
+	mux.Handle("GET /api/token", s.tokenAPI(RoleViewer, s.apiToken))
+	mux.Handle("GET /api/tokens", s.requireAPI(RoleViewer, s.apiTokens))
+	mux.Handle("POST /api/tokens", s.requireAPI(RoleViewer, s.apiTokensPost))
+	mux.Handle("POST /api/marks", s.tokenAPI(RoleAnalyst, s.apiMark))
+	mux.Handle("GET /api/marks/{id}", s.tokenAPI(RoleViewer, s.apiMarkHistory))
+	mux.Handle("GET /api/changes", s.tokenAPI(RoleViewer, s.apiChanges))
+	mux.Handle("POST /api/changes", s.tokenAPI(RoleAnalyst, s.apiChangesPost))
+	mux.Handle("GET /api/changes/preview", s.tokenAPI(RoleViewer, s.apiPreview))
+	mux.Handle("POST /api/changes/preview", s.tokenAPI(RoleAnalyst, s.apiPreviewOne))
+	mux.Handle("GET /api/own-rules", s.tokenAPI(RoleViewer, s.apiOwnRules))
+	mux.Handle("POST /api/own-rules/draft", s.tokenAPI(RoleAnalyst, s.apiOwnDraft))
+	mux.Handle("GET /api/proposals", s.tokenAPI(RoleAdmin, s.apiProposals))
+	mux.Handle("GET /api/versions", s.tokenAPI(RoleViewer, s.apiVersions))
+	mux.Handle("GET /api/control", s.tokenAPI(RoleViewer, s.apiControl))
+	mux.Handle("GET /api/settings", s.tokenAPI(RoleViewer, s.apiSettings))
+	mux.Handle("GET /api/alerts-out", s.tokenAPI(RoleViewer, s.apiAlertsOut))
 	mux.Handle("POST /api/alerts-out/test", s.requireAPI(RoleAdmin, s.apiAlertsTest))
 	mux.Handle("POST /api/alerts-out/signing-secret", s.requireAPI(RoleAdmin, s.apiAlertsSigningSecret))
-	mux.Handle("GET /api/records-page", s.requireAPI(RoleViewer, s.apiRecordsPage))
+	mux.Handle("GET /api/records-page", s.tokenAPI(RoleViewer, s.apiRecordsPage))
 	mux.Handle("GET /api/dashboard-settings", s.requireAPI(RoleAdmin, s.apiDashboardSettings))
 	mux.Handle("POST /api/dashboard-settings", s.requireAPI(RoleAdmin, s.apiDashboardSettingsPost))
 	mux.Handle("POST /api/records/delete", s.requireAPI(RoleAdmin, s.apiRecordsDelete))
 	mux.Handle("GET /api/export", s.requireAPI(RoleViewer, s.apiExport))
-	mux.Handle("GET /api/clients", s.requireAPI(RoleViewer, s.apiClients))
-	mux.Handle("GET /api/clients/{ip}", s.requireAPI(RoleViewer, s.apiClient))
-	mux.Handle("GET /api/endpoints", s.requireAPI(RoleViewer, s.apiEndpoints))
-	mux.Handle("GET /api/applications/{name}/settings", s.requireAPI(RoleViewer, s.apiAppSettings))
-	mux.Handle("GET /api/applications/{name}/profile", s.requireAPI(RoleViewer, s.apiProfile))
-	mux.Handle("POST /api/applications/{name}/profile/check", s.requireAPI(RoleViewer, s.apiProfileCheck))
+	mux.Handle("GET /api/clients", s.tokenAPI(RoleViewer, s.apiClients))
+	mux.Handle("GET /api/clients/{ip}", s.tokenAPI(RoleViewer, s.apiClient))
+	mux.Handle("GET /api/endpoints", s.tokenAPI(RoleViewer, s.apiEndpoints))
+	mux.Handle("GET /api/applications/{name}/settings", s.tokenAPI(RoleViewer, s.apiAppSettings))
+	mux.Handle("GET /api/applications/{name}/profile", s.tokenAPI(RoleViewer, s.apiProfile))
+	mux.Handle("POST /api/applications/{name}/profile/check", s.tokenAPI(RoleViewer, s.apiProfileCheck))
 
 	// Everything else needs a login too, so that the dashboard says
 	// nothing about what exists to someone who is not logged in.
@@ -314,6 +341,12 @@ func securityHeaders(next http.Handler) http.Handler {
 // least gets a page that says so, with status 403 (G3).
 func (s *Server) requirePage(least string, h func(http.ResponseWriter, *http.Request, string)) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// A request with an access token is judged by it alone, and a
+		// token opens no page (tokens.go).
+		if _, has := bearer(r); has {
+			http.Error(w, "An access token can't open the dashboard's pages.", http.StatusForbidden)
+			return
+		}
 		user := s.auth.user(sessionToken(r))
 		if user == "" {
 			target := "/login"
@@ -357,20 +390,10 @@ func afterLogin(next string) string {
 }
 
 // requireAPI answers 401 to a request without a login, and 403 to a user
-// whose role is below least (G3).
+// whose role is below least (G3). An access token can't use the route
+// (tokens.go); tokenAPI names the routes it can.
 func (s *Server) requireAPI(least string, h func(http.ResponseWriter, *http.Request)) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		user := s.auth.user(sessionToken(r))
-		if user == "" {
-			writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "login required"})
-			return
-		}
-		if !allows(s.auth.users.role(user), least) {
-			writeJSON(w, http.StatusForbidden, map[string]string{"error": "your role can't do this; it needs " + least})
-			return
-		}
-		h(w, r)
-	})
+	return s.api(least, false, h)
 }
 
 func (s *Server) render(w http.ResponseWriter, status int, name string, data pageData) {
@@ -655,6 +678,9 @@ func (s *Server) apiTestFile(w http.ResponseWriter, r *http.Request) {
 // object whose pending changes the test runs with (N8 of
 // docs/engine/development-plan-own-rules.md).
 func (s *Server) apiTestRun(w http.ResponseWriter, r *http.Request) {
+	if !s.tokenLimit(w, s.who(r), limitHeavy) {
+		return
+	}
 	r.Body = http.MaxBytesReader(w, r.Body, maxTestText)
 	text, err := io.ReadAll(r.Body)
 	if err != nil {

@@ -1,6 +1,6 @@
 # Installing the IDS
 
-Written: 7 December 2026, when the IDS was first installed this way, on the first development machine. This is the contract of an installed IDS: what the installer places, where, under which users and permissions, and how to update, remove and import. The decisions behind it are Z1–Z11 of [development-plan-install.md](development-plan-install.md) (main plan, section 11.47). Updated 9 December 2026: `ids-alerts`, which sends the alerts by syslog and webhook, and how to receive them (section 8; [development-plan-alerts-out.md](../alerts/development-plan-alerts-out.md), main plan section 11.52).
+Written: 7 December 2026, when the IDS was first installed this way, on the first development machine. This is the contract of an installed IDS: what the installer places, where, under which users and permissions, and how to update, remove and import. The decisions behind it are Z1–Z11 of [development-plan-install.md](development-plan-install.md) (main plan, section 11.47). Updated 9 December 2026: `ids-alerts`, which sends the alerts by syslog and webhook, and how to receive them (section 8; [development-plan-alerts-out.md](../alerts/development-plan-alerts-out.md), main plan section 11.52); and `ids-mcp`, through which an AI assistant reads the IDS and proposes changes (section 9; [mcp-server.md](../mcp/mcp-server.md), main plan section 11.53).
 
 ## 1. Install
 
@@ -29,7 +29,7 @@ The machine needs Linux on x86_64 with systemd; the programs are static and need
 
 | What | Where |
 | --- | --- |
-| Programs: ids-live, ids-dashboard, ids-alerts, ids-config, ids-offline, caddy | /usr/local/bin |
+| Programs: ids-live, ids-dashboard, ids-alerts, ids-config, ids-offline, ids-mcp, caddy | /usr/local/bin |
 | Rule sets, one folder per version | /usr/local/share/ids/rule-sets/coreruleset-VERSION |
 | CRS's tests as requests, for the Sandbox | /usr/local/share/ids/crs-tests |
 | The installer, the version, the manifest | /usr/local/share/ids |
@@ -168,3 +168,7 @@ A SIEM's own file agent can read the record files instead of `ids-alerts`, or be
    ```
 
    Checked on 9 December 2026 in the Fedora container: the agent reads the current file and the ones `ids-live` makes after, also after a boot's `systemd-tmpfiles` and an update; it can't write, make or delete a file, or read `/etc/ids`.
+
+## 9. An AI assistant
+
+`ids-mcp` is placed with the other programs but runs as no service: an AI client, such as Claude Code, starts it as the person who uses the client, with an access token that person made on the dashboard's Account page. It reads and proposes through the dashboard's API, so it needs no user, group or folder of the IDS, and the same file works on another machine that reaches the dashboard. The guide, installed with these documents as `mcp-server.md`, says how to set it up, what the assistant sees, and its limits ([mcp-server.md](../mcp/mcp-server.md)). An update replaces it with the dashboard, and the two must be the same version.

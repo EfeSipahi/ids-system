@@ -1,0 +1,79 @@
+{
+  "applications": [
+    "csic-shop",
+    "none"
+  ],
+  "page": 1,
+  "pages": 1,
+  "range": {
+    "from": "0001-01-01T00:00:00Z",
+    "name": "all",
+    "to": "TIME"
+  },
+  "rows": [
+    {
+      "alerts": 2,
+      "applications": [
+        "csic-shop",
+        "none"
+      ],
+      "false_positives": 0,
+      "first": "2026-11-02T10:00:00Z",
+      "groups": [
+        "SQL injection"
+      ],
+      "ip": "c-client1",
+      "last": "2026-11-02T10:02:00Z",
+      "real_attacks": 1,
+      "records": 2
+    },
+    {
+      "alerts": 1,
+      "applications": [
+        "csic-shop"
+      ],
+      "false_positives": 0,
+      "first": "2026-11-02T10:04:00Z",
+      "groups": [
+        "SQL injection"
+      ],
+      "ip": "c-client2",
+      "last": "2026-11-02T10:04:00Z",
+      "real_attacks": 0,
+      "records": 1
+    },
+    {
+      "alerts": 1,
+      "applications": [
+        "csic-shop"
+      ],
+      "false_positives": 0,
+      "first": "2026-11-02T10:01:00Z",
+      "groups": [
+        "Path traversal and file access",
+        "SQL injection"
+      ],
+      "ip": "c-client3",
+      "last": "2026-11-02T10:01:00Z",
+      "real_attacks": 0,
+      "records": 1
+    },
+    {
+      "alerts": 0,
+      "applications": [
+        "csic-shop"
+      ],
+      "false_positives": 0,
+      "first": "2026-11-02T10:03:00Z",
+      "groups": [
+        "SQL injection"
+      ],
+      "ip": "c-client4",
+      "last": "2026-11-02T10:03:00Z",
+      "real_attacks": 0,
+      "records": 1
+    }
+  ],
+  "rows_in_all": 4,
+  "total": 4
+}

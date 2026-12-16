@@ -49,6 +49,10 @@ type preview struct {
 	RealAttacks    int `json:"real_attacks"`
 	FalsePositives int `json:"false_positives"`
 	NotReviewed    int `json:"not_reviewed"`
+	// ByAssistant counts the alerts removed by the verdict of the
+	// assistant's marks that no person confirmed (MA4): shown apart, never
+	// in the counts above.
+	ByAssistant map[string]int `json:"by_assistant,omitempty"`
 	// ByRule counts the alerts removed by the rule whose findings went.
 	ByRule []item `json:"by_rule"`
 	// Examples are alerts removed, those marked real attack first, then
@@ -434,6 +438,12 @@ func (s *store) previewChanges(object string, before, after *config.Product, bef
 			case verdictNotReviewed:
 				p.NotReviewed++
 			}
+			if a := s.marks.assistantVerdict(e.id); a != "" {
+				if p.ByAssistant == nil {
+					p.ByAssistant = map[string]int{}
+				}
+				p.ByAssistant[a]++
+			}
 			for _, id := range lost {
 				if groupOf(id).counts {
 					byRule[id]++
@@ -465,7 +475,7 @@ func (s *store) previewChanges(object string, before, after *config.Product, bef
 		p.Examples = append(p.Examples, row{
 			ID: e.id, Time: e.time, Alert: e.alert, Score: e.score, IP: e.ip, Method: e.method, Host: e.host,
 			Path: e.path, Rules: nonNil(e.rules), Groups: nonNil(e.groups), Locations: nonNil(e.locations),
-			Application: e.app, Verdict: g.verdict,
+			Application: e.app, Verdict: g.verdict, AssistantVerdict: s.marks.assistantVerdict(e.id),
 		})
 	}
 	return p

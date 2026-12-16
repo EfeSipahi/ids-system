@@ -1,0 +1,25 @@
+{
+  "above_level_rules": 0,
+  "active_rules": 3,
+  "alerts_out": "Alerts sent out: none; the dashboard has no machine file to set them in",
+  "change_busy": false,
+  "config_file": "csic-shop.json",
+  "configurable": true,
+  "excluded_rules": 0,
+  "latest_run": {
+    "alerts": 4,
+    "analysed": 40,
+    "crs": "OWASP_CRS/4.30.0",
+    "input": "",
+    "paranoia_level": 1,
+    "records": 5,
+    "run": "run1",
+    "time": "2026-11-02T09:00:00Z",
+    "version": "test"
+  },
+  "newest_record": "2026-11-02T10:04:00Z",
+  "not_analysed_last_hour": 0,
+  "oldest_record": "2026-11-02T10:00:00Z",
+  "records": 5,
+  "require_profile": false
+}

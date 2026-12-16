@@ -1,0 +1,81 @@
+{
+  "applications": [
+    "csic-shop",
+    "none"
+  ],
+  "cut": [
+    "texts longer than their limit end in …: paths and queries at 300 bytes, User-Agents at 200, other request texts at 256"
+  ],
+  "page": 1,
+  "pages": 1,
+  "range": {
+    "from": "0001-01-01T00:00:00Z",
+    "name": "all",
+    "to": "TIME"
+  },
+  "rows": [
+    {
+      "alerts": 1,
+      "application": "csic-shop",
+      "clients": 2,
+      "false_positives": 0,
+      "from_request": {
+        "method": "GET",
+        "path": "/item"
+      },
+      "groups": [
+        "SQL injection"
+      ],
+      "last": "2026-11-02T10:03:00Z",
+      "records": 2
+    },
+    {
+      "alerts": 1,
+      "application": "csic-shop",
+      "clients": 1,
+      "false_positives": 0,
+      "from_request": {
+        "method": "GET",
+        "path": "/search"
+      },
+      "groups": [
+        "SQL injection"
+      ],
+      "last": "2026-11-02T10:04:00Z",
+      "records": 1
+    },
+    {
+      "alerts": 1,
+      "application": "csic-shop",
+      "clients": 1,
+      "false_positives": 0,
+      "from_request": {
+        "method": "POST",
+        "path": "/search/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa…"
+      },
+      "groups": [
+        "Path traversal and file access",
+        "SQL injection"
+      ],
+      "last": "2026-11-02T10:01:00Z",
+      "records": 1
+    },
+    {
+      "alerts": 1,
+      "application": "none",
+      "clients": 1,
+      "false_positives": 0,
+      "from_request": {
+        "method": "GET",
+        "path": "/item"
+      },
+      "groups": [
+        "SQL injection"
+      ],
+      "last": "2026-11-02T10:02:00Z",
+      "records": 1
+    }
+  ],
+  "rows_in_all": 4,
+  "total": 4
+}

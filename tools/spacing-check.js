@@ -29,13 +29,28 @@ async (mcpPage) => {
     const R = (e) => e.getBoundingClientRect();
     const px = (n) => String(Math.round(n * 10) / 10);
     const near = (a, b) => Math.abs(a - b) < 0.75;
+    // clip is the part of e that its scrolling boxes show: a list that
+    // scrolls inside a box of its own keeps its hidden rows' places
+    // below the box, where they are not drawn.
+    const clip = (e) => {
+      const r = R(e);
+      let top = r.top, bottom = r.bottom, left = r.left, right = r.right;
+      for (let p = e.parentElement; p && p !== document.body; p = p.parentElement) {
+        const o = getComputedStyle(p);
+        if (o.overflowX === "visible" && o.overflowY === "visible") continue;
+        const rp = R(p);
+        top = Math.max(top, rp.top); bottom = Math.min(bottom, rp.bottom);
+        left = Math.max(left, rp.left); right = Math.min(right, rp.right);
+      }
+      return { top, bottom, left, right, width: Math.max(0, right - left), height: Math.max(0, bottom - top) };
+    };
     const shown = (e) => {
       const s = getComputedStyle(e);
       if (s.display === "none" || s.visibility === "hidden") return false;
       // A closed details box hides all but its summary, yet its content keeps a place
       const closed = e.parentElement && e.parentElement.closest("details:not([open])");
       if (closed && !e.closest("summary")) return false;
-      const r = R(e);
+      const r = clip(e);
       return r.width > 0 && r.height > 0;
     };
     const inFlow = (e) => { const s = getComputedStyle(e); return s.display !== "none" && s.position !== "absolute" && s.position !== "fixed"; };
@@ -131,7 +146,7 @@ async (mcpPage) => {
     for (const c of cards) {
       const items = [...c.querySelectorAll(`${drawn}, ${text}`)]
         .filter((e) => shown(e) && !e.closest(component) && !(e.parentElement && e.parentElement.closest("table")))
-        .map((e) => ({ e, isText: e.matches(text) && !e.matches(drawn), r: R(e) }));
+        .map((e) => ({ e, isText: e.matches(text) && !e.matches(drawn), r: clip(e) }));
       for (const a of items) {
         let next = null;
         for (const b of items) {

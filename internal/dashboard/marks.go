@@ -15,6 +15,7 @@ import (
 	"net/url"
 	"os"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 	"unicode/utf8"
@@ -36,6 +37,11 @@ const (
 
 var verdicts = []string{verdictNotReviewed, verdictRealAttack, verdictExpected, verdictFalsePositive, verdictUndetermined}
 
+// reviewByAssistant is the review filter of the records whose newest mark
+// is the assistant's: one no person has confirmed or replaced yet (MA4 of
+// docs/mcp/development-plan-mcp-2.md).
+const reviewByAssistant = "by_assistant"
+
 const (
 	// maxMarkRecords is the most records one action marks (C7).
 	maxMarkRecords = 10_000
@@ -43,6 +49,9 @@ const (
 	maxNote = 1000
 	// maxMarkBody is the largest body of a mark: 10,000 record IDs fit.
 	maxMarkBody = 1 << 20
+	// maxTokenMarkRecords is the most records one mark made with an
+	// access token marks (MA4).
+	maxTokenMarkRecords = 1000
 )
 
 // markAlert is the short summary of an alert that a mark keeps, so that
@@ -67,6 +76,35 @@ type markLine struct {
 	// Change is the change log entry of the action (G5).
 	Change string    `json:"change"`
 	Alert  markAlert `json:"alert"`
+	// Via and Token are the name and the id of the access token a mark
+	// was made with: the assistant's mark (MA4 of
+	// docs/mcp/development-plan-mcp-2.md). It is shown apart, and never
+	// counted as a person's review.
+	Via   string `json:"via,omitempty"`
+	Token string `json:"token,omitempty"`
+}
+
+// personMark returns the newest of the marks made by a person, or nil.
+func personMark(list []markLine) *markLine {
+	for i := len(list) - 1; i >= 0; i-- {
+		if list[i].Token == "" {
+			return &list[i]
+		}
+	}
+	return nil
+}
+
+// assistantOf returns the verdict of the assistant's mark when it is the
+// newest mark, one that no person has confirmed or replaced; otherwise "".
+func assistantOf(list []markLine) string {
+	if len(list) == 0 {
+		return ""
+	}
+	l := list[len(list)-1]
+	if l.Token == "" || l.Verdict == verdictNotReviewed {
+		return ""
+	}
+	return l.Verdict
 }
 
 // marks keeps every mark in memory; the dashboard is the only writer of
@@ -107,18 +145,40 @@ func openMarks(path string) (*marks, error) {
 	return m, nil
 }
 
-// verdict returns a record's verdict: not reviewed when it has no mark.
+// verdict returns a record's verdict by a person: not reviewed when no
+// person marked it. The assistant's marks are no review (MA4).
 func (m *marks) verdict(id string) string {
 	if m == nil {
 		return verdictNotReviewed
 	}
 	m.mu.RLock()
 	defer m.mu.RUnlock()
-	list := m.byRecord[id]
-	if len(list) == 0 {
-		return verdictNotReviewed
+	if l := personMark(m.byRecord[id]); l != nil {
+		return l.Verdict
 	}
-	return list[len(list)-1].Verdict
+	return verdictNotReviewed
+}
+
+// assistantVerdict returns the verdict of the assistant's mark of a
+// record that no person has confirmed or replaced, or "".
+func (m *marks) assistantVerdict(id string) string {
+	if m == nil {
+		return ""
+	}
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	return assistantOf(m.byRecord[id])
+}
+
+// assistantMark returns the assistant's mark that assistantVerdict gives.
+func (m *marks) assistantMark(id string) (markLine, bool) {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	list := m.byRecord[id]
+	if assistantOf(list) == "" {
+		return markLine{}, false
+	}
+	return list[len(list)-1], true
 }
 
 // history returns a record's marks, oldest first.
@@ -128,8 +188,8 @@ func (m *marks) history(id string) []markLine {
 	return slices.Clone(m.byRecord[id])
 }
 
-// each calls f with the newest mark of every marked record, also of
-// records that rotated away.
+// each calls f with the newest person's mark of every record a person
+// marked, also of records that rotated away.
 func (m *marks) each(f func(markLine)) {
 	if m == nil {
 		return
@@ -137,7 +197,9 @@ func (m *marks) each(f func(markLine)) {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 	for _, list := range m.byRecord {
-		f(list[len(list)-1])
+		if l := personMark(list); l != nil {
+			f(*l)
+		}
 	}
 }
 
@@ -187,6 +249,9 @@ type markRequest struct {
 	Note    string   `json:"note"`
 	IDs     []string `json:"ids,omitempty"`
 	Filter  *string  `json:"filter,omitempty"`
+	// Confirm makes the assistant's mark of each record a person's, with
+	// its verdict (MA4); Verdict is then empty.
+	Confirm bool `json:"confirm,omitempty"`
 }
 
 // toMark returns the summaries of the records a mark request names. The
@@ -235,19 +300,32 @@ func (s *store) toMark(mr markRequest, now time.Time) (map[string]markAlert, str
 // reviewMatches applies the filter's review choice to a record. The
 // caller holds s.mu.
 func (s *store) reviewMatches(f filter, e *entry) bool {
+	if f.Review == reviewByAssistant {
+		return s.marks.assistantVerdict(e.id) != ""
+	}
 	return f.Review == "" || s.marks.verdict(e.id) == f.Review
 }
 
 // apiMark marks records (G1, G2), as one action of the change log (G5).
+// A mark made with an access token is the assistant's (MA4): kept apart,
+// at most maxTokenMarkRecords records and limitMarks actions an hour. A
+// person confirms the assistant's marks with confirm.
 func (s *Server) apiMark(w http.ResponseWriter, r *http.Request) {
-	user := s.auth.user(sessionToken(r))
+	q := s.who(r)
+	user := q.User
 	var mr markRequest
 	if err := readJSON(w, r, maxMarkBody, &mr); err != nil {
 		badRequest(w, err)
 		return
 	}
 	switch {
-	case !slices.Contains(verdicts, mr.Verdict):
+	case mr.Confirm && q.Token != nil:
+		writeJSON(w, http.StatusForbidden, map[string]string{"error": "a person confirms the assistant's marks, on the dashboard"})
+		return
+	case mr.Confirm && mr.Verdict != "":
+		badRequest(w, errors.New("confirm gives each record the verdict of the assistant's mark: give no verdict"))
+		return
+	case !mr.Confirm && !slices.Contains(verdicts, mr.Verdict):
 		badRequest(w, fmt.Errorf("verdict %q: give not_reviewed, real_attack, expected, false_positive or undetermined", mr.Verdict))
 		return
 	case utf8.RuneCountInString(mr.Note) > maxNote || !utf8.ValidString(mr.Note):
@@ -256,14 +334,53 @@ func (s *Server) apiMark(w http.ResponseWriter, r *http.Request) {
 	case (mr.Filter == nil) == (len(mr.IDs) == 0):
 		badRequest(w, errors.New("give either the records or the list's filter"))
 		return
+	case q.Token != nil && len(mr.IDs) > maxTokenMarkRecords:
+		badRequest(w, fmt.Errorf("%d records; a token marks at most %d at once", len(mr.IDs), maxTokenMarkRecords))
+		return
+	}
+	if q.Token != nil && mr.Filter != nil {
+		f, err := s.filterAddress(*mr.Filter, !q.Token.Addresses)
+		if err != nil {
+			badRequest(w, err)
+			return
+		}
+		mr.Filter = &f
 	}
 	targets, filter, err := s.store.toMark(mr, s.now())
 	if err != nil {
 		badRequest(w, err)
 		return
 	}
+	// The records to confirm: those with a mark of the assistant. A list
+	// of records names only such records; a filter keeps them.
+	confirmed := map[string]markLine{}
+	if mr.Confirm {
+		for id := range targets {
+			l, ok := s.marks.assistantMark(id)
+			if !ok {
+				if mr.Filter == nil {
+					badRequest(w, fmt.Errorf("record %q has no mark of the assistant to confirm", id))
+					return
+				}
+				delete(targets, id)
+				continue
+			}
+			confirmed[id] = l
+		}
+	}
 	if len(targets) == 0 {
+		if mr.Confirm {
+			badRequest(w, errors.New("no record that matches has a mark of the assistant to confirm"))
+			return
+		}
 		badRequest(w, errors.New("no record matches"))
+		return
+	}
+	if q.Token != nil && len(targets) > maxTokenMarkRecords {
+		badRequest(w, fmt.Errorf("%d records match; a token marks at most %d at once: narrow the filter", len(targets), maxTokenMarkRecords))
+		return
+	}
+	if !s.tokenLimit(w, q, limitMarks) {
 		return
 	}
 	ids := make([]string, 0, len(targets))
@@ -271,12 +388,18 @@ func (s *Server) apiMark(w http.ResponseWriter, r *http.Request) {
 		ids = append(ids, id)
 	}
 	slices.Sort(ids)
-	c := change{Time: s.now(), User: user, Action: actionMark, Verdict: mr.Verdict, Note: mr.Note, Records: len(ids), Filter: filter, Before: map[string]int{}}
+	c := change{Time: s.now(), User: user, Action: actionMark, Verdict: mr.Verdict, Note: mr.Note, Records: len(ids), Filter: filter, Before: map[string]int{}, Via: q.via()}
 	if mr.Filter == nil {
 		c.IDs = ids
 	}
+	if mr.Confirm {
+		c.Confirm, c.After = true, map[string]int{}
+	}
 	for _, id := range ids {
 		c.Before[s.marks.verdict(id)]++
+		if mr.Confirm {
+			c.After[confirmed[id].Verdict]++
+		}
 	}
 	// The log first: a mark is never without its entry (G5).
 	c, err = s.changes.add(c)
@@ -286,7 +409,17 @@ func (s *Server) apiMark(w http.ResponseWriter, r *http.Request) {
 	}
 	lines := make([]markLine, 0, len(ids))
 	for _, id := range ids {
-		lines = append(lines, markLine{Record: id, Verdict: mr.Verdict, Note: mr.Note, User: user, Time: c.Time, Change: c.ID, Alert: targets[id]})
+		l := markLine{Record: id, Verdict: mr.Verdict, Note: mr.Note, User: user, Time: c.Time, Change: c.ID, Alert: targets[id]}
+		if a, ok := confirmed[id]; ok {
+			l.Verdict = a.Verdict
+			if l.Note == "" {
+				l.Note = a.Note
+			}
+		}
+		if q.Token != nil {
+			l.Via, l.Token = q.Token.Name, q.Token.ID
+		}
+		lines = append(lines, l)
 	}
 	if err := s.marks.add(lines); err != nil {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "the marks can't be written: " + err.Error()})
@@ -295,14 +428,40 @@ func (s *Server) apiMark(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"marked": len(ids), "change": c.ID})
 }
 
+// filterAddress turns a pseudonym in a token's filter back into the
+// address, as viewQuery does for ?ip=.
+func (s *Server) filterAddress(filter string, hidden bool) (string, error) {
+	fq, err := url.ParseQuery(filter)
+	if err != nil {
+		return "", fmt.Errorf("filter: %v", err)
+	}
+	ip := strings.TrimSpace(fq.Get("ip"))
+	if ip == "" || !hidden && !strings.HasPrefix(ip, pseudonymPrefix) {
+		return filter, nil
+	}
+	if !strings.HasPrefix(ip, pseudonymPrefix) {
+		return "", errors.New("this token sees clients as pseudonyms (c-…); give the pseudonym in the filter's ip, not an address")
+	}
+	if a := s.addressOf(ip); a != "" {
+		fq.Set("ip", a)
+	}
+	return fq.Encode(), nil
+}
+
 // apiMarkHistory gives a record's marks, oldest first, to every role (G5).
 func (s *Server) apiMarkHistory(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	history := s.marks.history(id)
 	answer := map[string]any{"verdict": verdictNotReviewed, "history": []markLine{}}
 	if len(history) > 0 {
-		answer["verdict"] = history[len(history)-1].Verdict
+		if l := personMark(history); l != nil {
+			answer["verdict"] = l.Verdict
+		}
 		answer["history"] = history
+	}
+	// The assistant's mark that no person confirmed or replaced (MA4).
+	if v := assistantOf(history); v != "" {
+		answer["assistant_verdict"] = v
 	}
 	writeJSON(w, http.StatusOK, answer)
 }

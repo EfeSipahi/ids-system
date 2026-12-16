@@ -185,6 +185,14 @@ type pendingChange struct {
 	What string `json:"what"`
 	// From names the record a change was proposed from, if any.
 	From string `json:"from,omitempty"`
+	// Via is the name of the access token a proposal was made with, and
+	// TokenID the token's id, by which only that token takes it back
+	// (tokens.go). The server sets both, never the request.
+	Via     string `json:"via,omitempty"`
+	TokenID string `json:"token_id,omitempty"`
+	// Broad marks a change that reaches a whole application: a rule off,
+	// a setting, or an exception without paths (MC4).
+	Broad bool `json:"broad,omitempty"`
 }
 
 // pendingFile is the pending changes of every object.
@@ -1101,8 +1109,11 @@ func editExceptions(p *jsonedit.Value, ch pendingChange, after ...string) error 
 		ex := *ch.Exception
 		ex.Reason = ch.Reason
 		if i >= 0 {
-			// The author's note stays with the exception it was written for.
-			list.Items[i].Get("note").Decode(&ex.Note)
+			// The author's note stays with the exception it was written
+			// for, when it has one.
+			if note := list.Items[i].Get("note"); note != nil {
+				note.Decode(&ex.Note)
+			}
 		}
 		put(exceptionValue(ex))
 	case kindRuleOn, kindSettingRemove, kindExceptionRemove:

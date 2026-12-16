@@ -725,6 +725,10 @@ td.actions button + button { margin-left: 8px; }
 .account-form { display: grid; gap: 16px; max-width: 28rem; margin-bottom: 16px; }
 .account-form label { display: grid; gap: 8px; font-size: 0.75rem; color: var(--text-2); letter-spacing: 0.32px; }
 .account-form input { font-size: 0.875rem; }
+.account-form .check-row { display: flex; align-items: center; gap: 8px; font-size: 0.875rem; color: var(--text); letter-spacing: 0.16px; }
+.account-form > p.muted { margin: -8px 0 0; font-size: 0.75rem; }
+.token-made { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.token-made code { word-break: break-all; }
 
 /* Marks (G1): a badge per verdict, the bar that marks records, and the
    column of chosen records */
@@ -735,6 +739,13 @@ td.actions button + button { margin-left: 8px; }
 .badge.verdict.undetermined::before { background: var(--muted); }
 .badge.verdict.not-reviewed::before { background: transparent; border: 2px solid var(--muted); width: 6px; height: 6px; border-radius: 50%; }
 .mark-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 16px; }
+/* The assistant's mark (MA4): beside the person's verdict, never as one. */
+/* In a list's Review cell it is a line of its own, which may wrap: the
+   column is narrow, and a person confirming the marks reads each one. */
+.assistant-mark { display: block; margin-top: 4px; font-size: 0.75rem; line-height: 1rem; color: var(--muted); white-space: normal; }
+.assistant-review { border-left: 3px solid var(--tag-purple); padding: 4px 0 4px 12px; margin-bottom: 16px; }
+.assistant-review p { margin: 0 0 8px; }
+.assistant-review p:last-child { margin-bottom: 0; }
 .mark-bar select, .mark-bar input { height: 32px; padding: 0 12px; font-size: 0.875rem; }
 .mark-bar input[name$="note"] { width: 18rem; max-width: 100%; }
 /* With the Review column (and the boxes for marking), the other columns
@@ -808,6 +819,10 @@ pre.secret-once { font-size: 0.875rem; }
 .apply-bar input[name="password"] { flex: 0 1 14rem; }
 .badge.proposal { font-weight: 400; }
 .badge.proposal::before { background: var(--tag-purple); }
+.badge.broad { font-weight: 400; }
+.badge.broad::before { background: var(--warning); border-radius: 1px; transform: rotate(45deg); box-shadow: 0 0 0 1px var(--warning-outline); width: 7px; height: 7px; }
+ul.changes .written { border-left: 3px solid var(--border-strong); padding-left: 12px; display: grid; gap: 4px; }
+ul.changes .written q { font-size: 0.875rem; overflow-wrap: anywhere; }
 table.history td { vertical-align: top; }
 
 /* Forms of the settings (W3, W4) */

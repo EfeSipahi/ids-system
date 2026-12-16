@@ -880,7 +880,7 @@ In `/etc/ids/alerts-secrets.json`:
    - Left open, each for the user to take up:
      1. `analysis.body_reason` in the records has no length limit and no masking (section 3.4). Asked on 9 December 2026, the user chose to leave it for later.
      2. `ids-alerts`'s CPU in the last run's timing, twice the second run's: answered on 9 December 2026, a fault of the lab's measuring (note 8).
-     3. The installed IDS on the development machine still runs 0.2.0, without `ids-alerts`. The plan's work was committed and pushed on 9 December 2026.
+     3. The installed IDS on the development machine ran 0.2.0, without `ids-alerts`. The plan's work was committed and pushed on 9 December 2026, and at the user's request release 0.3.0 was installed there the same day: every service runs, and `ids-alerts` waits with no destination set.
 8. 9 December 2026, after the close: the CPU of step 5, which the user asked to look at before the commit.
    - Two faults of the lab, not of `ids-alerts`:
      1. A round "sending" started `ids-alerts` again half a second before it was measured. `ids-alerts` first sent the alerts of the round it had been stopped for, so the round held part of them too: little on a fast machine, most on a slow one. The fourth run's machine was slower (its requests went at 2,156 to 2,310 a second with `ids-alerts` stopped, against 3,088 to 3,526 before), so its rounds counted about twice the alerts. The round now starts once every destination has every alert.

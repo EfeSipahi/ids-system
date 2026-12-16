@@ -379,3 +379,88 @@ func TestProfileTab(t *testing.T) {
 		t.Errorf("analyst: %d", w.Code)
 	}
 }
+
+// TestPreviewOne (MC7): one change previewed alone gives what the object's
+// preview gives once it is added, writes nothing, and keeps the rules of
+// who may propose what.
+func TestPreviewOne(t *testing.T) {
+	d, sessions, _ := controlDashboard(t)
+	d.srv.test = newTestTester(t, crsFirst)
+	analyst, admin := sessions[RoleAnalyst], sessions[RoleAdmin]
+	app := "app:csic-shop"
+	off := pendingChange{Kind: kindRuleOff, Rule: 942100, Reason: "the search"}
+	w := d.postJSON("/api/changes/preview", changeRequest{Object: app, Change: &off}, analyst)
+	var one previewOneAnswer
+	decode(t, w, &one)
+	if w.Code != 200 || one.Change.What == "" || !one.Change.Broad || one.PendingOthers != 0 || one.Changes != 1 {
+		t.Fatalf("preview of one: %d %s", w.Code, w.Body)
+	}
+	// r1 goes; r2 stays an alert by 930100 alone (shopRecords).
+	if one.AlertsRemoved != 1 || one.RealAttacks != 1 {
+		t.Errorf("rule 942100 off for the shop removes %d alerts, %d marked real attack; want 1 and 1", one.AlertsRemoved, one.RealAttacks)
+	}
+	// Nothing written.
+	if _, err := os.Stat(filepath.Join(d.cfg.StateDir, "pending.json")); err == nil {
+		data, _ := os.ReadFile(filepath.Join(d.cfg.StateDir, "pending.json"))
+		if strings.Contains(string(data), "942100") {
+			t.Errorf("the preview added the change: %s", data)
+		}
+	}
+	if n := len(changes(t, d.cfg.StateDir)); n != 0 {
+		t.Errorf("%d change log lines after a preview", n)
+	}
+	// The same as the object's preview once added.
+	if w := d.postJSON("/api/changes", changeRequest{Action: "add", Object: app, Change: &off}, analyst); w.Code != 200 {
+		t.Fatalf("add: %d %s", w.Code, w.Body)
+	}
+	var all preview
+	decode(t, d.do("GET", "/api/changes/preview?object="+app, nil, analyst), &all)
+	if all.AlertsRemoved != one.AlertsRemoved || all.RealAttacks != one.RealAttacks || all.NotReviewed != one.NotReviewed || len(all.Examples) != len(one.Examples) || len(all.ByRule) != len(one.ByRule) {
+		t.Errorf("one: %+v\nobject: %+v", one.preview, all)
+	}
+	// Another change now counts the one waiting.
+	skip := pendingChange{Kind: kindRuleSkip, Rule: 930100, Targets: []string{"ARGS:file"}, Reason: "files"}
+	w = d.postJSON("/api/changes/preview", changeRequest{Object: app, Change: &skip}, analyst)
+	one = previewOneAnswer{}
+	decode(t, w, &one)
+	if w.Code != 200 || one.PendingOthers != 1 || one.Change.Broad {
+		t.Errorf("second preview: %d %s", w.Code, w.Body)
+	}
+
+	for _, tc := range []struct {
+		session *http.Cookie
+		object  string
+		ch      pendingChange
+		status  int
+	}{
+		{analyst, app, pendingChange{Kind: kindMode, Mode: "alert"}, http.StatusForbidden},
+		{analyst, objectGlobal, pendingChange{Kind: kindExclude, Rule: 942100, Reason: "x"}, http.StatusForbidden},
+		{analyst, app, pendingChange{Kind: kindRuleOff, Rule: 942100}, http.StatusUnprocessableEntity},         // no reason
+		{analyst, app, pendingChange{Kind: kindRuleOff, Rule: 1, Reason: "x"}, http.StatusUnprocessableEntity}, // no such rule
+		{admin, objectGlobal, pendingChange{Kind: kindRestore, Version: "x"}, http.StatusUnprocessableEntity},
+		{admin, app, pendingChange{Kind: kindMode, Mode: "alert"}, http.StatusOK},
+	} {
+		w := d.postJSON("/api/changes/preview", changeRequest{Object: tc.object, Change: &tc.ch}, tc.session)
+		if w.Code != tc.status {
+			t.Errorf("%s %s: %d %s", tc.object, tc.ch.Kind, w.Code, w.Body)
+		}
+	}
+
+	// A token: an application's change only; the limit of previews.
+	d.nowClock()
+	secret, st := d.token(t, "ana", "claude", RoleAnalyst)
+	w = d.bearerDo("POST", "/api/changes/preview", secret, changeRequest{Object: app, Change: &skip}, nil)
+	if w.Code != 200 || !strings.Contains(w.Body.String(), `"pending_others":1`) {
+		t.Errorf("token preview: %d %s", w.Code, w.Body)
+	}
+	d.clock.advance(time.Second)
+	if w := d.bearerDo("POST", "/api/changes/preview", secret, changeRequest{Object: objectGlobal, Change: &pendingChange{Kind: kindExclude, Rule: 942100, Reason: "x"}}, nil); w.Code != http.StatusForbidden {
+		t.Errorf("token previews a global change: %d %s", w.Code, w.Body)
+	}
+	d.srv.tokens.buckets[st.ID].heavy.level = 0
+	d.srv.tokens.buckets[st.ID].heavy.last = d.clock.now()
+	d.clock.advance(time.Second)
+	if w := d.bearerDo("POST", "/api/changes/preview", secret, changeRequest{Object: app, Change: &skip}, nil); w.Code != http.StatusTooManyRequests {
+		t.Errorf("past the limit of previews: %d", w.Code)
+	}
+}

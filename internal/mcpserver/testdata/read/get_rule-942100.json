@@ -1,0 +1,82 @@
+{
+  "active": true,
+  "alerts": 4,
+  "cut": [
+    "texts longer than their limit end in …: paths and queries at 300 bytes, User-Agents at 200, other request texts at 256"
+  ],
+  "false_positives": 0,
+  "file": "REQUEST-942-APPLICATION-ATTACK-SQLI.conf",
+  "fired": 5,
+  "from_request": {
+    "top_locations": [
+      {
+        "count": 3,
+        "name": "ARGS:q"
+      },
+      {
+        "count": 2,
+        "name": "ARGS:id"
+      }
+    ],
+    "top_paths": [
+      {
+        "count": 3,
+        "name": "GET /item"
+      },
+      {
+        "count": 1,
+        "name": "GET /search"
+      },
+      {
+        "count": 1,
+        "name": "POST /search/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa…"
+      }
+    ]
+  },
+  "group": "SQL injection",
+  "line": 46,
+  "msg": "SQL Injection Attack Detected via libinjection",
+  "paranoia_level": 1,
+  "period": {
+    "name": "all",
+    "to": "TIME"
+  },
+  "phase": 2,
+  "rule": 942100,
+  "statuses": [
+    {
+      "application": "csic-shop",
+      "false_positives": 0,
+      "fired": 4,
+      "level": 1,
+      "status": "runs"
+    },
+    {
+      "application": "none",
+      "false_positives": 0,
+      "fired": 1,
+      "level": 1,
+      "status": "runs"
+    }
+  ],
+  "text": "SecRule REQUEST_COOKIES|REQUEST_COOKIES_NAMES|REQUEST_HEADERS:User-Agent|REQUEST_HEADERS:Referer|ARGS_NAMES|ARGS|XML:/*|XML://@* \"@detectSQLi\" \\\n    \"id:942100,\\\n    phase:2,\\\n    block,\\\n    capture,\\\n    t:none,t:utf8toUnicode,t:urlDecodeUni,t:removeNulls,\\\n    msg:'SQL Injection Attack Detected via libinjection',\\\n    logdata:'Matched Data: %{TX.0} found within %{MATCHED_VAR_NAME}: %{MATCHED_VAR}',\\\n    tag:'application-multi',\\\n    tag:'language-multi',\\\n    tag:'platform-multi',\\\n    tag:'attack-sqli',\\\n    tag:'paranoia-level/1',\\\n    tag:'OWASP_CRS',\\\n    tag:'OWASP_CRS/ATTACK-SQLI',\\\n    tag:'capec/1000/152/248/66',\\\n    ver:'OWASP_CRS/4.30.0',\\\n    severity:'CRITICAL',\\\n    multiMatch,\\\n    setvar:'tx.inbound_anomaly_score_pl1=+%{tx.critical_anomaly_score}',\\\n    setvar:'tx.sql_injection_score=+%{tx.critical_anomaly_score}'\"",
+  "top_clients": [
+    {
+      "count": 2,
+      "name": "c-client1"
+    },
+    {
+      "count": 1,
+      "name": "c-client2"
+    },
+    {
+      "count": 1,
+      "name": "c-client3"
+    },
+    {
+      "count": 1,
+      "name": "c-client4"
+    }
+  ],
+  "tried": 0
+}

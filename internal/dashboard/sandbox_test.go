@@ -944,3 +944,160 @@ func TestSandboxMixOfOneRule(t *testing.T) {
 		t.Errorf("only %d expectations checked", checked)
 	}
 }
+
+// TestSandboxTokens (MA5 of docs/mcp/development-plan-mcp-2.md): an
+// analyst's token works in its owner's sandbox, as the assistant. Its
+// mixes say so, it leaves the open mix as it is, a client's pseudonym
+// goes back to the address, runs count as heavy, and its proposals from a
+// mix are a token's proposals.
+func TestSandboxTokens(t *testing.T) {
+	d, _, path := controlDashboard(t)
+	var err error
+	if d.srv.test, err = newTester(path, []string{path, crsFirst}, "", d.clock.now); err != nil {
+		t.Fatal(err)
+	}
+	// Tokens are made at the clock's time, after their owner.
+	d.nowClock()
+	password, err := AddUser(d.cfg.StateDir, "bo", RoleAnalyst)
+	if err != nil {
+		t.Fatal(err)
+	}
+	bo := d.login(t, "bo", password)
+	secret, st := d.token(t, "bo", "claude", RoleAnalyst)
+	viewer, _ := d.token(t, "bo", "reader", RoleViewer)
+	do := func(method, target string, body any) *httptest.ResponseRecorder {
+		return d.bearerDo(method, target, secret, body, nil)
+	}
+	if w := d.bearerDo("GET", "/api/sandbox", viewer, nil, nil); w.Code != http.StatusForbidden {
+		t.Errorf("a viewer's token: %d", w.Code)
+	}
+	mine := newMix(t, d, bo, map[string]string{"name": "mine", "from": "empty"})
+
+	// The token's mix: made by the assistant; bo's stays the open one.
+	var m sandboxMix
+	w := do("POST", "/api/sandbox", map[string]string{"name": "the assistant's", "from": "ids", "config": filepath.Base(path)})
+	decode(t, w, &m)
+	if w.Code != 200 || m.Via != "claude" {
+		t.Fatalf("new mix: %d %s", w.Code, w.Body)
+	}
+	var page sandboxPage
+	decode(t, do("GET", "/api/sandbox", nil), &page)
+	if page.Open != mine.ID || len(page.Mixes) != 2 || page.Mixes[1].Via != "claude" || page.Mixes[0].Via != "" {
+		t.Errorf("the list: %+v", page)
+	}
+	if w := do("POST", "/api/sandbox/open", map[string]string{"id": m.ID}); w.Code != http.StatusForbidden {
+		t.Errorf("a token opens a mix: %d", w.Code)
+	}
+	// bo's mix is bo's: the token copies it, and changes only the copy.
+	for _, tc := range []struct {
+		method, target string
+		body           any
+	}{
+		{"PUT", "/api/sandbox/" + mine.ID, mine}, {"DELETE", "/api/sandbox/" + mine.ID, nil},
+		{"POST", "/api/sandbox/" + mine.ID + "/rules", map[string]any{"add": []int{942100}}},
+	} {
+		if w := do(tc.method, tc.target, tc.body); w.Code != http.StatusForbidden || !strings.Contains(w.Body.String(), "copy:"+mine.ID) {
+			t.Errorf("%s %s of bo's mix: %d %s", tc.method, tc.target, w.Code, w.Body)
+		}
+	}
+	var copied sandboxMix
+	w = do("POST", "/api/sandbox", map[string]string{"from": "copy:" + mine.ID})
+	decode(t, w, &copied)
+	if w.Code != 200 || copied.Via != "claude" || copied.Name != "mine (copy)" {
+		t.Errorf("copy: %d %s", w.Code, w.Body)
+	}
+	if w := do("POST", "/api/sandbox/"+copied.ID+"/rules", map[string]any{"add": []int{942100}}); w.Code != 200 {
+		t.Errorf("the copy's rules: %d %s", w.Code, w.Body)
+	}
+
+	// A request with the shop's client, saved by bo, comes to the token
+	// with the client's pseudonym, which goes back to the address.
+	m.Rules = append(slices.DeleteFunc(m.Rules, func(id int) bool { return id == 942100 }), 942200)
+	m.Skips = map[string][]string{"942200": {"ARGS:q"}}
+	m.Requests = []sandboxRequest{{Name: "union", Text: unionText, Client: "203.0.113.5", Expect: "alert"}}
+	m = saveMix(t, d, bo, m)
+	if m.Via != "claude" || m.ChangedVia != "" {
+		t.Errorf("saved by bo: %q %q", m.Via, m.ChangedVia)
+	}
+	var got sandboxMix
+	decode(t, do("GET", "/api/sandbox/"+m.ID, nil), &got)
+	if got.Requests[0].Client != d.srv.pseudo.of("203.0.113.5") {
+		t.Fatalf("the token sees the client %q", got.Requests[0].Client)
+	}
+	// bo's save opened the mix; bo opens theirs again, and the token's
+	// save leaves it open.
+	if w := d.postJSON("/api/sandbox/open", map[string]string{"id": mine.ID}, bo); w.Code != 200 {
+		t.Fatal(w.Body)
+	}
+	got.Name = "the assistant's, renamed"
+	d.clock.advance(time.Second)
+	w = do("PUT", "/api/sandbox/"+m.ID, got)
+	decode(t, w, &m)
+	if w.Code != 200 || m.ChangedVia != "claude" || m.Via != "claude" {
+		t.Fatalf("saved by the token: %d %s", w.Code, w.Body)
+	}
+	if sf, _ := d.srv.sandbox.read("bo"); sf.Mixes[sf.find(m.ID)].Requests[0].Client != "203.0.113.5" || sf.Open != mine.ID {
+		t.Errorf("stored: %+v, open %s", sf.Mixes[1].Requests[0], sf.Open)
+	}
+	if w := do("PUT", "/api/sandbox/"+m.ID, got); w.Code != http.StatusConflict {
+		t.Errorf("a stale save: %d %s", w.Code, w.Body)
+	}
+	got.Updated = m.Updated
+	got.Requests[0].Client = "c-0000000000"
+	if w := do("PUT", "/api/sandbox/"+m.ID, got); w.Code != http.StatusBadRequest || !strings.Contains(w.Body.String(), "pseudonym") {
+		t.Errorf("an unknown pseudonym: %d %s", w.Code, w.Body)
+	}
+
+	// Run, trace, the catalogue and a draft.
+	for _, tc := range []struct{ method, target string }{
+		{"POST", "/api/sandbox/" + m.ID + "/run"}, {"POST", "/api/sandbox/" + m.ID + "/trace"},
+		{"GET", "/api/sandbox/" + m.ID + "/catalogue"}, {"GET", "/api/sandbox/" + m.ID + "/proposal?to=app:csic-shop"},
+	} {
+		if w := do(tc.method, tc.target, map[string]int{"request": 0}); w.Code != 200 {
+			t.Errorf("%s %s: %d %s", tc.method, tc.target, w.Code, w.Body)
+		}
+	}
+	w = do("POST", "/api/sandbox/"+m.ID+"/draft", map[string]any{"own": adminForm()})
+	if w.Code != 200 || strings.Contains(w.Body.String(), `"error"`) {
+		t.Errorf("draft: %d %s", w.Code, w.Body)
+	}
+
+	// Proposals from the mix: broad ones need broad; then they are the
+	// token's proposals, never applied.
+	propose := func(broad bool, keys ...string) []mixProposed {
+		t.Helper()
+		var a struct {
+			Done []mixProposed `json:"done"`
+		}
+		w := do("POST", "/api/sandbox/"+m.ID+"/propose", map[string]any{"to": "app:csic-shop", "keys": keys, "reason": "the search box", "broad": broad})
+		decode(t, w, &a)
+		if w.Code != 200 || len(a.Done) != len(keys) {
+			t.Fatalf("propose: %d %s", w.Code, w.Body)
+		}
+		return a.Done
+	}
+	// The changes go in the list's order: the rule off first.
+	if done := propose(false, "skip:942200", "off:942100"); !strings.Contains(done[0].Error, "broad") || done[1].Error != "" || !done[1].Proposal {
+		t.Errorf("without broad: %+v", done)
+	}
+	if done := propose(true, "off:942100"); done[0].Error != "" || !done[0].Proposal {
+		t.Errorf("with broad: %+v", done)
+	}
+	list, _ := d.srv.control.pending("app:csic-shop")
+	if len(list) != 2 || list[0].Via != "claude" || list[0].TokenID != st.ID || !list[0].Proposal || list[0].Broad || !list[1].Broad {
+		t.Errorf("pending: %+v", list)
+	}
+	if c := changes(t, d.cfg.StateDir); c[len(c)-1].Via != "claude" || c[len(c)-1].Action != actionChangeProposed {
+		t.Errorf("log: %+v", c[len(c)-1])
+	}
+
+	// Runs count as heavy.
+	d.srv.tokens.buckets[st.ID].heavy.level = 0
+	d.srv.tokens.buckets[st.ID].heavy.last = d.clock.now()
+	if w := do("POST", "/api/sandbox/"+m.ID+"/run", struct{}{}); w.Code != http.StatusTooManyRequests {
+		t.Errorf("heavy limit: %d %s", w.Code, w.Body)
+	}
+	if w := do("DELETE", "/api/sandbox/"+m.ID, nil); w.Code != 200 {
+		t.Errorf("delete: %d %s", w.Code, w.Body)
+	}
+}

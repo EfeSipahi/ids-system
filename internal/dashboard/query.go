@@ -119,8 +119,11 @@ type overview struct {
 	// Live is the state of the newest run when its input is live.
 	Live *liveStatus `json:"live,omitempty"`
 	// NotReviewed counts the alerts of the period that nobody marked yet
-	// (G1).
+	// (G1); ByAssistant those the assistant marked and no person
+	// confirmed (MA4), which NotReviewed counts too when no person marked
+	// them.
 	NotReviewed int `json:"not_reviewed"`
+	ByAssistant int `json:"by_assistant"`
 
 	// Application is the application the overview is for (W1), or
 	// "none" for the requests of no application; empty for every
@@ -277,6 +280,9 @@ func (s *store) overviewFor(r timeRange, app string) overview {
 			}
 			if s.marks.verdict(e.id) == verdictNotReviewed {
 				o.NotReviewed++
+			}
+			if s.marks.assistantVerdict(e.id) != "" {
+				o.ByAssistant++
 			}
 			if e.time.After(o.LastAlert) {
 				o.LastAlert = e.time
@@ -489,8 +495,8 @@ func parseFilter(q url.Values, now time.Time) (filter, error) {
 		return filter{}, err
 	}
 	f := filter{Range: r, Kind: q.Get("kind"), Group: q.Get("group"), IP: strings.TrimSpace(q.Get("ip")), Location: strings.TrimSpace(q.Get("location")), App: strings.TrimSpace(q.Get("app")), Sort: q.Get("sort"), Page: 1, Review: q.Get("review")}
-	if f.Review != "" && !slices.Contains(verdicts, f.Review) {
-		return filter{}, fmt.Errorf("review %q is not one of %s", f.Review, strings.Join(verdicts, ", "))
+	if f.Review != "" && f.Review != reviewByAssistant && !slices.Contains(verdicts, f.Review) {
+		return filter{}, fmt.Errorf("review %q is not one of %s", f.Review, strings.Join(append(slices.Clone(verdicts), reviewByAssistant), ", "))
 	}
 	switch f.Side = q.Get("side"); f.Side {
 	case "", "request", "response":
@@ -583,8 +589,11 @@ type row struct {
 	Application  string   `json:"application,omitempty"`
 	ProfileKinds []string `json:"profile_kinds,omitempty"`
 	AlertBy      []string `json:"alert_by,omitempty"`
-	// Verdict is the record's mark (G1), "not_reviewed" without one.
-	Verdict string `json:"verdict"`
+	// Verdict is the record's mark by a person (G1), "not_reviewed"
+	// without one; AssistantVerdict the assistant's mark that no person
+	// confirmed or replaced (MA4).
+	Verdict          string `json:"verdict"`
+	AssistantVerdict string `json:"assistant_verdict,omitempty"`
 	// Response is true when a response rule found something, and
 	// Outbound the response's outbound score (B6, B10).
 	Response bool `json:"response,omitempty"`
@@ -630,7 +639,7 @@ func (s *store) list(f filter) list {
 			Path: e.path, UserAgent: e.userAgent, Rules: nonNil(e.rules), Groups: nonNil(e.groups),
 			Locations: nonNil(e.locations), Incomplete: e.incomplete, Tried: e.tried,
 			Application: e.app, ProfileKinds: e.profileKinds, AlertBy: e.alertBy,
-			Verdict: s.marks.verdict(e.id), Response: e.response, Outbound: e.outbound,
+			Verdict: s.marks.verdict(e.id), AssistantVerdict: s.marks.assistantVerdict(e.id), Response: e.response, Outbound: e.outbound,
 		})
 	}
 	l.Applications = s.appNames()

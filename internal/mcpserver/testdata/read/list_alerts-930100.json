@@ -1,0 +1,42 @@
+{
+  "cut": [
+    "texts longer than their limit end in …: paths and queries at 300 bytes, User-Agents at 200, other request texts at 256"
+  ],
+  "page": 1,
+  "pages": 1,
+  "rows": [
+    {
+      "alert": true,
+      "application": "csic-shop",
+      "client": "c-client1",
+      "from_request": {
+        "host": "localhost:8080",
+        "locations": [
+          "ARGS:q",
+          "ARGS:file"
+        ],
+        "method": "POST",
+        "path": "/search/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa…",
+        "user_agent": "agent ééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé…"
+      },
+      "groups": [
+        "SQL injection",
+        "Path traversal and file access"
+      ],
+      "id": "r2",
+      "incomplete": true,
+      "reasons": [
+        "rule"
+      ],
+      "review": "not_reviewed",
+      "rules": [
+        942100,
+        930100,
+        949110
+      ],
+      "score": 10,
+      "time": "2026-11-02T10:01:00Z"
+    }
+  ],
+  "total": 1
+}

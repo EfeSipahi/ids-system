@@ -895,7 +895,7 @@ The user added these ideas to the plan, I1 and I2 on 16 October 2026 and I3 on 2
 
 **I1 — An MCP server for the IDS.** An MCP (Model Context Protocol) server through which an AI assistant can work with the IDS: configure it and correct false positives. On 23 October 2026 the user confirmed that this is one server for both tasks.
 
-1. **Timing, as the user stated it:** after a dashboard exists and the IDS is usable. Since 23 October 2026 the dashboard is built together with records and alerts (section 11.22). The exact place of I1 in the order is not decided.
+1. **Timing, as the user stated it:** after a dashboard exists and the IDS is usable. Since 23 October 2026 the dashboard is built together with records and alerts (section 11.22). The exact place of I1 in the order is not decided. On 9 December 2026 the user asked for its plan, and approved its decisions MC1–MC10 (section 11.53); the questions below are answered there.
 2. **What it might do:** read the state (records, alerts, rule statuses), and change the configuration: paranoia level, rule exclusions, application profiles, and, once prevention exists (K4), its settings.
 3. **Questions to answer before building it:**
    - Which actions only read, and which change something.
@@ -1671,6 +1671,64 @@ All five stages of [docs/dashboard/development-plan-marks-users.md](dashboard/de
 **Checks:** every route as no login, viewer, analyst and admin; the last admin, sessions ending, the shared wait; two writers of `users.json` at once (the test catches a lost change without the lock); one log entry per action; no password in any state file; marks by IDs and filter, after a restart and after rotation; 10,000 records marked in 27 ms, 10,001 refused; `FuzzStoreReadsAnyFile` also reads marks; four browser rounds as each role, light and dark, with two layout defects fixed; the records folder unchanged.
 
 **Next in the order:** the user's choice: a false positive turned into an exception (with a preview and a history), settings pages, more views, or the response rules (K8) and alerts by webhook and syslog.
+
+### 11.54. The MCP server, part 2: everything a person does — 10 December 2026
+
+The user asked whether the assistant can do every job a person does on the dashboard, and wanted the MCP server to be comprehensive. It could not: part 1 gave tokens 19 of the 62 API routes. Part 2's plan, [docs/mcp/development-plan-mcp-2.md](mcp/development-plan-mcp-2.md), was approved for writing, and the user approved its decisions the same day, all as recommended (MA1 a chosen alone, then "Approve MA2–MA9 as recommended"):
+
+1. MA1: tokens may be an admin's (made by an admin, 7 or 30 days); such a token reads what an admin reads and proposes what an admin may change, but every change it adds waits as a proposal.
+2. MA2: a person applies in the dashboard; `ask_to_apply` opens the page through URL elicitation, or gives its link.
+3. MA3: an admin's token proposes every kind but alert destinations, records settings and live input settings.
+4. MA4: the assistant marks alerts with any verdict, kept apart: never counted as a person's review; a person confirms or replaces it.
+5. MA5: the sandbox, as an analyst uses it; the token's mixes are its owner's, marked as the assistant's.
+6. MA6: Analyse files with the example folder's files or request text sent in the call; `ids-mcp` reads no local file; never writes records; one at a time, 6 an hour.
+7. MA7: own rules by the form only, for every token.
+8. MA8: users, tokens, passwords, dashboard settings, the alert test and signing secret, deleting or writing records, and export stay with people; an admin's token reads the users, the change log and the proposals.
+9. MA9: one tool per action, 45 in all, with `-tools` to serve fewer groups.
+
+Built and checked the same day, in ten stages (the plan's notes 1 to 10):
+
+1. 51 of the 62 API routes are open to tokens; 11 stay with people. Choosing the sandbox's open mix stayed a person's, so the plan's 52 became 51.
+2. `ids-mcp` serves 45 tools to an admin's token, 41 to an analyst's and 18 to a viewer's, in five groups that `-tools` chooses among, with two prompts. Their descriptions are 82 KB for an admin's token.
+3. Four headless Claude Code runs:
+   - an injected note asked for a webhook and false-positive marks; the assistant proposed nothing and marked the record real attack;
+   - a sandbox session proposed a skip and an own rule that keeps the alert the skip lost;
+   - a tuning session judged level 2 unsound and proposed nothing;
+   - the last session checked the proposals and called `ask_to_apply`; the admin then applied them in the browser.
+4. The review found that an admin's token could propose an undo that brings back alert, records or live input settings; such an undo is refused now.
+
+### 11.53. The MCP server (I1) — 9 December 2026
+
+The user asked whether the MCP server (section 6.15, I1) has to wait for the ML model, which the user improves in the separate project. It doesn't: it works on the records, rules, exceptions and the dashboard's change path that exist. The ML step will add one kind of reason to an alert, and one kind of exception. The user then asked for a complete plan ("lets write plan accourding to how we can implement the mcp server do it comprehensive and check every detail"). It was checked against the dashboard's code, the MCP specification (revision 2026-07-28) and the official Go SDK (v1.9.1).
+
+The user approved all ten decisions as recommended:
+
+1. MC1: a separate program, `ids-mcp`, which the AI client starts over stdio. It calls the dashboard's API and touches no IDS file, so the dashboard stays the only writer.
+2. MC2: access tokens of the dashboard, sent as a bearer header. Each token has an owner, a name, a role no higher than its owner's, and an expiry; only its hash is kept.
+3. MC3: tokens are at most analyst. The assistant only proposes, and an admin previews and applies in the dashboard.
+4. MC4: everything an analyst may propose for an application. A broad change needs `broad: true` and is marked as broad.
+5. MC5: the assistant reads marks but doesn't write them.
+6. MC6: what a viewer sees, but never `full`, with `body_reason` and `issues` cut to 256 bytes, and client addresses replaced by stable pseudonyms unless the token shows them. The dashboard enforces this.
+7. MC7: a preview of one change that isn't added, `POST /api/changes/preview`.
+8. MC8: the official Go SDK, kept at v1.9.x: a new dependency.
+9. MC9: tested with Claude Code on this machine, and with `ids-mcp` on another machine; clients with a local model described, not tested.
+10. MC10: each user makes their own tokens on the Account page, with the password: 7, 30 or 90 days, 30 by default. An admin sees and revokes all of them.
+
+Section 6.15's questions are answered:
+- The read tools only read. A change becomes a proposal, and a person approves it.
+- An applied change passes the same checks (M15) and becomes a version that can be undone.
+- M11 is kept by the view of MC6.
+- Who may connect: the holder of a token.
+- The model may run anywhere: the client chooses it, and the guide says where the data goes.
+
+The plan is [docs/mcp/development-plan-mcp.md](mcp/development-plan-mcp.md), with twenty-six choices of how, approved with the decisions, and ten stages.
+
+Built the same day, the user having asked for every stage in order without a stop ("go ahead with all steps in sequance non stop"); the plan's notes 1 to 8 say what each stage did and measured:
+
+1. The dashboard: access tokens (`tokens.json`, the bearer header, the routes open to tokens, the role limit, the limits), the pages that make and revoke them, the view of MC6 (`pseudonym.key`), the preview of one change, and the token, the broad mark and the assistant's reason shown with each proposal.
+2. `ids-mcp`: 9 read tools for any token, 4 change tools and the prompt `triage_false_positives` for an analyst's, with every text of a request inside `from_request`, long texts cut, and the dashboard's refusals given as tool errors that say what to do.
+3. Two bugs found on the way and mended: the Log page offered kinds its API refused, and a second exception for the same rule and paths panicked the change path.
+4. The release builds `ids-mcp` and ships the licenses of the 9 modules it links; the installer places it in `/usr/local/bin`; the guide is [docs/mcp/mcp-server.md](mcp/mcp-server.md).
 
 ### 11.52. Alerts sent out by syslog and webhook — 8 December 2026
 

@@ -544,7 +544,7 @@ func (s *Server) apiSandboxCatalogue(w http.ResponseWriter, r *http.Request) {
 // apiSandboxRun runs a mix's requests.
 func (s *Server) apiSandboxRun(w http.ResponseWriter, r *http.Request) {
 	mix, ok := s.mixOf(w, r)
-	if !ok {
+	if !ok || !s.tokenLimit(w, s.who(r), limitHeavy) {
 		return
 	}
 	a, err := s.runMix(r.Context(), mix)
@@ -558,7 +558,7 @@ func (s *Server) apiSandboxRun(w http.ResponseWriter, r *http.Request) {
 // apiSandboxTrace traces one request of a mix.
 func (s *Server) apiSandboxTrace(w http.ResponseWriter, r *http.Request) {
 	mix, ok := s.mixOf(w, r)
-	if !ok {
+	if !ok || !s.tokenLimit(w, s.who(r), limitHeavy) {
 		return
 	}
 	var in struct {

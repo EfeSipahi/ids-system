@@ -19,8 +19,8 @@
 # Git), with:
 #   install.sh                  the installer
 #   bin/                        ids-live, ids-dashboard, ids-config,
-#                               ids-offline, ids-alerts, and Caddy with
-#                               ids_copy; static
+#                               ids-offline, ids-alerts, ids-mcp, and
+#                               Caddy with ids_copy; static
 #   share/rule-sets/            each coreruleset-VERSION: its setup file,
 #                               rules/ and LICENSE
 #   share/crs-tests/            CRS's tests as requests, for the Sandbox
@@ -95,7 +95,7 @@ mkdir -p "$OUT/bin" "$OUT/share/rule-sets" "$OUT/doc" "$OUT/licenses"
 echo "The programs ..."
 (cd "$SRC" && CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath \
 	-ldflags "-s -w -X $MODULE/internal/version.Version=$VERSION" \
-	-o "$OUT/bin/" ./cmd/ids-live ./cmd/ids-dashboard ./cmd/ids-config ./cmd/ids-offline ./cmd/ids-alerts) || fail "go build"
+	-o "$OUT/bin/" ./cmd/ids-live ./cmd/ids-dashboard ./cmd/ids-config ./cmd/ids-offline ./cmd/ids-alerts ./cmd/ids-mcp) || fail "go build"
 
 echo "Caddy $CADDY_VERSION with ids_copy ..."
 (cd "$SRC" && CGO_ENABLED=0 GOOS=linux GOARCH=amd64 XCADDY_GO_BUILD_FLAGS="-trimpath -ldflags=-s" \
@@ -123,7 +123,7 @@ echo "The installer, units and starter files ..."
 cp "$SRC/install/install.sh" "$OUT/"
 chmod 0755 "$OUT/install.sh"
 cp -r "$SRC/install/systemd" "$SRC/install/sysusers.d" "$SRC/install/tmpfiles.d" "$SRC/install/etc" "$OUT/"
-for doc in install/install.md engine/policy-format.md engine/profile-format.md live/copy-format.md records/records-format.md alerts/alerts-format.md; do
+for doc in install/install.md engine/policy-format.md engine/profile-format.md live/copy-format.md records/records-format.md alerts/alerts-format.md mcp/mcp-server.md; do
 	[ -f "$SRC/docs/$doc" ] || fail "docs/$doc is missing"
 	cp "$SRC/docs/$doc" "$OUT/doc/"
 done
@@ -155,6 +155,20 @@ copy_license cre2.txt "$gore2/internal/cre2/NOTICE.txt"
 copy_license RE2.txt "$SRC/tools/licenses/RE2.txt"
 copy_license Abseil.txt "$SRC/tools/licenses/Abseil.txt"
 copy_license wasi-libc.txt "$SRC/tools/licenses/wasi-libc.txt"
+# ids-mcp's modules (docs/mcp/development-plan-mcp.md, note 1). The
+# golang.org/x modules (oauth2, sync, sys, time; x/sys in ids-dashboard
+# too) share one license, Go's text.
+module_license() {
+	local dir
+	dir=$(cd "$SRC" && go list -m -f '{{.Dir}}' "$2") || fail "no module $2"
+	copy_license "$1" "$dir/LICENSE"
+}
+module_license mcp-go-sdk.txt github.com/modelcontextprotocol/go-sdk
+module_license jsonschema-go.txt github.com/google/jsonschema-go
+module_license segmentio-encoding.txt github.com/segmentio/encoding
+module_license segmentio-asm.txt github.com/segmentio/asm
+module_license uritemplate.txt github.com/yosida95/uritemplate/v3
+module_license golang-x.txt golang.org/x/sys
 
 echo "$VERSION" >"$OUT/VERSION"
 (cd "$OUT" && find . -type f ! -name SHA256SUMS -printf '%P\n' | LC_ALL=C sort | xargs -d '\n' sha256sum >SHA256SUMS)

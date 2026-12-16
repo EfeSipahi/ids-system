@@ -583,7 +583,7 @@ type ownDraft struct {
 // text, and why it can't be added, if it can't, together with the
 // pending changes for every application.
 func (s *Server) apiOwnDraft(w http.ResponseWriter, r *http.Request) {
-	user := s.auth.user(sessionToken(r))
+	user := s.who(r).User
 	var d ownDraft
 	if err := readJSON(w, r, maxChangeBody, &d); err != nil {
 		badRequest(w, err)
@@ -597,7 +597,18 @@ func (s *Server) apiOwnDraft(w http.ResponseWriter, r *http.Request) {
 	if d.Rule != 0 {
 		ch.Kind = kindOwnRuleEdit
 	}
-	if !allows(s.auth.users.role(user), RoleAdmin) && !analystMay(objectGlobal, ch) {
+	q := s.who(r)
+	if q.Token != nil {
+		// A token writes own rules with the form only, an admin's too
+		// (MA7), and a draft is checked as a test is.
+		if msg := tokenMay(q.Role, objectGlobal, ch); msg != "" {
+			writeJSON(w, http.StatusForbidden, map[string]string{"error": msg})
+			return
+		}
+		if !s.tokenLimit(w, q, limitHeavy) {
+			return
+		}
+	} else if !allows(q.Role, RoleAdmin) && !analystMay(objectGlobal, ch) {
 		writeJSON(w, http.StatusForbidden, map[string]string{"error": "an analyst writes own rules with the form; their text is an admin's"})
 		return
 	}

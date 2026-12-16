@@ -1,0 +1,38 @@
+{
+  "applications": [
+    {
+      "alerts": 3,
+      "exceptions": [],
+      "false_positives": 0,
+      "hosts": [
+        "localhost:8080"
+      ],
+      "last_alert": "2026-11-02T10:04:00Z",
+      "mode": "monitor",
+      "name": "csic-shop",
+      "not_reviewed": 2,
+      "paranoia_level": 1,
+      "profile": "csic-shop.json",
+      "records": 4,
+      "running": true
+    }
+  ],
+  "default_level": 1,
+  "none": {
+    "alerts": 1,
+    "exceptions": [],
+    "false_positives": 0,
+    "hosts": [],
+    "last_alert": "2026-11-02T10:02:00Z",
+    "name": "none",
+    "not_reviewed": 1,
+    "paranoia_level": 1,
+    "records": 1,
+    "running": true
+  },
+  "period": {
+    "name": "all",
+    "to": "TIME"
+  },
+  "require_profile": false
+}

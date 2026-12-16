@@ -1,0 +1,254 @@
+{
+  "applications": [
+    "csic-shop"
+  ],
+  "body_limit": 0,
+  "body_limit_default": 13107200,
+  "body_limit_max": 1073741824,
+  "configured": true,
+  "default_level": 1,
+  "exceptions": [],
+  "excluded": [
+    {
+      "id": 901320,
+      "reason": "Persistent collections (initcol) are not implemented. The rule only acts when tx.enable_default_collections is 1, which is not set."
+    },
+    {
+      "id": 901350,
+      "reason": "Left out on purpose: the rule makes the form reader read bodies of unknown types, and the user decided on 16 October 2026 that a body without a reader stays one text. The rule only acts when tx.enforce_bodyproc_urlencoded is 1; the default is 0."
+    },
+    {
+      "id": 901410,
+      "reason": "Sampling is not implemented (UNIQUE_ID, sha1). Rule 901400 skips this rule at the default sampling percentage of 100."
+    },
+    {
+      "id": 901450,
+      "reason": "Sampling is not implemented (ctl). Rule 901400 skips this rule at the default sampling percentage of 100."
+    }
+  ],
+  "file": "csic-shop.json",
+  "format": 0,
+  "live": {
+    "max_frame_mb": 0,
+    "queue_copies": 0,
+    "queue_mb": 0,
+    "socket": "",
+    "workers": 0
+  },
+  "live_defaults": {
+    "max_frame_mb": 16,
+    "queue_copies": 1000,
+    "queue_mb": 64,
+    "socket": "",
+    "workers": 2
+  },
+  "machine": true,
+  "own_levels": {
+    "csic-shop": 2
+  },
+  "records": {
+    "dir": "../records",
+    "full_requests": false,
+    "keep_files": 10,
+    "max_file_mb": 10,
+    "secret_names": []
+  },
+  "records_defaults": {
+    "dir": "",
+    "full_requests": false,
+    "keep_files": 10,
+    "max_file_mb": 10,
+    "secret_names": null
+  },
+  "require_profile": false,
+  "rule_files": [
+    {
+      "name": "crs-setup.conf.example",
+      "needed": true,
+      "on": true,
+      "rules": 0
+    },
+    {
+      "name": "REQUEST-901-INITIALIZATION.conf",
+      "needed": true,
+      "on": true,
+      "rules": 0
+    },
+    {
+      "name": "REQUEST-905-COMMON-EXCEPTIONS.conf",
+      "needed": false,
+      "on": true,
+      "rules": 0
+    },
+    {
+      "name": "REQUEST-911-METHOD-ENFORCEMENT.conf",
+      "needed": false,
+      "on": true,
+      "rules": 0
+    },
+    {
+      "name": "REQUEST-913-SCANNER-DETECTION.conf",
+      "needed": false,
+      "on": true,
+      "rules": 0
+    },
+    {
+      "name": "REQUEST-920-PROTOCOL-ENFORCEMENT.conf",
+      "needed": false,
+      "on": true,
+      "rules": 0
+    },
+    {
+      "name": "REQUEST-921-PROTOCOL-ATTACK.conf",
+      "needed": false,
+      "on": true,
+      "rules": 0
+    },
+    {
+      "name": "REQUEST-922-MULTIPART-ATTACK.conf",
+      "needed": false,
+      "on": true,
+      "rules": 0
+    },
+    {
+      "name": "REQUEST-930-APPLICATION-ATTACK-LFI.conf",
+      "needed": false,
+      "on": true,
+      "rules": 1
+    },
+    {
+      "name": "REQUEST-931-APPLICATION-ATTACK-RFI.conf",
+      "needed": false,
+      "on": true,
+      "rules": 0
+    },
+    {
+      "name": "REQUEST-932-APPLICATION-ATTACK-RCE.conf",
+      "needed": false,
+      "on": true,
+      "rules": 0
+    },
+    {
+      "name": "REQUEST-933-APPLICATION-ATTACK-PHP.conf",
+      "needed": false,
+      "on": true,
+      "rules": 0
+    },
+    {
+      "name": "REQUEST-934-APPLICATION-ATTACK-GENERIC.conf",
+      "needed": false,
+      "on": true,
+      "rules": 0
+    },
+    {
+      "name": "REQUEST-941-APPLICATION-ATTACK-XSS.conf",
+      "needed": false,
+      "on": true,
+      "rules": 0
+    },
+    {
+      "name": "REQUEST-942-APPLICATION-ATTACK-SQLI.conf",
+      "needed": false,
+      "on": true,
+      "rules": 1
+    },
+    {
+      "name": "REQUEST-943-APPLICATION-ATTACK-SESSION-FIXATION.conf",
+      "needed": false,
+      "on": true,
+      "rules": 0
+    },
+    {
+      "name": "REQUEST-944-APPLICATION-ATTACK-JAVA.conf",
+      "needed": false,
+      "on": true,
+      "rules": 0
+    },
+    {
+      "name": "REQUEST-949-BLOCKING-EVALUATION.conf",
+      "needed": true,
+      "on": true,
+      "rules": 1
+    },
+    {
+      "name": "REQUEST-999-COMMON-EXCEPTIONS-AFTER.conf",
+      "needed": false,
+      "on": true,
+      "rules": 0
+    }
+  ],
+  "rules_at_level": {
+    "0": 1,
+    "1": 2
+  },
+  "settings": [
+    {
+      "kind": "flag",
+      "name": "allow_method_override_parameter"
+    },
+    {
+      "kind": "text",
+      "name": "allowed_http_versions"
+    },
+    {
+      "kind": "text",
+      "name": "allowed_methods"
+    },
+    {
+      "kind": "text",
+      "name": "allowed_request_content_type"
+    },
+    {
+      "kind": "text",
+      "name": "allowed_request_content_type_charset"
+    },
+    {
+      "kind": "number",
+      "name": "arg_length"
+    },
+    {
+      "kind": "number",
+      "name": "arg_name_length"
+    },
+    {
+      "kind": "number",
+      "name": "combined_file_sizes"
+    },
+    {
+      "kind": "flag",
+      "name": "crs_skip_response_analysis"
+    },
+    {
+      "kind": "flag",
+      "name": "crs_validate_utf8_encoding"
+    },
+    {
+      "kind": "number",
+      "name": "max_file_size"
+    },
+    {
+      "kind": "number",
+      "name": "max_num_args"
+    },
+    {
+      "kind": "number",
+      "name": "outbound_anomaly_score_threshold"
+    },
+    {
+      "kind": "text",
+      "name": "restricted_extensions"
+    },
+    {
+      "kind": "text",
+      "name": "restricted_headers_basic"
+    },
+    {
+      "kind": "text",
+      "name": "restricted_headers_extended"
+    },
+    {
+      "kind": "number",
+      "name": "total_arg_length"
+    }
+  ]
+}

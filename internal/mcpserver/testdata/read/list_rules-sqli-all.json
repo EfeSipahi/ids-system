@@ -1,0 +1,20 @@
+{
+  "page": 1,
+  "pages": 1,
+  "period": {
+    "name": "all",
+    "to": "TIME"
+  },
+  "rules": [
+    {
+      "active": true,
+      "false_positives": 0,
+      "file": "REQUEST-942-APPLICATION-ATTACK-SQLI.conf",
+      "fired": 5,
+      "group": "SQL injection",
+      "phase": 2,
+      "rule": 942100
+    }
+  ],
+  "total": 1
+}

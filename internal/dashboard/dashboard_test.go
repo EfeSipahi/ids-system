@@ -24,6 +24,9 @@ func TestMain(m *testing.M) {
 	// that slow. The stored count is per user, so check still uses the
 	// count a user was made with.
 	newIterations = 1000
+	// The secrets file of the alerts gets the group of ids-alerts when the
+	// machine has one; the tests don't depend on that.
+	alertsGroup = "ids-test-no-such-group"
 	os.Exit(m.Run())
 }
 

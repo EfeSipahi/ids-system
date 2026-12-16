@@ -106,7 +106,7 @@ type deleteRequest struct {
 }
 
 func (s *Server) apiRecordsDelete(w http.ResponseWriter, r *http.Request) {
-	user := s.auth.user(sessionToken(r))
+	user := s.who(r).User
 	var dr deleteRequest
 	if err := readJSON(w, r, 8<<10, &dr); err != nil {
 		badRequest(w, err)

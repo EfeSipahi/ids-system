@@ -18,6 +18,13 @@ import (
 // analyseForm posts the form of an analysis.
 func (d *testDashboard) analyseForm(t *testing.T, session *http.Cookie, fields map[string][]string, files map[string]string) *httptest.ResponseRecorder {
 	t.Helper()
+	return d.analyseWith(t, func(r *http.Request) { r.AddCookie(session) }, fields, files)
+}
+
+// analyseWith posts the form of an analysis with the credentials auth
+// gives the request: a session, or an access token.
+func (d *testDashboard) analyseWith(t *testing.T, auth func(*http.Request), fields map[string][]string, files map[string]string) *httptest.ResponseRecorder {
+	t.Helper()
 	var body bytes.Buffer
 	mw := multipart.NewWriter(&body)
 	for k, vs := range fields {
@@ -32,7 +39,7 @@ func (d *testDashboard) analyseForm(t *testing.T, session *http.Cookie, fields m
 	mw.Close()
 	r := httptest.NewRequest("POST", "https://127.0.0.1/api/analyse", &body)
 	r.Header.Set("Content-Type", mw.FormDataContentType())
-	r.AddCookie(session)
+	auth(r)
 	w := httptest.NewRecorder()
 	d.h.ServeHTTP(w, r)
 	return w
@@ -245,5 +252,125 @@ func TestAnalyseUploadsAndRecords(t *testing.T) {
 	decode(t, w, &tr)
 	if w.Code != 200 || tr.Added != 1 || tr.AlertsAfter != 2 || len(tr.Examples) != 1 || tr.Examples[0].Name != "plain" || !slices.Contains(tr.Examples[0].Rules, 1000) {
 		t.Errorf("own rule tried: %d %s", w.Code, w.Body)
+	}
+}
+
+// TestAnalyseTokens (MA6 of docs/mcp/development-plan-mcp-2.md): an
+// analyst's token analyses request files, marked as the assistant's; it
+// never writes records, an admin's token neither; it starts only while no
+// analysis runs, at most 6 an hour; it stops only its owner's tokens'
+// analyses; the try is heavy. The own rule draft takes the form only.
+func TestAnalyseTokens(t *testing.T) {
+	d, _, _ := controlDashboard(t)
+	d.srv.test = newTestTester(t, crsFirst)
+	d.srv.cfg.TestConfigs = []string{crsFirst}
+	d.nowClock()
+	password, err := AddUser(d.cfg.StateDir, "bo", RoleAnalyst)
+	if err != nil {
+		t.Fatal(err)
+	}
+	bo := d.login(t, "bo", password)
+	admin := d.login(t, "admin", d.password)
+	secret, _ := d.token(t, "bo", "claude", RoleAnalyst)
+	adminSecret, _ := d.token(t, "admin", "claude-admin", RoleAdmin)
+	bearer := func(s string) func(*http.Request) {
+		return func(r *http.Request) { r.Header.Set("Authorization", "Bearer "+s) }
+	}
+	file := `[{"name": "sqli", "method": "GET", "uri": "/?id=1%27%20union%20select%201,2--", "headers": [["Host", "localhost:8080"]]},
+		{"name": "plain", "method": "GET", "uri": "/tienda1/index.jsp", "headers": [["Host", "localhost:8080"]]}]`
+	form := map[string][]string{"config": {"0"}}
+	files := map[string]string{"assistant.json": file}
+
+	var p analysePage
+	decode(t, d.bearerDo("GET", "/api/analyse", adminSecret, nil, nil), &p)
+	if p.Write {
+		t.Error("an admin's token is offered writing records")
+	}
+	for _, write := range []string{"records", "replay"} {
+		if w := d.analyseWith(t, bearer(adminSecret), map[string][]string{"config": {"0"}, "write": {write}}, files); w.Code != http.StatusForbidden || !strings.Contains(w.Body.String(), "never writes records") {
+			t.Errorf("an admin's token writes %s: %d %s", write, w.Code, w.Body)
+		}
+	}
+	if w := d.analyseWith(t, bearer(secret), form, files); w.Code != http.StatusAccepted {
+		t.Fatalf("start: %d %s", w.Code, w.Body)
+	}
+	j := d.waitJob(t, bo)
+	if j.Error != "" || j.User != "bo" || j.Via != "claude" || j.Requests != 2 || j.Alerts != 1 {
+		t.Fatalf("job: %+v", j)
+	}
+
+	// A person's analysis runs: the token waits, and can't stop it.
+	d.srv.analyse.mu.Lock()
+	d.srv.analyse.job = &job{ID: "x", User: "admin", Running: true, Started: d.clock.now(), Total: 10, cancel: func() {}}
+	d.srv.analyse.mu.Unlock()
+	if w := d.analyseWith(t, bearer(secret), form, files); w.Code != http.StatusConflict || !strings.Contains(w.Body.String(), "started by admin") {
+		t.Errorf("while a person's runs: %d %s", w.Code, w.Body)
+	}
+	if w := d.bearerDo("POST", "/api/analyse/stop", secret, map[string]string{}, nil); w.Code != http.StatusForbidden || !strings.Contains(w.Body.String(), "started by admin") {
+		t.Errorf("stop a person's: %d %s", w.Code, w.Body)
+	}
+	// Another user's assistant's neither; bo's own assistant's, yes.
+	d.srv.analyse.mu.Lock()
+	d.srv.analyse.job.Via = "claude-admin"
+	d.srv.analyse.mu.Unlock()
+	if w := d.bearerDo("POST", "/api/analyse/stop", secret, map[string]string{}, nil); w.Code != http.StatusForbidden || !strings.Contains(w.Body.String(), "with the access token claude-admin") {
+		t.Errorf("stop another user's assistant's: %d %s", w.Code, w.Body)
+	}
+	d.srv.analyse.mu.Lock()
+	d.srv.analyse.job.User = "bo"
+	d.srv.analyse.mu.Unlock()
+	if w := d.bearerDo("POST", "/api/analyse/stop", secret, map[string]string{}, nil); w.Code != 200 {
+		t.Errorf("stop bo's assistant's: %d %s", w.Code, w.Body)
+	}
+	d.srv.analyse.mu.Lock()
+	d.srv.analyse.job.Running = false
+	d.srv.analyse.mu.Unlock()
+
+	// Refused starts cost nothing: 5 more, then the limit of 6 an hour.
+	if w := d.analyseWith(t, bearer(secret), map[string][]string{"config": {"9"}}, files); w.Code != http.StatusBadRequest {
+		t.Errorf("a configuration that doesn't exist: %d", w.Code)
+	}
+	for i := range 5 {
+		if w := d.analyseWith(t, bearer(secret), form, files); w.Code != http.StatusAccepted {
+			t.Fatalf("start %d: %d %s", i+2, w.Code, w.Body)
+		}
+		d.waitJob(t, bo)
+	}
+	if w := d.analyseWith(t, bearer(secret), form, files); w.Code != http.StatusTooManyRequests || !strings.Contains(w.Body.String(), "6 analyses an hour") {
+		t.Errorf("the 7th: %d %s", w.Code, w.Body)
+	}
+	// A person's starts are not limited.
+	if w := d.analyseForm(t, bo, form, files); w.Code != http.StatusAccepted {
+		t.Errorf("bo: %d %s", w.Code, w.Body)
+	}
+	if j := d.waitJob(t, bo); j.Via != "" {
+		t.Errorf("bo's job: %+v", j)
+	}
+
+	// The try, with a change for the shop.
+	ch := pendingChange{Kind: kindRuleOff, Rule: 942100, Reason: "x"}
+	if w := d.postJSON("/api/changes", changeRequest{Action: "add", Object: "app:csic-shop", Change: &ch}, admin); w.Code != 200 {
+		t.Fatalf("add: %d %s", w.Code, w.Body)
+	}
+	var tr tryResult
+	w := d.bearerDo("POST", "/api/analyse/try", secret, map[string]string{"object": "app:csic-shop"}, nil)
+	decode(t, w, &tr)
+	if w.Code != 200 || tr.Requests != 2 {
+		t.Errorf("try: %d %s", w.Code, w.Body)
+	}
+
+	// The own rule draft: the form, never text, an admin's token too.
+	own := &ownForm{Msg: "the admin page", Severity: "CRITICAL", Conditions: []ownCondition{{Place: "REQUEST_FILENAME", Test: "contains", Value: "/admin"}}}
+	var a map[string]any
+	w = d.bearerDo("POST", "/api/own-rules/draft", secret, ownDraft{Own: own}, nil)
+	decode(t, w, &a)
+	if w.Code != 200 || a["error"] != nil || a["text"] == "" {
+		t.Errorf("draft by form: %d %s", w.Code, w.Body)
+	}
+	text := `SecRule REQUEST_FILENAME "@contains /admin" "id:99990,phase:1,block,msg:'x',severity:'CRITICAL',setvar:'tx.inbound_anomaly_score_pl1=+%{tx.critical_anomaly_score}'"`
+	for _, s := range []string{secret, adminSecret} {
+		if w := d.bearerDo("POST", "/api/own-rules/draft", s, ownDraft{Text: text}, nil); w.Code != http.StatusForbidden || !strings.Contains(w.Body.String(), "with the form") {
+			t.Errorf("draft as text: %d %s", w.Code, w.Body)
+		}
 	}
 }

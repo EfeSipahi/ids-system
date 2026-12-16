@@ -52,6 +52,14 @@ The documents of this repository, by section. Start with [context.md](../context
 | [development-plan-alerts-out.md](alerts/development-plan-alerts-out.md) | The plan for sending alerts and the IDS's health to syslog servers and webhooks: `ids-alerts` (AO1–AO17) |
 | [alerts-format.md](alerts/alerts-format.md) | The contract of the events `ids-alerts` sends: their types and fields, how syslog, CEF and webhooks carry them |
 
+## MCP server: [mcp/](mcp/)
+
+| Document | What it is |
+| --- | --- |
+| [development-plan-mcp.md](mcp/development-plan-mcp.md) | The plan for an MCP server through which an AI assistant reads the IDS's state and proposes changes for an admin to apply: `ids-mcp`, access tokens in the dashboard (MC1–MC10) |
+| [development-plan-mcp-2.md](mcp/development-plan-mcp-2.md) | Part 2 of the MCP plan: every job a person does on the dashboard through `ids-mcp`, except applying and access control (MA1–MA9) |
+| [mcp-server.md](mcp/mcp-server.md) | The guide to `ids-mcp`: what the assistant can do and see, making a token, adding it to Claude Code, its flags, limits and errors |
+
 ## Dashboard: [dashboard/](dashboard/)
 
 | Document | What it is |

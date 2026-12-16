@@ -1,0 +1,11 @@
+{
+  "configured": false,
+  "dashboard_url": "",
+  "destinations": [],
+  "host": "",
+  "hostname": "",
+  "line": "Alerts sent out: none; the dashboard has no machine file to set them in",
+  "ok": true,
+  "open": [],
+  "why": "the alerts section is in the machine file (format 1); the dashboard's ids_config names another file, so the alerts can't be changed here (docs/engine/policy-format.md, section 5.1)"
+}

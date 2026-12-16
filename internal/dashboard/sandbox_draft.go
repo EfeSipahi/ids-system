@@ -290,7 +290,7 @@ func (s *Server) apiSandboxDraft(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	mix, ok := s.mixOf(w, r)
-	if !ok {
+	if !ok || !s.tokenLimit(w, s.who(r), limitHeavy) {
 		return
 	}
 	if in.Rule != 0 && !slices.ContainsFunc(mix.Drafts, func(d sandboxDraft) bool { return d.ID == in.Rule }) {

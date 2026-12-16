@@ -43,7 +43,7 @@ STATE=/var/lib/ids/dashboard
 RECORDS=/var/lib/ids/records
 ALERTS=/var/lib/ids/alerts
 SECRETS=$ETC/alerts-secrets.json
-PROGRAMS="ids-live ids-dashboard ids-config ids-offline ids-alerts"
+PROGRAMS="ids-live ids-dashboard ids-config ids-offline ids-alerts ids-mcp"
 SERVICES="ids-live.service ids-dashboard.service ids-alerts.service"
 
 say() { printf '%s\n' "$*"; }
@@ -356,6 +356,7 @@ summary() {
 	newer_rule_set
 	say "Settings: $ETC (the policy: $MACHINE). Status: systemctl status ids-live ids-dashboard ids-alerts"
 	say "Alerts sent out: the machine file's alerts section, secrets in $SECRETS (doc/policy-format.md, section 5.1)"
+	say "An AI assistant: ids-mcp, with an access token from the dashboard's Account page ($DOC/mcp-server.md)"
 	[[ "$units" == *caddy* ]] && say "Caddy: edit /etc/caddy/Caddyfile to give each site ids_copy, then: systemctl reload caddy"
 	return 0
 }

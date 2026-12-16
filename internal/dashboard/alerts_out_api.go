@@ -210,7 +210,7 @@ func (s *Server) alertsOut(admin bool) alertsOutPage {
 }
 
 func (s *Server) apiAlertsOut(w http.ResponseWriter, r *http.Request) {
-	role := s.auth.users.role(s.auth.user(sessionToken(r)))
+	role := s.who(r).Role
 	writeJSON(w, http.StatusOK, s.alertsOut(allows(role, RoleAdmin)))
 }
 
@@ -224,7 +224,7 @@ type alertsTests struct {
 // says what came back: an admin's, at most one a destination every 10
 // seconds (section 10, item 10). It is the code of ids-alerts -test.
 func (s *Server) apiAlertsTest(w http.ResponseWriter, r *http.Request) {
-	user := s.auth.user(sessionToken(r))
+	user := s.who(r).User
 	var req struct {
 		Name string `json:"name"`
 	}

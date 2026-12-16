@@ -1,0 +1,104 @@
+{
+  "applications": [
+    "csic-shop"
+  ],
+  "configured": true,
+  "places": [
+    {
+      "label": "Path, without the query string",
+      "name": "REQUEST_FILENAME"
+    },
+    {
+      "label": "Path with the query string",
+      "name": "REQUEST_URI"
+    },
+    {
+      "label": "Method",
+      "name": "REQUEST_METHOD"
+    },
+    {
+      "key": "required",
+      "label": "Header",
+      "name": "REQUEST_HEADERS"
+    },
+    {
+      "key": "required",
+      "label": "Cookie",
+      "name": "REQUEST_COOKIES"
+    },
+    {
+      "body": true,
+      "key": "optional",
+      "label": "Parameter, of the query or the body",
+      "name": "ARGS"
+    },
+    {
+      "body": true,
+      "label": "Names of the parameters",
+      "name": "ARGS_NAMES"
+    },
+    {
+      "body": true,
+      "label": "Whole body",
+      "name": "REQUEST_BODY"
+    },
+    {
+      "label": "Client IP address",
+      "name": "REMOTE_ADDR"
+    }
+  ],
+  "rules": [],
+  "severities": [
+    {
+      "name": "CRITICAL",
+      "points": 5
+    },
+    {
+      "name": "ERROR",
+      "points": 4
+    },
+    {
+      "name": "WARNING",
+      "points": 3
+    },
+    {
+      "name": "NOTICE",
+      "points": 2
+    }
+  ],
+  "tests": [
+    {
+      "label": "contains",
+      "name": "contains",
+      "text": true
+    },
+    {
+      "label": "is",
+      "name": "streq",
+      "text": true
+    },
+    {
+      "label": "begins with",
+      "name": "beginsWith",
+      "text": true
+    },
+    {
+      "label": "ends with",
+      "name": "endsWith",
+      "text": true
+    },
+    {
+      "label": "has one of the words (a space between them)",
+      "name": "pm",
+      "text": true
+    },
+    {
+      "label": "matches the regular expression",
+      "name": "rx"
+    },
+    {
+      "label": "is in the addresses or ranges (a comma between them)",
+      "name": "ipMatch"
+    }
+  ]
+}

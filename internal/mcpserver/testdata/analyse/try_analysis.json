@@ -1,0 +1,38 @@
+{
+  "added": 0,
+  "alerts_after": 0,
+  "alerts_before": 1,
+  "analysed": "TIME",
+  "examples": [
+    {
+      "after": 0,
+      "alert": false,
+      "before": 45,
+      "from_request": {
+        "name": "post",
+        "path": "/login"
+      },
+      "rules": [
+        942100,
+        942190,
+        942270,
+        942360,
+        942200,
+        942260,
+        942361,
+        942362,
+        942480,
+        949110
+      ],
+      "source": "assistant"
+    }
+  ],
+  "files": [
+    "assistant"
+  ],
+  "next": "These are the requests of the last analysis; analysis_status says which files they came from.",
+  "object": "app:csic-shop",
+  "reach": "csic-shop",
+  "removed": 1,
+  "requests": 2
+}

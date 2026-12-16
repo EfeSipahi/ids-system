@@ -1,0 +1,75 @@
+{
+  "advice": "Don't propose this: it removes 1 alert a person marked real attack. Tell the person, and look for a narrower change.",
+  "alerts": 3,
+  "alerts_added": 0,
+  "alerts_removed": 2,
+  "application": "csic-shop",
+  "broad": true,
+  "by_rule": [
+    {
+      "count": 2,
+      "group": "SQL injection",
+      "msg": "SQL Injection Attack Detected via libinjection",
+      "rule": 942100
+    }
+  ],
+  "examples": [
+    {
+      "alert": true,
+      "application": "csic-shop",
+      "client": "c-client1",
+      "from_request": {
+        "host": "localhost:8080",
+        "locations": [
+          "ARGS:id"
+        ],
+        "method": "GET",
+        "path": "/item"
+      },
+      "groups": [
+        "SQL injection"
+      ],
+      "id": "r1",
+      "review": "real_attack",
+      "rules": [
+        942100,
+        949110
+      ],
+      "score": 5,
+      "time": "2026-11-02T10:00:00Z"
+    },
+    {
+      "alert": true,
+      "application": "csic-shop",
+      "client": "c-client2",
+      "from_request": {
+        "host": "localhost:8080",
+        "locations": [
+          "ARGS:q"
+        ],
+        "method": "GET",
+        "path": "/search"
+      },
+      "groups": [
+        "SQL injection"
+      ],
+      "id": "r5",
+      "review": "false_positive",
+      "rules": [
+        942100,
+        949110
+      ],
+      "score": 5,
+      "time": "2026-11-02T10:04:00Z"
+    }
+  ],
+  "false_positives": 1,
+  "not_reviewed": 0,
+  "pending_others": 0,
+  "real_attacks": 1,
+  "records": 4,
+  "records_removed": 3,
+  "since": "2026-11-02T10:00:00Z",
+  "untested": [],
+  "what": "Rule 942100 off for csic-shop"
+}

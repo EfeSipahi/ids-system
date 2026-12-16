@@ -1,0 +1,73 @@
+{
+  "alerts": 3,
+  "analysed": 0,
+  "false_positives": 0,
+  "from_request": {
+    "top_locations": [
+      {
+        "count": 2,
+        "name": "ARGS:id"
+      },
+      {
+        "count": 2,
+        "name": "ARGS:q"
+      },
+      {
+        "count": 1,
+        "name": "ARGS:file"
+      }
+    ]
+  },
+  "gaps": 0,
+  "incomplete": 1,
+  "last_alert": "2026-11-02T10:04:00Z",
+  "not_analysed": 0,
+  "not_reviewed": 2,
+  "period": {
+    "name": "all",
+    "to": "TIME"
+  },
+  "recorded": 4,
+  "top_clients": [
+    {
+      "count": 1,
+      "name": "c-client1"
+    },
+    {
+      "count": 1,
+      "name": "c-client2"
+    },
+    {
+      "count": 1,
+      "name": "c-client3"
+    },
+    {
+      "count": 1,
+      "name": "c-client4"
+    }
+  ],
+  "top_groups": [
+    {
+      "count": 4,
+      "name": "SQL injection"
+    },
+    {
+      "count": 1,
+      "name": "Path traversal and file access"
+    }
+  ],
+  "top_rules": [
+    {
+      "count": 4,
+      "group": "SQL injection",
+      "msg": "SQL Injection Attack Detected via libinjection",
+      "rule": 942100
+    },
+    {
+      "count": 1,
+      "group": "Path traversal and file access",
+      "msg": "Path Traversal Attack (/../) or (/.../)",
+      "rule": 930100
+    }
+  ]
+}

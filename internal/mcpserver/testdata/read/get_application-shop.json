@@ -1,0 +1,95 @@
+{
+  "alerts": 3,
+  "cut": [
+    "texts longer than their limit end in …: paths and queries at 300 bytes, User-Agents at 200, other request texts at 256"
+  ],
+  "default_level": 1,
+  "exceptions": [
+    {
+      "reason": "The shop sends its form text in Latin-1, not UTF-8 (ñ is %F1). crs-setup.conf.example says to turn this check off for a site that sends parameters in another encoding. Rule 920250 flagged 151 of the 301 training normal requests for it.",
+      "setting": "crs_validate_utf8_encoding",
+      "value": "0"
+    },
+    {
+      "reason": "Every request of the shop sends Accept-Charset, the only header of CRS's extended list, which crs-setup.conf.example says gives too many false positives to forbid by default. Rule 920451 flagged all 301 training normal requests from level 2.",
+      "setting": "restricted_headers_extended",
+      "value": ""
+    },
+    {
+      "reason": "pwd and id are the names of the shop's own form fields (login and product), not Unix commands; the names are fixed by its forms and their values are still checked. Rule 932350 flagged 126 of the 301 training normal requests at level 3.",
+      "rule": 932350,
+      "skip": [
+        "ARGS_NAMES:pwd",
+        "ARGS_NAMES:id"
+      ]
+    }
+  ],
+  "false_positives": 0,
+  "from_request": {
+    "profile_suggestions": [
+      {
+        "count": 2,
+        "name": "GET /item"
+      },
+      {
+        "count": 1,
+        "name": "GET /search"
+      },
+      {
+        "count": 1,
+        "name": "POST /search/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa…"
+      }
+    ],
+    "top_paths": [
+      {
+        "count": 2,
+        "name": "GET /item"
+      },
+      {
+        "count": 1,
+        "name": "GET /search"
+      },
+      {
+        "count": 1,
+        "name": "POST /search/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa…"
+      }
+    ]
+  },
+  "hosts": [
+    "localhost:8080"
+  ],
+  "last_alert": "2026-11-02T10:04:00Z",
+  "level": 2,
+  "mode": "monitor",
+  "name": "csic-shop",
+  "not_reviewed": 2,
+  "paranoia_level": 2,
+  "paths": [],
+  "period": {
+    "name": "all",
+    "to": "TIME"
+  },
+  "profile": "csic-shop.json",
+  "profile_text": "{\n  \"note\": \"The shop of the CSIC 2010 data set (I2, F10). Written by hand from the 301 normal requests of the training split of ids-model's http-mini-splits-v1 only; validation and test are measured, not used. Rules used: the 13 endpoints seen, by exact path; the shop takes the same fields in the query of a GET and the body of a POST, so parameters are 'args'; one modo value per endpoint; integer fields are integers of at least 0; the dni, postal code (cp), card number (ntc) and session cookie each had one format in every training value, which is also the field's known format; free text is at most 64 bytes, the longest value the data set keeps (its e-mail values are cut at 64). Text fields have no pattern: the shop sends Latin-1 bytes, which a JSON profile cannot list. Passwords, the card number and the dni are secret.\",\n  \"mode\": \"monitor\",\n  \"paranoia_level\": 2,\n  \"endpoints\": [\n    {\n      \"method\": \"GET\",\n      \"path\": \"/tienda1/imagenes/logo.gif\"\n    },\n    {\n      \"methods\": [\n        \"GET\",\n        \"POST\"\n      ],\n      \"path\": \"/tienda1/miembros/editar.jsp\",\n      \"content_type\": [\n        \"application/x-www-form-urlencoded\"\n      ],\n      \"params\": {\n        \"B1\": {\n          \"max_length\": 64\n        },\n        \"modo\": {\n          \"type\": \"enum\",\n          \"values\": [\n            \"registro\"\n          ]\n        },\n        \"login\": {\n          \"max_length\": 64\n        },\n        \"password\": {\n          \"max_length\": 64,\n          \"secret\": true\n        },\n        \"nombre\": {\n          \"max_length\": 64\n        },\n        \"apellidos\": {\n          \"max_length\": 64\n        },\n        \"email\": {\n          \"max_length\": 64\n        },\n        \"dni\": {\n          \"pattern\": \"[0-9]{8}[A-Z]\",\n          \"secret\": true\n        },\n        \"direccion\": {\n          \"max_length\": 64\n        },\n        \"ciudad\": {\n          \"max_length\": 64\n        },\n        \"cp\": {\n          \"pattern\": \"[0-9]{5}\"\n        },\n        \"provincia\": {\n          \"max_length\": 64\n        },\n        \"ntc\": {\n          \"pattern\": \"[0-9]{16}\",\n          \"secret\": true\n        }\n      }\n    },\n    {\n      \"methods\": [\n        \"GET\",\n        \"POST\"\n      ],\n      \"path\": \"/tienda1/publico/anadir.jsp\",\n      \"content_type\": [\n        \"application/x-www-form-urlencoded\"\n      ],\n      \"params\": {\n        \"B1\": {\n          \"max_length\": 64\n        },\n        \"id\": {\n          \"type\": \"integer\",\n          \"min\": 0\n        },\n        \"nombre\": {\n          \"max_length\": 64\n        },\n        \"precio\": {\n          \"type\": \"integer\",\n          \"min\": 0\n        },\n        \"cantidad\": {\n          \"type\": \"integer\",\n          \"min\": 0\n        }\n      }\n    },\n    {\n      \"methods\": [\n        \"GET\",\n        \"POST\"\n      ],\n      \"path\": \"/tienda1/publico/autenticar.jsp\",\n      \"content_type\": [\n        \"application/x-www-form-urlencoded\"\n      ],\n      \"params\": {\n        \"B1\": {\n          \"max_length\": 64\n        },\n        \"modo\": {\n          \"type\": \"enum\",\n          \"values\": [\n            \"entrar\"\n          ]\n        },\n        \"login\": {\n          \"max_length\": 64\n        },\n        \"pwd\": {\n          \"max_length\": 64,\n          \"secret\": true\n        },\n        \"remember\": {\n          \"type\": \"enum\",\n          \"values\": [\n            \"on\",\n            \"off\"\n          ]\n        }\n      }\n    },\n    {\n      \"method\": \"GET\",\n      \"path\": \"/tienda1/publico/carrito.jsp\"\n    },\n    {\n      \"method\": \"POST\",\n      \"path\": \"/tienda1/publico/entrar.jsp\",\n      \"content_type\": [\n        \"application/x-www-form-urlencoded\"\n      ],\n      \"params\": {\n        \"errorMsg\": {\n          \"max_length\": 64\n        }\n      }\n    },\n    {\n      \"methods\": [\n        \"GET\",\n        \"POST\"\n      ],\n      \"path\": \"/tienda1/publico/pagar.jsp\",\n      \"content_type\": [\n        \"application/x-www-form-urlencoded\"\n      ],\n      \"params\": {\n        \"B1\": {\n          \"max_length\": 64\n        },\n        \"modo\": {\n          \"type\": \"enum\",\n          \"values\": [\n            \"insertar\"\n          ]\n        },\n        \"precio\": {\n          \"type\": \"integer\",\n          \"min\": 0\n        }\n      }\n    },\n    {\n      \"methods\": [\n        \"GET\",\n        \"POST\"\n      ],\n      \"path\": \"/tienda1/publico/registro.jsp\",\n      \"content_type\": [\n        \"application/x-www-form-urlencoded\"\n      ],\n      \"params\": {\n        \"B1\": {\n          \"max_length\": 64\n        },\n        \"modo\": {\n          \"type\": \"enum\",\n          \"values\": [\n            \"registro\"\n          ]\n        },\n        \"login\": {\n          \"max_length\": 64\n        },\n        \"password\": {\n          \"max_length\": 64,\n          \"secret\": true\n        },\n        \"nombre\": {\n          \"max_length\": 64\n        },\n        \"apellidos\": {\n          \"max_length\": 64\n        },\n        \"email\": {\n          \"max_length\": 64\n        },\n        \"dni\": {\n          \"pattern\": \"[0-9]{8}[A-Z]\",\n          \"secret\": true\n        },\n        \"direccion\": {\n          \"max_length\": 64\n        },\n        \"ciudad\": {\n          \"max_length\": 64\n        },\n        \"cp\": {\n          \"pattern\": \"[0-9]{5}\"\n        },\n        \"provincia\": {\n          \"max_length\": 64\n        },\n        \"ntc\": {\n          \"pattern\": \"[0-9]{16}\",\n          \"secret\": true\n        }\n      }\n    }\n  ],\n  \"cookies\": {\n    \"JSESSIONID\": {\n      \"pattern\": \"[0-9A-F]{32}\"\n    }\n  },\n  \"exceptions\": [\n    {\n      \"setting\": \"crs_validate_utf8_encoding\",\n      \"value\": \"0\",\n      \"reason\": \"The shop sends its form text in Latin-1, not UTF-8 (ñ is %F1). crs-setup.conf.example says to turn this check off for a site that sends parameters in another encoding. Rule 920250 flagged 151 of the 301 training normal requests for it.\"\n    },\n    {\n      \"setting\": \"restricted_headers_extended\",\n      \"value\": \"\",\n      \"reason\": \"Every request of the shop sends Accept-Charset, the only header of CRS's extended list, which crs-setup.conf.example says gives too many false positives to forbid by default. Rule 920451 flagged all 301 training normal requests from level 2.\"\n    },\n    {\n      \"rule\": 932350,\n      \"skip\": [\n        \"ARGS_NAMES:pwd\",\n        \"ARGS_NAMES:id\"\n      ],\n      \"reason\": \"pwd and id are the names of the shop's own form fields (login and product), not Unix commands; the names are fixed by its forms and their values are still checked. Rule 932350 flagged 126 of the 301 training normal requests at level 3.\"\n    }\n  ]\n}\n",
+  "records": 4,
+  "running": true,
+  "setting_names": [
+    "allow_method_override_parameter (flag)",
+    "allowed_http_versions (text)",
+    "allowed_methods (text)",
+    "allowed_request_content_type (text)",
+    "allowed_request_content_type_charset (text)",
+    "arg_length (number)",
+    "arg_name_length (number)",
+    "combined_file_sizes (number)",
+    "crs_skip_response_analysis (flag)",
+    "crs_validate_utf8_encoding (flag)",
+    "max_file_size (number)",
+    "max_num_args (number)",
+    "outbound_anomaly_score_threshold (number)",
+    "restricted_extensions (text)",
+    "restricted_headers_basic (text)",
+    "restricted_headers_extended (text)",
+    "total_arg_length (number)"
+  ]
+}

@@ -2,12 +2,15 @@ package dashboard
 
 import (
 	"bytes"
+	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/EfeSipahi/ids-system/internal/config"
+	"github.com/EfeSipahi/ids-system/internal/profile"
 )
 
 // idsCopy copies the shop's configuration, as it was in format 0
@@ -265,5 +268,41 @@ func TestControlWorksOnTheFilesAsTheyAre(t *testing.T) {
 	os.WriteFile(path, bytes.Replace([]byte(read(t, path)), []byte(`"files"`), []byte(`"filez"`), 1), 0o644)
 	if _, err := c.add("app:csic-shop", pendingChange{Kind: kindMode, Mode: "monitor"}); err == nil || !strings.Contains(err.Error(), "filez") {
 		t.Errorf("broken configuration: %v", err)
+	}
+}
+
+// A second exception for the same rule and paths takes the place of the
+// first, whether or not the first has a note; one without a note panicked
+// (found in stage 7 of docs/mcp/development-plan-mcp.md).
+func TestExceptionReplacedWithoutNote(t *testing.T) {
+	path := idsCopy(t)
+	profilePath := filepath.Join(filepath.Dir(path), "..", "profiles", "csic-shop.json")
+	c := newControl(path, t.TempDir(), newClock().now)
+	const app = "app:csic-shop"
+	for _, ex := range []profile.Exception{
+		{Rule: 942100, Off: true, Paths: []string{"/item"}},
+		{Rule: 942100, Skip: []string{"ARGS:id"}, Paths: []string{"/item"}},
+	} {
+		if _, err := c.add(app, pendingChange{Kind: kindException, Exception: &ex, Reason: "the item page", User: "ana", Proposal: true}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := c.apply(app, "admin", "both"); err != nil {
+		t.Fatal(err)
+	}
+	var prof struct {
+		Exceptions []profile.Exception `json:"exceptions"`
+	}
+	if err := json.Unmarshal([]byte(read(t, profilePath)), &prof); err != nil {
+		t.Fatal(err)
+	}
+	var onItem []profile.Exception
+	for _, ex := range prof.Exceptions {
+		if ex.Rule == 942100 {
+			onItem = append(onItem, ex)
+		}
+	}
+	if len(onItem) != 1 || onItem[0].Off || !slices.Equal(onItem[0].Skip, []string{"ARGS:id"}) {
+		t.Errorf("exceptions of 942100: %+v", onItem)
 	}
 }

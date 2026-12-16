@@ -75,6 +75,12 @@ type sandboxMix struct {
 	Requests  []sandboxRequest    `json:"requests"`
 	Created   time.Time           `json:"created"`
 	Updated   time.Time           `json:"updated"`
+	// Via is the access token the mix was made with, and ChangedVia the
+	// one of its latest change, empty when a person made it: the
+	// assistant's work (MA5 of docs/mcp/development-plan-mcp-2.md). The
+	// dashboard sets both; what a request says of them is not kept.
+	Via        string `json:"via,omitempty"`
+	ChangedVia string `json:"changed_via,omitempty"`
 }
 
 // sandboxRequest is one request of a mix, with what it should give.
@@ -313,13 +319,15 @@ func (t *tester) configIndex(name string) int {
 
 // sandboxSummary is a mix as the list of mixes shows it.
 type sandboxSummary struct {
-	ID       string    `json:"id"`
-	Name     string    `json:"name"`
-	Config   string    `json:"config"`
-	Rules    int       `json:"rules"`
-	Drafts   int       `json:"drafts"`
-	Requests int       `json:"requests"`
-	Updated  time.Time `json:"updated"`
+	ID         string    `json:"id"`
+	Name       string    `json:"name"`
+	Config     string    `json:"config"`
+	Rules      int       `json:"rules"`
+	Drafts     int       `json:"drafts"`
+	Requests   int       `json:"requests"`
+	Updated    time.Time `json:"updated"`
+	Via        string    `json:"via,omitempty"`
+	ChangedVia string    `json:"changed_via,omitempty"`
 }
 
 type sandboxPage struct {
@@ -350,13 +358,14 @@ func mixSettings() []sandboxSetting {
 func summaries(sf sandboxFile) []sandboxSummary {
 	list := []sandboxSummary{}
 	for _, m := range sf.Mixes {
-		list = append(list, sandboxSummary{ID: m.ID, Name: m.Name, Config: m.Config, Rules: len(m.Rules), Drafts: len(m.Drafts), Requests: len(m.Requests), Updated: m.Updated})
+		list = append(list, sandboxSummary{ID: m.ID, Name: m.Name, Config: m.Config, Rules: len(m.Rules), Drafts: len(m.Drafts), Requests: len(m.Requests), Updated: m.Updated,
+			Via: m.Via, ChangedVia: m.ChangedVia})
 	}
 	return list
 }
 
 func (s *Server) sandboxUser(r *http.Request) string {
-	return s.auth.user(sessionToken(r))
+	return s.who(r).User
 }
 
 // apiSandbox lists the user's mixes and the configurations a mix can use.
@@ -390,7 +399,8 @@ func (s *Server) apiSandboxNew(w http.ResponseWriter, r *http.Request) {
 	if in.From == "" {
 		in.From = "ids"
 	}
-	mix := sandboxMix{ID: newMixID(), Name: in.Name, Config: in.Config, Rules: []int{}, Requests: []sandboxRequest{}, Created: now, Updated: now}
+	q := s.who(r)
+	mix := sandboxMix{ID: newMixID(), Name: in.Name, Config: in.Config, Rules: []int{}, Requests: []sandboxRequest{}, Created: now, Updated: now, Via: q.via()}
 	user := s.sandboxUser(r)
 	var copied *sandboxMix
 	if id, ok := strings.CutPrefix(in.From, "copy:"); ok {
@@ -405,7 +415,7 @@ func (s *Server) apiSandboxNew(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		c := sf.Mixes[i]
-		c.ID, c.Name, c.Created, c.Updated = mix.ID, in.Name, now, now
+		c.ID, c.Name, c.Created, c.Updated, c.Via, c.ChangedVia = mix.ID, in.Name, now, now, q.via(), ""
 		if c.Name == "" {
 			c.Name = cutName(sf.Mixes[i].Name+" (copy)", maxMixName)
 		}
@@ -448,7 +458,11 @@ func (s *Server) apiSandboxNew(w http.ResponseWriter, r *http.Request) {
 			return sandboxErr(http.StatusConflict, "you have %d mixes, the most there can be; delete one first", maxMixes)
 		}
 		sf.Mixes = append(sf.Mixes, mix)
-		sf.Open = mix.ID
+		// The open mix is where the person's Rules tab adds rules: an
+		// access token leaves it as it is.
+		if q.Token == nil {
+			sf.Open = mix.ID
+		}
 		return nil
 	})
 	if err != nil {
@@ -456,6 +470,17 @@ func (s *Server) apiSandboxNew(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, sf.Mixes[sf.find(mix.ID)])
+}
+
+// tokenMayChange refuses an access token a change of a person's mix: the
+// assistant changes and deletes only the mixes made with a token, and
+// copies a person's (MA5 of docs/mcp/development-plan-mcp-2.md), so that
+// a text it was given can't make it undo a person's work.
+func tokenMayChange(q requester, m sandboxMix) error {
+	if q.Token != nil && m.Via == "" {
+		return sandboxErr(http.StatusForbidden, "mix %q is a person's: an access token changes and deletes only the mixes made with a token. Copy it (from: copy:%s) and change the copy", m.Name, m.ID)
+	}
+	return nil
 }
 
 func cutName(name string, n int) string {
@@ -491,6 +516,39 @@ func (s *Server) apiSandboxSave(w http.ResponseWriter, r *http.Request) {
 	}
 	id := r.PathValue("id")
 	mix.ID = id
+	q := s.who(r)
+	// A token that sees pseudonyms gets each request's client as one; it
+	// sends the mix back with it, and it is turned back into the address.
+	// An address it gives is kept as it is: refusing the records' own
+	// would tell it which addresses they hold.
+	var pseudonyms map[string]string
+	if q.Token != nil && !q.Token.Addresses {
+		if old, err := s.sandbox.read(s.sandboxUser(r)); err == nil {
+			if i := old.find(id); i >= 0 {
+				pseudonyms = map[string]string{}
+				for _, x := range old.Mixes[i].Requests {
+					if x.Client != "" {
+						pseudonyms[s.pseudo.of(x.Client)] = x.Client
+					}
+				}
+			}
+		}
+	}
+	for i := range mix.Requests {
+		c := mix.Requests[i].Client
+		if q.Token == nil || !strings.HasPrefix(c, pseudonymPrefix) {
+			continue
+		}
+		a := pseudonyms[c]
+		if a == "" {
+			a = s.addressOf(c)
+		}
+		if a == "" {
+			badRequest(w, fmt.Errorf("request %q: no client of the mix or the records has the pseudonym %s; give an address of the documentation ranges, such as 192.0.2.10, or none", mix.Requests[i].Name, c))
+			return
+		}
+		mix.Requests[i].Client = a
+	}
 	if err := s.checkMix(&mix); err != nil {
 		s.writeTestError(w, err)
 		return
@@ -500,11 +558,18 @@ func (s *Server) apiSandboxSave(w http.ResponseWriter, r *http.Request) {
 		if i < 0 {
 			return sandboxErr(http.StatusNotFound, "you have no mix %q", id)
 		}
+		if err := tokenMayChange(q, sf.Mixes[i]); err != nil {
+			return err
+		}
 		if !mix.Updated.IsZero() && !mix.Updated.Equal(sf.Mixes[i].Updated) {
 			return sandboxErr(http.StatusConflict, "the mix was changed elsewhere (in another tab, or from the Rules tab) after you opened it; open it again to see that change, then make yours")
 		}
 		mix.Created, mix.Updated = sf.Mixes[i].Created, s.now().UTC()
-		sf.Mixes[i], sf.Open = mix, id
+		mix.Via, mix.ChangedVia = sf.Mixes[i].Via, q.via()
+		sf.Mixes[i] = mix
+		if q.Token == nil {
+			sf.Open = id
+		}
 		return nil
 	})
 	if err != nil {
@@ -517,10 +582,14 @@ func (s *Server) apiSandboxSave(w http.ResponseWriter, r *http.Request) {
 // apiSandboxDelete removes a mix.
 func (s *Server) apiSandboxDelete(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
+	q := s.who(r)
 	sf, err := s.sandbox.update(s.sandboxUser(r), func(sf *sandboxFile) error {
 		i := sf.find(id)
 		if i < 0 {
 			return sandboxErr(http.StatusNotFound, "you have no mix %q", id)
+		}
+		if err := tokenMayChange(q, sf.Mixes[i]); err != nil {
+			return err
 		}
 		sf.Mixes = slices.Delete(sf.Mixes, i, i+1)
 		if sf.Open == id {
@@ -549,6 +618,7 @@ func (s *Server) apiSandboxRules(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id, user := r.PathValue("id"), s.sandboxUser(r)
+	q := s.who(r)
 	sf, err := s.sandbox.read(user)
 	if err != nil {
 		s.writeTestError(w, err)
@@ -557,6 +627,10 @@ func (s *Server) apiSandboxRules(w http.ResponseWriter, r *http.Request) {
 	i := sf.find(id)
 	if i < 0 {
 		s.writeTestError(w, sandboxErr(http.StatusNotFound, "you have no mix %q", id))
+		return
+	}
+	if err := tokenMayChange(q, sf.Mixes[i]); err != nil {
+		s.writeTestError(w, err)
 		return
 	}
 	cat, err := s.sandboxCatalogue(sf.Mixes[i])
@@ -603,7 +677,10 @@ func (s *Server) apiSandboxRules(w http.ResponseWriter, r *http.Request) {
 			return err
 		}
 		added = len(m.Rules) - before
-		m.Updated, sf.Open = s.now().UTC(), id
+		m.Updated, m.ChangedVia = s.now().UTC(), q.via()
+		if q.Token == nil {
+			sf.Open = id
+		}
 		return nil
 	})
 	if err != nil {

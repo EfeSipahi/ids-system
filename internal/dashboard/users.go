@@ -191,6 +191,20 @@ func (u *users) role(name string) string {
 	return ""
 }
 
+// created returns when a user was added, or the zero time when the user
+// does not exist.
+func (u *users) created(name string) time.Time {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	u.reloadLocked()
+	for _, su := range u.list {
+		if su.Name == name {
+			return su.Created
+		}
+	}
+	return time.Time{}
+}
+
 // errLastAdmin refuses a change that would leave no admin (G4).
 var errLastAdmin = errors.New("this is the last admin; make another user an admin first")
 
@@ -475,5 +489,14 @@ func RemoveUser(stateDir, name string) error {
 	if err != nil {
 		return err
 	}
-	return u.remove(name)
+	if err := u.remove(name); err != nil {
+		return err
+	}
+	// The user's access tokens go with them (tokens.go).
+	t, err := openTokens(stateDir, time.Now)
+	if err != nil {
+		return err
+	}
+	_, err = t.removeOwner(name)
+	return err
 }

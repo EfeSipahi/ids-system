@@ -1,0 +1,18 @@
+{
+  "configured": true,
+  "may_propose": false,
+  "object": "app:csic-shop",
+  "pending": [
+    {
+      "id": "ID",
+      "kind": "exception",
+      "mine": false,
+      "proposal": true,
+      "reason": "the search box takes SQL words",
+      "time": "TIME",
+      "user": "ana",
+      "what": "Rule 942100 skips ARGS:q on /search for csic-shop"
+    }
+  ],
+  "versions": []
+}

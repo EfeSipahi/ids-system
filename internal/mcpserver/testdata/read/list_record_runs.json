@@ -1,0 +1,29 @@
+{
+  "files": [
+    {
+      "modified": "TIME",
+      "name": "records.jsonl",
+      "size": 7946
+    }
+  ],
+  "marks": 1,
+  "marks_max_age_days": 0,
+  "runs": [
+    {
+      "alerts": 4,
+      "kind": "files",
+      "newest": "2026-11-02T10:04:00Z",
+      "oldest": "2026-11-02T10:00:00Z",
+      "records": 5,
+      "run": "run1",
+      "started": "2026-11-02T09:00:00Z"
+    }
+  ],
+  "settings": {
+    "dir": "../records",
+    "full_requests": false,
+    "keep_files": 10,
+    "max_file_mb": 10,
+    "secret_names": []
+  }
+}

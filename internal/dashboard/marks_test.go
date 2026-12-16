@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -251,5 +252,155 @@ func TestMarkLimit(t *testing.T) {
 	data, _ := json.Marshal(cs[0])
 	if len(data) > 2000 {
 		t.Errorf("a bulk mark's log entry has %d bytes; it should name the filter, not the records", len(data))
+	}
+}
+
+// TestAssistantMarks (MA4 of docs/mcp/development-plan-mcp-2.md): a mark
+// made with an analyst's token is the assistant's. It is shown apart, in
+// the list, the record's history and the preview, and never counted as a
+// person's review; a person confirms it or replaces it.
+func TestAssistantMarks(t *testing.T) {
+	d, _, _ := controlDashboard(t)
+	// Tokens are made at the clock's time, after their owner: the clock
+	// moves to now, and the admin logs in again.
+	d.nowClock()
+	admin := d.login(t, "admin", d.password)
+	secret, st := d.token(t, "ana", "claude", RoleAnalyst)
+	viewer, _ := d.token(t, "ana", "reader", RoleViewer)
+	mark := func(token string, mr markRequest) *httptest.ResponseRecorder {
+		return d.bearerDo("POST", "/api/marks", token, mr, nil)
+	}
+	if w := mark(viewer, markRequest{Verdict: verdictFalsePositive, IDs: []string{"r2"}}); w.Code != http.StatusForbidden {
+		t.Errorf("a viewer's token marked: %d", w.Code)
+	}
+	// r1 is marked real attack by the admin; the assistant says false
+	// positive.
+	if w := mark(secret, markRequest{Verdict: verdictFalsePositive, Note: "the search box", IDs: []string{"r1", "r2"}}); w.Code != 200 {
+		t.Fatalf("token marks: %d %s", w.Code, w.Body)
+	}
+	var h struct {
+		Verdict          string     `json:"verdict"`
+		AssistantVerdict string     `json:"assistant_verdict"`
+		History          []markLine `json:"history"`
+	}
+	hw := d.do("GET", "/api/marks/r1", nil, admin)
+	decode(t, hw, &h)
+	if len(h.History) == 0 {
+		t.Fatalf("history of r1: %d %s", hw.Code, hw.Body)
+	}
+	last := h.History[len(h.History)-1]
+	if h.Verdict != verdictRealAttack || h.AssistantVerdict != verdictFalsePositive || last.Via != "claude" || last.Token != st.ID || last.User != "ana" {
+		t.Errorf("history of r1: %+v", h)
+	}
+	if c := changes(t, d.cfg.StateDir); c[len(c)-1].Via != "claude" || c[len(c)-1].Records != 2 {
+		t.Errorf("log entry: %+v", c[len(c)-1])
+	}
+
+	// The list: the person's verdict, and the assistant's beside it.
+	var l list
+	decode(t, d.do("GET", "/api/alerts?kind=all&range=all", nil, admin), &l)
+	got := map[string]string{}
+	for _, r := range l.Rows {
+		got[r.ID] = r.Verdict + "/" + r.AssistantVerdict
+	}
+	if got["r1"] != "real_attack/false_positive" || got["r2"] != "not_reviewed/false_positive" || got["r3"] != "not_reviewed/" {
+		t.Errorf("list: %v", got)
+	}
+	decode(t, d.do("GET", "/api/alerts?kind=all&range=all&review=by_assistant", nil, admin), &l)
+	if l.Total != 2 {
+		t.Errorf("review=by_assistant: %d", l.Total)
+	}
+	decode(t, d.do("GET", "/api/alerts?kind=all&range=all&review=false_positive", nil, admin), &l)
+	if l.Total != 0 {
+		t.Errorf("review=false_positive counts the assistant's: %d", l.Total)
+	}
+	// Counts of people's reviews leave the assistant's marks out.
+	var o overview
+	decode(t, d.do("GET", "/api/overview?range=all", nil, admin), &o)
+	if o.FalsePositives != 0 || o.ByAssistant != 2 || o.NotReviewed != 2 {
+		t.Errorf("overview: %d false positives, %d by the assistant, %d not reviewed", o.FalsePositives, o.ByAssistant, o.NotReviewed)
+	}
+	var ap appsPage
+	decode(t, d.do("GET", "/api/applications?range=all", nil, admin), &ap)
+	for _, a := range ap.Applications {
+		if a.FalsePositives != 0 {
+			t.Errorf("application %s: %d false positives", a.Name, a.FalsePositives)
+		}
+	}
+	// The preview: r1 is still the person's real attack; the assistant's
+	// false positive is counted apart.
+	if w := d.postJSON("/api/changes", changeRequest{Action: "add", Object: "app:csic-shop", Change: &pendingChange{Kind: kindRuleOff, Rule: 942100, Reason: "x"}}, admin); w.Code != 200 {
+		t.Fatal(w.Body)
+	}
+	var p preview
+	decode(t, d.do("GET", "/api/changes/preview?object=app:csic-shop", nil, admin), &p)
+	if p.AlertsRemoved != 1 || p.RealAttacks != 1 || p.FalsePositives != 0 || p.ByAssistant[verdictFalsePositive] != 1 || p.Examples[0].AssistantVerdict != verdictFalsePositive {
+		t.Errorf("preview: %+v", p)
+	}
+
+	// What a token may not do.
+	ip := d.srv.store.byID["r2"].ip
+	for _, tc := range []struct {
+		mr   markRequest
+		code int
+	}{
+		{markRequest{Confirm: true, IDs: []string{"r2"}}, http.StatusForbidden},
+		{markRequest{Verdict: verdictExpected, IDs: make([]string, maxTokenMarkRecords+1)}, http.StatusBadRequest},
+		{markRequest{Verdict: verdictExpected, Filter: ptr("kind=all&range=all&ip=" + ip)}, http.StatusBadRequest},
+	} {
+		if w := mark(secret, tc.mr); w.Code != tc.code {
+			t.Errorf("%+v: %d %s", tc.mr, w.Code, w.Body)
+		}
+	}
+	// A person can't confirm what the assistant didn't mark.
+	if w := d.postJSON("/api/marks", markRequest{Confirm: true, IDs: []string{"r3"}}, admin); w.Code != http.StatusBadRequest || !strings.Contains(w.Body.String(), "no mark of the assistant") {
+		t.Errorf("confirm without a mark: %d %s", w.Code, w.Body)
+	}
+	// A pseudonym in the filter names the client (every record's): r2, r3
+	// and r4, which no person marked.
+	var ma markAnswer
+	w := mark(secret, markRequest{Verdict: verdictUndetermined, Filter: ptr("kind=all&range=all&review=not_reviewed&ip=" + d.srv.pseudo.of(ip))})
+	decode(t, w, &ma)
+	if w.Code != 200 || ma.Marked != 3 {
+		t.Errorf("filter with a pseudonym: %d %s", w.Code, w.Body)
+	}
+	if v := d.srv.marks.assistantVerdict("r2"); v != verdictUndetermined {
+		t.Errorf("r2 after the filter: %q", v)
+	}
+
+	// A person confirms: the assistant's verdict becomes theirs.
+	if w := d.postJSON("/api/marks", markRequest{Confirm: true, Verdict: verdictExpected, IDs: []string{"r2"}}, admin); w.Code != http.StatusBadRequest {
+		t.Errorf("confirm with a verdict: %d", w.Code)
+	}
+	if w := d.postJSON("/api/marks", markRequest{Confirm: true, IDs: []string{"r2"}}, admin); w.Code != 200 {
+		t.Fatalf("confirm: %d %s", w.Code, w.Body)
+	}
+	if v, a := d.srv.marks.verdict("r2"), d.srv.marks.assistantVerdict("r2"); v != verdictUndetermined || a != "" {
+		t.Errorf("r2 confirmed: %q %q", v, a)
+	}
+	if c := changes(t, d.cfg.StateDir); !c[len(c)-1].Confirm || c[len(c)-1].After[verdictUndetermined] != 1 || c[len(c)-1].Via != "" {
+		t.Errorf("confirm's log entry: %+v", c[len(c)-1])
+	}
+	// A person's other verdict replaces the assistant's.
+	d.postJSON("/api/marks", markRequest{Verdict: verdictExpected, IDs: []string{"r1"}}, admin)
+	if a := d.srv.marks.assistantVerdict("r1"); a != "" {
+		t.Errorf("r1 replaced: %q", a)
+	}
+	// Every one the filter lists: r3 and r4.
+	byAssistant := markRequest{Confirm: true, Filter: ptr("kind=all&range=all&review=by_assistant")}
+	w = d.postJSON("/api/marks", byAssistant, admin)
+	decode(t, w, &ma)
+	if w.Code != 200 || ma.Marked != 2 || d.srv.marks.verdict("r3") != verdictUndetermined {
+		t.Errorf("confirm by the filter: %d %s", w.Code, w.Body)
+	}
+	if w := d.postJSON("/api/marks", byAssistant, admin); w.Code != http.StatusBadRequest {
+		t.Errorf("confirm when none waits: %d %s", w.Code, w.Body)
+	}
+
+	// 20 mark actions an hour.
+	d.srv.tokens.buckets[st.ID].marks.level = 0
+	d.srv.tokens.buckets[st.ID].marks.last = d.clock.now()
+	if w := mark(secret, markRequest{Verdict: verdictExpected, IDs: []string{"r2"}}); w.Code != http.StatusTooManyRequests || !strings.Contains(w.Body.String(), "20 mark actions an hour") {
+		t.Errorf("limit: %d %s", w.Code, w.Body)
 	}
 }
