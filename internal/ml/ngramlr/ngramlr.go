@@ -318,6 +318,14 @@ type entry struct {
 // value) once, the highest score, the later field at equal scores; and the
 // two side rules.
 func (m *Model) ScoreFields(fields []lorica.Field, opt ml.Options) ml.Result {
+	res, _ := m.ScoreFieldsTop(fields, opt)
+	return res
+}
+
+// ScoreFieldsTop is ScoreFields that also gives the normalised text of the
+// top entry, which Lorica's score files hold (top_value_C, its first 200
+// characters); tools/ml-check compares it.
+func (m *Model) ScoreFieldsTop(fields []lorica.Field, opt ml.Options) (ml.Result, string) {
 	var res ml.Result
 	s := m.scratch()
 	defer m.pool.Put(s)
@@ -378,7 +386,7 @@ func (m *Model) ScoreFields(fields []lorica.Field, opt ml.Options) ml.Result {
 		res.SetExplain(func() ([]ml.Gram, string) { return m.explain(loc, norm) })
 	}
 	res.Rules = m.sideRules(fields, skipped)
-	return res
+	return res, best.norm
 }
 
 // sideRules are path_rules.request_match and deser_rules.request_scan.

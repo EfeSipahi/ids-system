@@ -218,8 +218,9 @@ Rules for the work (from `CLAUDE.md` and earlier sessions): test runs use `-reco
 | 2. The module and the package | Done 17 December 2026 |
 | 3. The engine `ngram-logreg` | Done 17 December 2026 |
 | 4. Fields and rules | Done 17 December 2026 |
-| 5. Equality | Next |
-| 6–12 | Not started |
+| 5. Equality | Done 17 December 2026: 1,662,765 of 1,662,765 requests equal |
+| 6. Into the analysis | Next |
+| 7–12 | Not started |
 
 ## 15. Notes from the work
 
@@ -231,3 +232,17 @@ Rules for the work (from `CLAUDE.md` and earlier sessions): test runs use `-reco
    - A fake engine of another shape (a score from the number of headers, no single field) goes through the contract unchanged.
    - Fuzz tests of the splitter, the rules and `Score` ran 20 s each with no failure.
    - Speed, one goroutine on this machine: 114 µs per field vector, 280 µs per request vector (the prototype: 0.31 ms per request on the validation requests).
+2. Stage 5, 17 December 2026: `go run ./tools/ml-check -lorica ../ids-model -package models/lorica-6 -deser <scratch>/deser.jsonl.gz` gave PASS in 2 min 24 s on 4 cores. `tools/ml-export/rules_dump.py` wrote Lorica's deserialization answers first (96 s); its output holds values of the unlicensed sets and stays in a scratch folder.
+
+   | Part | Requests | Equal in every check |
+   | --- | --- | --- |
+   | Validation, field lists against `val-scores` (score, top location, top value, path rule, deserialization rule) | 30,000 | 30,000 |
+   | Injected test, field lists; rates against `eval/manifest.json` (false alarms 0.0039, detection 0.9925, swap false alarms 0.0036, path rule 0.0000 / 0.0000 / 0.0025: all six equal) | 30,000 | 30,000 |
+   | CSIC 2010, whole requests: the IDS's split against Lorica's fields, then score, top location, path rule, deserialization rule | 97,065 | 97,065 |
+   | SR-BH 2020 | 907,813 | 907,813 |
+   | ECML/PKDD 2007 | 50,116 | 50,116 |
+   | ModSecurity logs | 61,036 | 61,036 |
+   | ModSec-WP | 27,686 | 27,686 |
+   | ATRDF (13,921 deserialization alarms among them) | 459,049 | 459,049 |
+
+   No request of the six sets decodes differently alone than with the request's encoding, so none was counted apart (section 3, item 10). The pass of decision plan section 13, item 3 holds: every score within 1e-6, the same top field, the same rule hits, none on the other side of the threshold.
