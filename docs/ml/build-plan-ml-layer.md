@@ -72,11 +72,11 @@ Found in Lorica's code, beyond the decision plan:
 | Package or folder | What | Stage |
 | --- | --- | --- |
 | `internal/ml` | The contract (section 5.1 of the decision plan), the engine registry, packages: reading `model.json`, the SHA-256 check, the request vectors; the layer: main model, try model, mode, budget, exceptions, threshold | 2, 6 |
-| `internal/ml/pytext` | Python's text functions: `str.lower` with final sigma, white space, `strip`, `urllib.parse.unquote` with "replace", `unquote_to_bytes`, `html.unescape`, UTF-8-else-Latin-1, length in code points; generated tables | 3 |
-| `internal/ml/ngramlr` | The engine `ngram-logreg`: normalisation versions (3 only), base64 text, hashing, score, explanation, its own vectors | 3 |
-| `internal/ml/fields` | Lorica's splitter on `httpmodel.Received`: `body_kind`, a JSON reader with Python's rules, `urlsplit`, the order of fields | 4 |
+| `internal/ml/pytext` | Python's text functions: `str.lower` with final sigma, white space, `strip`, `urllib.parse.unquote` with "replace", `unquote_to_bytes`, `html.unescape`, UTF-8-else-Latin-1, length in code points; generated tables; `testdata/cases.jsonl` (5,050 cases from Python) | 3 |
+| `internal/ml/lorica` | What Lorica's engine and rules share: the normalisation (versions 2 and 3), the base64 text, the minimum length; the splitter on `httpmodel.Received` (`body_kind`, a JSON reader with Python's rules, `urlsplit`, the order of fields); `testdata/split_cases.jsonl.gz` (8,279 cases from Lorica's `Splitter` and `json.dumps`). It was named `fields` in the first version of this plan; the rules need the normalisation too, so one package holds both | 3, 4 |
+| `internal/ml/ngramlr` | The engine `ngram-logreg`: settings, hashing, score, explanation, its own field and rule vectors | 3 |
 | `internal/ml/rules` | The sensitive-path rule (patterns from the package) and the deserialization rule (pickle, Java, .NET, PHP, node) | 4 |
-| `tools/ml-export` | Python, run with Lorica's venv and `-I`: `export.py` writes the package; `gen_tables.py` writes the generated Go files; `rules_dump.py` writes the two rules' answers for a whole set | 2–5 |
+| `tools/ml-export` | Python, run with Lorica's venv and `-I`: `export.py` writes the package; `gen_tables.py` writes the generated Go files and the `pytext` cases; `gen_split_cases.py` writes the splitter cases; `rules_dump.py` writes the two rules' answers for a whole set | 2–5 |
 | `tools/ml-check` | Go: the equality check of stage 5 on Lorica's data | 5 |
 | `models/lorica-6/` | The package, committed (ML9, ML10) | 2 |
 
@@ -92,6 +92,7 @@ The user asked not to be asked (status line). These follow the recommendations; 
 4. `engine.model` in every request record is only the model's name and version (`lorica 6`); the start record gets an `ml` section with the model's facts. This keeps request records small.
 5. An ML exception always skips its field; the decision plan's example had `"skip": true`, which is left out as it can't be anything else.
 6. A masked explanation is `"masked": true` with no `grams` and `"excerpt": "[masked]"`, so `grams` is always a list when present.
+7. The request vectors, which hold whole requests and are committed with the package, come only from the three test sets whose licences allow it: SR-BH 2020 (CC0), the 30-day ModSecurity logs and ModSec-WP (both CC-BY-4.0, credited in `model.json`'s `licences`). CSIC 2010 and ECML/PKDD 2007 have no licence and ATRDF is for local use only (Lorica's `data/raw/DATASETS.md`); the repository is public, so a push would have published them. Stage 5 still compares all six sets in full, on this machine only.
 
 ## 6. Formats
 
@@ -159,8 +160,8 @@ The preview of `ml_threshold`: for 1 hour, 24 hours and 7 days, how many request
 1. `tools/ml-export/export.py LORICA OUT`:
    - checks `model.joblib` against Lorica's `manifest.json` before loading it;
    - writes `weights.f32` (the coefficients as float32, little-endian), `path-rules.json` (`path_rules.PATTERNS` and `RULE_VERSION`), `model.json` (decision plan 6.5 with section 6 here), and `vectors.jsonl.gz`;
-   - vectors: kind `norm` (value, normalised text, passes, base64 text), kind `field` (location, value, score), kind `request` (the bytes of method, target, headers and body; Python's fields; score, top field, path rule, deserialization rule), kind `rule` (value; path answer; deserialization answer).
-   - Fields are chosen to cover each row of section 3 and each location; requests come from the six test sets, only those whose every part decodes the same alone as with the request's encoding (section 3, item 10).
+   - vectors: kind `field` (location, value, normalised text, passes, base64 text, score), kind `request` (the bytes of method, target, headers and body; Python's fields; score, top field, path rule, deserialization rule), kind `rule` (value; path answer; deserialization answer), and one `about` line (Python, Lorica commit, seed, counts).
+   - Fields are chosen to cover each row of section 3 and each location; requests come from the licensed test sets (section 5, item 7), only those whose every part decodes the same alone as with the request's encoding (section 3, item 10).
 2. `internal/ml`: `Manifest`, `Open(dir) (*Package, error)`, `Register(Engine)`, the request-vector check (every engine must reproduce them through `Model.Score`); engine-specific vectors are checked by the engine's `Load`.
 3. Tests: a fake engine of another shape (a request score with no single field) through the contract; a package with a wrong SHA-256, an unknown engine, an unknown setting, a failing vector: each refused with its message (decision plan section 9).
 
@@ -174,7 +175,7 @@ The preview of `ml_threshold`: for 1 hour, 24 hours and 7 days, how many request
 
 ## 9. Stage 4: fields and rules
 
-1. `fields.Split(rec *httpmodel.Received) []Field` per decision plan section 7 and section 3 here, with a depth limit on JSON (deeper than 512 is `body-raw`) as Python would fail there.
+1. `lorica.Split(rec *httpmodel.Received) []Field` per decision plan section 7 and section 3 here, with a depth limit on JSON (deeper than 512 is `body-raw`) as Python would fail there.
 2. `rules.Path` from `path-rules.json` (normalised with version 2, section 3, item 1); RE2 patterns, Python's `$` checked against the vectors.
 3. `rules.Deser` per section 3, items 6–8, with the pickle opcode table generated.
 4. The engine's `Score`: split, skip by `Options.Skip`, score distinct entries in order until the budget, the side rules on every field, the result.
@@ -214,7 +215,19 @@ Rules for the work (from `CLAUDE.md` and earlier sessions): test runs use `-reco
 | Stage | State |
 | --- | --- |
 | 1. The plans | Done 17 December 2026 |
-| 2. The module and the package | Next |
-| 3–12 | Not started |
+| 2. The module and the package | Done 17 December 2026 |
+| 3. The engine `ngram-logreg` | Done 17 December 2026 |
+| 4. Fields and rules | Done 17 December 2026 |
+| 5. Equality | Next |
+| 6–12 | Not started |
 
 ## 15. Notes from the work
+
+1. Stages 2 to 4, 17 December 2026. Stages 3 and 4 were built together, as the request vectors need the splitter, the rules and the engine at once. Results:
+   - `ml.Open("models/lorica-6")` passes: every file against its SHA-256, 3,689 of 3,689 field vectors (normalised text, passes, base64 text and score within 1e-6), 1,058 of 1,058 rule vectors (65 path, 993 deserialization) and 1,381 of 1,381 request vectors (score, top field, 70 path-rule and 7 deserialization hits). It takes about 0.5 s, once per process.
+   - Before the licensed-sets change (section 5, item 7) the same code passed all 1,142 request vectors of the six sets, ATRDF's JSON requests included.
+   - `pytext`: 5,050 of 5,050 cases equal to Python. The splitter: 8,279 of 8,279 cases equal to Lorica's `Splitter` and `json.dumps` (3,261 requests, 3,000 of them random mixes, with the edge cases of JSON numbers and keys, Referers that `urlsplit` refuses, cookies and content types; 5,018 floats).
+   - Refusals tested: a wrong SHA-256, an unknown engine, an unknown field in `model.json`, an unknown setting, normalisation 2, feature version 1, header option A, another hash size or location list, a cut that does not add up, a failing request vector, a file outside the folder, no vectors, a bad histogram, a bad name. A weight changed by 0.5 on the column of "e" is caught by 2,434 of 3,689 field vectors.
+   - A fake engine of another shape (a score from the number of headers, no single field) goes through the contract unchanged.
+   - Fuzz tests of the splitter, the rules and `Score` ran 20 s each with no failure.
+   - Speed, one goroutine on this machine: 114 µs per field vector, 280 µs per request vector (the prototype: 0.31 ms per request on the validation requests).

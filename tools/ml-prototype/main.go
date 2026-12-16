@@ -4,7 +4,6 @@
 package main
 
 import (
-	"runtime/pprof"
 	"bufio"
 	"encoding/binary"
 	"encoding/json"
@@ -12,6 +11,7 @@ import (
 	"math"
 	"math/bits"
 	"os"
+	"runtime/pprof"
 	"slices"
 	"sort"
 	"strings"
