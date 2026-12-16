@@ -1,0 +1,98 @@
+{
+ "version": 1,
+ "normalisation": 2,
+ "patterns": [
+  {
+   "name": "dotenv",
+   "pattern": "(?:^|/)\\.env(?:[._~-][^/]*)?(?:$|[;?#])"
+  },
+  {
+   "name": "vcs",
+   "pattern": "(?:^|/)\\.(?:git|svn|hg|bzr|cvs)(?:/|(?:$|[;?#]))"
+  },
+  {
+   "name": "git-credentials",
+   "pattern": "(?:^|/)\\.git-credentials(?:$|[;?#])"
+  },
+  {
+   "name": "ds-store",
+   "pattern": "(?:^|/)\\.ds_store(?:$|[;?#])"
+  },
+  {
+   "name": "htaccess",
+   "pattern": "(?:^|/)\\.ht(?:access|passwd)(?:$|[;?#])"
+  },
+  {
+   "name": "home-dotfolders",
+   "pattern": "(?:^|/)\\.(?:aws|ssh|docker|kube|gnupg|azure|config/gcloud)(?:/|(?:$|[;?#]))"
+  },
+  {
+   "name": "home-dotfiles",
+   "pattern": "(?:^|/)\\.(?:npmrc|pypirc|netrc|pgpass|bash_history|zsh_history|mysql_history|psql_history|history|s3cfg|boto|dockercfg)(?:$|[;?#])"
+  },
+  {
+   "name": "ssh-keys",
+   "pattern": "(?:^|/)id_(?:rsa|dsa|ecdsa|ed25519)(?:\\.pub)?(?:$|[;?#])"
+  },
+  {
+   "name": "wp-config",
+   "pattern": "(?:^|/)wp-config\\.php"
+  },
+  {
+   "name": "config-backup",
+   "pattern": "(?:^|/)[^/]*\\.(?:php|inc|ini|conf|cfg|config|ya?ml|json|xml|asp|aspx|jsp)(?:\\.(?:bak|old|orig|save|swp|swo|tmp|backup|dist|copy)|~)(?:$|[;?#])"
+  },
+  {
+   "name": "backup-file",
+   "pattern": "(?:^|/)[^/]+\\.(?:bak|old|orig|swp|swo)(?:$|[;?#])"
+  },
+  {
+   "name": "db-dump",
+   "pattern": "(?:^|/)[^/]*\\.(?:sql|sql\\.gz|sql\\.zip|sql\\.bz2|sqlite|sqlite3|mdb)(?:$|[;?#])"
+  },
+  {
+   "name": "site-archive",
+   "pattern": "(?:^|/)(?:backup|backups|dump|db|database|site|www|html|htdocs|public_html)\\.(?:zip|tar|tar\\.gz|tgz|rar|7z|gz)(?:$|[;?#])"
+  },
+  {
+   "name": "server-status",
+   "pattern": "(?:^|/)server-(?:status|info)(?:$|[;?#])"
+  },
+  {
+   "name": "phpinfo",
+   "pattern": "(?:^|/)php_?info\\.php(?:$|[;?#])"
+  },
+  {
+   "name": "web-config",
+   "pattern": "(?:^|/)web\\.config(?:$|[;?#])"
+  },
+  {
+   "name": "ide-config",
+   "pattern": "(?:^|/)(?:\\.idea|\\.vscode)(?:/|(?:$|[;?#]))"
+  },
+  {
+   "name": "sftp-config",
+   "pattern": "(?:^|/)sftp-config\\.json(?:$|[;?#])"
+  },
+  {
+   "name": "ci-config",
+   "pattern": "(?:^|/)(?:docker-compose|\\.travis|\\.gitlab-ci|\\.circleci/config)\\.ya?ml(?:$|[;?#])"
+  },
+  {
+   "name": "log-file",
+   "pattern": "(?:^|/)(?:error_log|error\\.log|debug\\.log|access\\.log|access_log)(?:$|[;?#])"
+  },
+  {
+   "name": "spring-actuator",
+   "pattern": "(?:^|/)actuator/(?:env|heapdump|configprops|mappings|trace|httptrace|loggers|threaddump|jolokia|beans|gateway/routes)(?:$|[;?#])"
+  },
+  {
+   "name": "heapdump",
+   "pattern": "(?:^|/)(?:heapdump|jolokia)(?:/|(?:$|[;?#]))"
+  },
+  {
+   "name": "phpunit-rce",
+   "pattern": "(?:^|/)vendor/phpunit/"
+  }
+ ]
+}

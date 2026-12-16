@@ -1,0 +1,107 @@
+{
+  "name": "lorica",
+  "version": "6",
+  "engine": "ngram-logreg",
+  "source": {
+    "project": "Lorica",
+    "model": "baseline-v6",
+    "joblib_sha256": "9656e95e3c69aa37fa58b094dfa74fb2f7e6b5b107837fa3db54b023006c5874",
+    "lorica_commit": "01113ca7f92a1472c3222762ec125faa12cec7ad",
+    "exported_with": "tools/ml-export/export.py"
+  },
+  "files": {
+    "weights.f32": "sha256:c3ca035391f3227d7c4954001494549434f766cace6af4055991f8bcdeadb3ed",
+    "path-rules.json": "sha256:d00ae606b524321c5c7301c6cb667f02847659a9c817304f318bec96b34e8981",
+    "vectors.jsonl.gz": "sha256:36c47b397796b8424257ac0299840bc577103abc22a6db8d4678c71ec21116f6"
+  },
+  "settings": {
+    "weights": {
+      "count": 1048591,
+      "bias": -3.2161062143137618
+    },
+    "feature_version": 2,
+    "normalisation": 3,
+    "hash_columns": 1048576,
+    "ngrams": [
+      1,
+      5
+    ],
+    "max_chars": 2048,
+    "head": 1536,
+    "tail": 512,
+    "min_chars": 3,
+    "base64": true,
+    "header_option": "C",
+    "locations": [
+      "body-form",
+      "body-json",
+      "body-raw",
+      "cookie",
+      "header",
+      "path",
+      "query",
+      "referer",
+      "referer-host",
+      "referer-path",
+      "referer-query"
+    ]
+  },
+  "threshold": 1.2164098837086992,
+  "histogram": {
+    "from": -4,
+    "to": 6,
+    "width": 0.25
+  },
+  "rules": {
+    "path": {
+      "version": 1,
+      "file": "path-rules.json"
+    },
+    "deser": {
+      "version": 1
+    }
+  },
+  "data": "Normal traffic of 692 sites from open-appsec (531 for training, 80 for the threshold, 81 unseen for the test); attack values of six sources (HttpParams, GoTestWAF, SecLists, PayloadsAllTheThings, modsec-learn, Lorica's own), injected into normal requests.",
+  "licences": [
+    [
+      "open-appsec",
+      "Apache-2.0 / mostly MIT"
+    ],
+    [
+      "HttpParams",
+      "MIT"
+    ],
+    [
+      "GoTestWAF",
+      "MIT"
+    ],
+    [
+      "SecLists",
+      "MIT"
+    ],
+    [
+      "PayloadsAllTheThings",
+      "MIT"
+    ],
+    [
+      "modsec-learn",
+      "none"
+    ],
+    [
+      "SR-BH 2020 (request vectors only)",
+      "CC0-1.0"
+    ],
+    [
+      "30-day ModSecurity logs, Zenodo 17178461 (request vectors only)",
+      "CC-BY-4.0"
+    ],
+    [
+      "ModSec-WP, Zenodo 21872151 (request vectors only)",
+      "CC-BY-4.0"
+    ]
+  ],
+  "results": {
+    "validation": "98.8 % of attacks found, 1.85 % false alarms",
+    "injected_test": "99.2 % of attacks found, 1.65 % false alarms on 81 unseen sites"
+  }
+}
