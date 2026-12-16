@@ -31,11 +31,11 @@ Document role: Primary reference for current architecture decisions, implementat
 | Phase 1 | Detect SQLi, XSS carried in HTTP requests, and path traversal attempts; no automatic blocking |
 | Product architecture | Go core; ML development in Python; integration with an existing TLS reverse proxy; rule, ML, and application-profile layers |
 | Rule engine | Our own Go SecLang engine; CRS 4.30.0; all request rule groups, paranoia level 1 to 4 by configuration, default 1 (M19 and M20 as amended on 12 October 2026) |
-| Existing implementation | Python data preparation and feature extraction, a trained Random Forest pilot, and test reports. In Go: the rule layer, which runs every CRS request rule file at levels 1 to 4 on offline requests through the `ids-offline` command; all 5,072 convertible CRS request tests pass (sections 11.9–11.20). Records and alerts written by `ids-offline`, and the read-only `ids-dashboard` behind a login over HTTPS (section 11.23). Hand-written application profiles with per-application rule exceptions and levels, and the CSIC shop's profile (section 11.26). Live traffic through Caddy: the copier module `ids_copy` and `ids-live`, which analyses the copies as `ids-offline` analyses files, measured in a lab (section 11.28). A test tab in the dashboard that analyses a request the user writes (section 11.30). Marks on alerts, users with roles (viewer, analyst, admin) and a change log in the dashboard (section 11.32) |
-| Not yet implemented | The Nginx input, the response rules, the Go feature extractor and ONNX model, the decision mechanism, webhook and syslog alerts, learned profiles |
+| Existing implementation | In the separate Lorica project (Python): the ML model `baseline-v6`, final since 12 December 2026 and not yet in the IDS (`context.md` section 2.6); the Random Forest pilot of section 2 is archived there. In Go: the rule layer, which runs every CRS request rule file at levels 1 to 4 on offline requests through the `ids-offline` command; all 5,072 convertible CRS request tests pass (sections 11.9–11.20). Records and alerts written by `ids-offline`, and the read-only `ids-dashboard` behind a login over HTTPS (section 11.23). Hand-written application profiles with per-application rule exceptions and levels, and the CSIC shop's profile (section 11.26). Live traffic through Caddy: the copier module `ids_copy` and `ids-live`, which analyses the copies as `ids-offline` analyses files, measured in a lab (section 11.28). A test tab in the dashboard that analyses a request the user writes (section 11.30). Marks on alerts, users with roles (viewer, analyst, admin) and a change log in the dashboard (section 11.32) |
+| Not yet implemented | The Nginx input; the ML layer and the first decision mechanism (planned: [docs/ml/development-plan-ml-layer.md](ml/development-plan-ml-layer.md), ML1–ML12); learned profiles; prevention (K4) |
 | Approved decision count | M01–M21: 21 decisions; implementation status is tracked separately |
 | Open topics | A01–A11: 11 main topics, each potentially containing multiple subdecisions. Three ideas from the user, I1–I3: [section 6.15](#fikirler) |
-| Next step | The response rules (K8), decisions B1–B11 approved on 7 December 2026 (section 11.49), following [docs/engine/development-plan-response-rules.md](engine/development-plan-response-rules.md). After them, the user's choice among: turning a false positive into an exception with a preview and a history, settings pages, more views, or alerts by webhook and syslog; each with its decisions first. Installing the IDS, the first part of the user's idea I3 (Z1–Z11), was decided and done on 7 December 2026 (sections 11.47 and 11.48), following [docs/install/development-plan-install.md](install/development-plan-install.md). Marking alerts, users with roles and a change log (G1–G6) were built on 20 November 2026 (sections 11.31 and 11.32), following [docs/dashboard/development-plan-marks-users.md](dashboard/development-plan-marks-users.md). The request test tab (S1–S4) was built the same day (sections 11.29 and 11.30). Then the response rules (K8) and alerts by webhook and syslog, which need their own decisions. `ids-offline` keeps its name (decided 19 November 2026). Live traffic through Caddy (A01, A08) was decided on 26 October 2026 (section 11.27), built on 18 November and closed on 19 November 2026 (section 11.28), following [docs/live/development-plan-proxy.md](live/development-plan-proxy.md) |
+| Next step | The ML layer: decisions ML1–ML12 approved on 17 December 2026 (section 11.55), following [docs/ml/development-plan-ml-layer.md](ml/development-plan-ml-layer.md); its stage 2, the module, is next |
 
 **For the next agent:** First verify the current status in this document against the relevant files. Then continue from the first unfinished step in section 7.4. The user wants numbered discussions, one decision at a time; do not finalize other proposals or begin application implementation without approval.
 
@@ -52,6 +52,8 @@ Document role: Primary reference for current architecture decisions, implementat
 
 <a id="mevcut"></a>
 ## 2. Verified existing work
+
+Since 17 December 2026: this section describes the Random Forest pilot as it was in September and October 2026. The ML work went on in the Lorica project to the model `baseline-v6`, final on 12 December 2026; `context.md` section 2.6 summarises it, and [docs/ml/development-plan-ml-layer.md](ml/development-plan-ml-layer.md) moves it into the IDS (section 11.55).
 
 This section is based on reading existing files. While editing this document, we did not load or run the model, retrain it, or rerun application tests.
 
@@ -473,7 +475,7 @@ This language split alone does not guarantee speed. End-to-end time, including f
 <a id="m13"></a>
 ### 5.13. M13 — Shared feature extraction for training and live use
 
-**Implementation / verification status:** The current extractor is Python; migration to Go has not happened.
+**Implementation / verification status:** The current extractor is Python; migration to Go has not happened. Revised on 17 December 2026 (ML1, section 11.55): Python stays the reference that trains, and the Go engine follows it, held to it by the test vectors each model package carries; the Go extractor does not make the training table.
 
 **Scope and open boundaries:** Training and live calculations will be identical; feature contract and version remain open.
 
@@ -492,7 +494,7 @@ During migration to Go, features from the same requests will be compared with th
 <a id="m14"></a>
 ### 5.14. M14 — Run the model from Go
 
-**Implementation / verification status:** Architectural direction approved; candidate binding and pipeline conversion not verified.
+**Implementation / verification status:** Architectural direction approved; candidate binding and pipeline conversion not verified. Revised on 17 December 2026 (ML1, section 11.55): a model runs as a package in a Go engine inside the IDS, and the programs stay static; ONNX Runtime becomes one possible later engine for a new kind of model, not the way every model runs.
 
 **Scope and open boundaries:** ONNX Runtime is the chosen direction; yalue/onnxruntime_go is not a finalized dependency.
 
@@ -769,7 +771,7 @@ This decision does not select worker counts, parallel execution of all layers, o
 <a id="a05"></a>
 ### 6.5. A05 — ML approach and the role of anomaly detection
 
-**Status:** Open.
+**Status:** Partly decided on 17 December 2026 (ML2, section 11.55): the product's first model is Lorica's main system, `baseline-v6` (a supervised logistic regression per field) with its sensitive-path and deserialization rules. Anomaly detection and learned profiles stay open.
 
 **Known / approved basis:** The current pilot is a supervised Random Forest; the final model is not selected. Automatic profile learning from traffic is a different question from an unsupervised model approach.
 
@@ -782,7 +784,7 @@ This decision does not select worker counts, parallel execution of all layers, o
 <a id="a06"></a>
 ### 6.6. A06 — Score combination and alert policy
 
-**Status:** Open.
+**Status:** Partly decided on 17 December 2026 (ML3, ML5, ML8, section 11.55): either layer makes an alert; every record says which layers found something (`found_by`); ML has a mode per application (`off`, `monitor`, `alert`; `monitor` by default), the model's threshold or an application's own, and exceptions per field. A combined score waits for labelled data (A07).
 
 **Known / approved basis:** M10: layer scores will be evaluated by the decision mechanism; direct averaging, weights, and thresholds have not been selected.
 
@@ -834,7 +836,7 @@ This decision does not select worker counts, parallel execution of all layers, o
 <a id="a10"></a>
 ### 6.10. A10 — Feature contract and ONNX migration
 
-**Status:** Open.
+**Status:** Partly decided on 17 December 2026 (ML1, ML9, section 11.55): a model is a package (`model.json`, its files, test vectors made in Python) run by a Go engine; the package's manifest is the feature contract; the first engine is `ngram-logreg`. ONNX is not used now.
 
 **Known / approved basis:** M12–M14 approve shared Go feature extraction, Python training, and the ONNX Runtime direction; the binding library is a candidate and compatibility is unverified.
 
@@ -1671,6 +1673,23 @@ All five stages of [docs/dashboard/development-plan-marks-users.md](dashboard/de
 **Checks:** every route as no login, viewer, analyst and admin; the last admin, sessions ending, the shared wait; two writers of `users.json` at once (the test catches a lost change without the lock); one log entry per action; no password in any state file; marks by IDs and filter, after a restart and after rotation; 10,000 records marked in 27 ms, 10,001 refused; `FuzzStoreReadsAnyFile` also reads marks; four browser rounds as each role, light and dark, with two layout defects fixed; the records folder unchanged.
 
 **Next in the order:** the user's choice: a false positive turned into an exception (with a preview and a history), settings pages, more views, or the response rules (K8) and alerts by webhook and syslog.
+
+### 11.55. The ML layer: Lorica's v6 model as a module — 17 December 2026
+
+The user pointed out that the ML model was finished in the Lorica project but not in the IDS, had the out-of-date ML information in `context.md` corrected (its new section 2.6), and asked for the plan: [docs/ml/development-plan-ml-layer.md](ml/development-plan-ml-layer.md). Before the decisions it measured, on this machine: a Go prototype gives Python's scores exactly on 20,000 validation fields, at a median of 0.18 ms per request; CRS and the model on the same 97,065 CSIC and 27,686 ModSec-WP requests; what CRS finds of Lorica's two rules; and where Go's text functions differ from Python's. The user approved ML1–ML12 the same day, all A as recommended; ML1 was reworded first, on the user's point that the model will change in the future, so the layer should be a module.
+
+1. ML1: the ML layer is a module with a fixed contract; a model is a package (`model.json`, its files, test vectors made in Python) chosen in the policy by name and version, run by an engine written in Go; the first engine is `ngram-logreg`. M13 and M14 are revised (sections 5.13 and 5.14).
+2. ML2: Lorica's main system comes in: the model with its sensitive-path and deserialization rules, the rules inside the v6 package.
+3. ML3: either layer makes an alert; `found_by` on every record; an ML mode per application (`off`, `monitor`, `alert`), `monitor` by default.
+4. ML4: an ML finding also makes a record; the `ml` section on every record; a histogram of all requests' ML scores per application in `counts`.
+5. ML5: the model's threshold, and an application's own through the change path with a preview from the histograms.
+6. ML6: a record keeps the score, the field, the 8 strongest n-grams and a 200-byte excerpt, masked at secret places.
+7. ML7: a budget of 262,144 scored characters per request; past it, partly inspected.
+8. ML8: ML exceptions per application that skip a field.
+9. ML9: `tools/ml-export` writes the committed package `models/lorica-6/`; the IDS never reads a pickle.
+10. ML10: the model is committed and shipped (Lorica and v6 are the user's own). Before any public release the user wants a warning: the training data includes modsec-learn's 19,623 values, published without a licence (`context.md` section 4, item 12; the plan's note 1).
+11. ML11: ML on the dashboard's existing pages and a new Model page.
+12. ML12: a second model in `try` mode beside the running one, compared on the Model page before a switch.
 
 ### 11.54. The MCP server, part 2: everything a person does — 10 December 2026
 

@@ -60,6 +60,12 @@ The documents of this repository, by section. Start with [context.md](../context
 | [development-plan-mcp-2.md](mcp/development-plan-mcp-2.md) | Part 2 of the MCP plan: every job a person does on the dashboard through `ids-mcp`, except applying and access control (MA1–MA9) |
 | [mcp-server.md](mcp/mcp-server.md) | The guide to `ids-mcp`: what the assistant can do and see, making a token, adding it to Claude Code, its flags, limits and errors |
 
+## ML layer: [ml/](ml/)
+
+| Document | What it is |
+| --- | --- |
+| [development-plan-ml-layer.md](ml/development-plan-ml-layer.md) | The plan for moving Lorica's `baseline-v6` model into the IDS, and the first decision mechanism (ML1–ML12); ML1 decided 17 December 2026, the rest waiting |
+
 ## Dashboard: [dashboard/](dashboard/)
 
 | Document | What it is |
