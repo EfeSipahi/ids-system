@@ -3,7 +3,7 @@
 Read these first, in this order:
 
 1. [context.md](context.md): what exists, what doesn't, the order of work, and the rules for working here (section 4).
-2. [docs/live/development-plan-proxy.md](docs/live/development-plan-proxy.md): the current step, live traffic through Caddy. Its progress table says which stage is next.
+2. [docs/ml/build-plan-ml-layer.md](docs/ml/build-plan-ml-layer.md): the current step, the ML layer (Lorica's v6 model in the IDS), built from the decisions of [docs/ml/development-plan-ml-layer.md](docs/ml/development-plan-ml-layer.md). Its progress table (section 14) says which stage is next.
 3. [docs/ids-system-plan-phaze1.md](docs/ids-system-plan-phaze1.md): the main plan, for the architecture and the history of decisions (section 11).
 
 Check the status against the code and `git log` before relying on it.

@@ -64,7 +64,8 @@ The documents of this repository, by section. Start with [context.md](../context
 
 | Document | What it is |
 | --- | --- |
-| [development-plan-ml-layer.md](ml/development-plan-ml-layer.md) | The plan for moving Lorica's `baseline-v6` model into the IDS, and the first decision mechanism (ML1–ML12); ML1 decided 17 December 2026, the rest waiting |
+| [development-plan-ml-layer.md](ml/development-plan-ml-layer.md) | The plan for moving Lorica's `baseline-v6` model into the IDS, and the first decision mechanism (ML1–ML12); all decided 17 December 2026 |
+| [build-plan-ml-layer.md](ml/build-plan-ml-layer.md) | How the ML layer is built, stage by stage, with the port details checked against Python; stages 2–12 |
 
 ## Dashboard: [dashboard/](dashboard/)
 
