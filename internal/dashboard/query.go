@@ -134,6 +134,9 @@ type overview struct {
 	// FalsePositives counts the records of the period marked false
 	// positive.
 	FalsePositives int `json:"false_positives"`
+	// ML is the ML layer's part (ml_pages.go), left out when neither the
+	// newest run nor a record of the period has one.
+	ML *overviewML `json:"ml,omitempty"`
 }
 
 // missedCount is the not-analysed total of one source and reason.
@@ -264,11 +267,17 @@ func (s *store) overviewFor(r timeRange, app string) overview {
 		}
 	}
 	rules, groupCounts, locations, ips := map[int]int{}, map[string]int{}, map[string]int{}, map[string]int{}
+	mlo := &overviewML{Monitor: []item{}}
+	mlSeen := false
 	for _, e := range s.entries {
 		if !r.contains(e.time) || app != "" && !sameApp(e.app, app) {
 			continue
 		}
 		o.Recorded++
+		if e.ml != nil {
+			mlSeen = true
+			mlo.add(e)
+		}
 		b := slot(e.time)
 		if b != nil {
 			b.Records++
@@ -312,6 +321,10 @@ func (s *store) overviewFor(r timeRange, app string) overview {
 	o.Rules = topInts(rules)
 	if st, ok := s.latestRun(); ok {
 		o.Profiled = len(st.Applications) > 0
+		if st.ML != nil {
+			mlo.Model = st.ML.Model
+			mlSeen = true
+		}
 		msgs := map[string]string{}
 		for _, rule := range s.rules[st.Run] {
 			msgs[strconv.Itoa(rule.ID)] = rule.Msg
@@ -319,6 +332,10 @@ func (s *store) overviewFor(r timeRange, app string) overview {
 		for i := range o.Rules {
 			o.Rules[i].Msg = msgs[o.Rules[i].Key]
 		}
+	}
+	if mlSeen {
+		mlo.sortMonitor()
+		o.ML = mlo
 	}
 	o.Groups = top(groupCounts)
 	o.Locations = top(locations)
@@ -487,6 +504,11 @@ type filter struct {
 	// something, "response" for those where a response rule did (B10 of
 	// docs/engine/development-plan-response-rules.md); empty for all.
 	Side string
+	// FoundBy compares the rules with the ML layer (ML11): "rules" for
+	// the records the rules found and the ML layer did not, "ml" for the
+	// reverse, "both"; empty for all. The rules are the request rules'
+	// score and the response's; the profile does not count.
+	FoundBy string
 }
 
 func parseFilter(q url.Values, now time.Time) (filter, error) {
@@ -502,6 +524,11 @@ func parseFilter(q url.Values, now time.Time) (filter, error) {
 	case "", "request", "response":
 	default:
 		return filter{}, fmt.Errorf("side %q is not one of request, response", f.Side)
+	}
+	switch f.FoundBy = q.Get("found_by"); f.FoundBy {
+	case "", "rules", "ml", "both":
+	default:
+		return filter{}, fmt.Errorf("found_by %q is not one of rules, ml, both", f.FoundBy)
 	}
 	if len(f.App) > maxAppName {
 		return filter{}, fmt.Errorf("app is longer than %d characters", maxAppName)
@@ -561,6 +588,9 @@ func (f filter) match(e *entry) bool {
 	case e.score < f.MinScore:
 	case f.Side == "request" && !e.request:
 	case f.Side == "response" && !e.response:
+	case f.FoundBy == "rules" && !(e.foundByRules() && !e.foundByML()):
+	case f.FoundBy == "ml" && !(e.foundByML() && !e.foundByRules()):
+	case f.FoundBy == "both" && !(e.foundByML() && e.foundByRules()):
 	default:
 		return true
 	}
@@ -598,6 +628,10 @@ type row struct {
 	// Outbound the response's outbound score (B6, B10).
 	Response bool `json:"response,omitempty"`
 	Outbound int  `json:"outbound,omitempty"`
+	// FoundBy names every layer that found the request (ML11), and
+	// MLScore is the ML layer's score, left out without one.
+	FoundBy []string `json:"found_by,omitempty"`
+	MLScore *float64 `json:"ml_score,omitempty"`
 }
 
 type list struct {
@@ -609,6 +643,9 @@ type list struct {
 	// records and of the newest run, sorted, and "none" last when some
 	// request belonged to no application. Empty without applications.
 	Applications []string `json:"applications"`
+	// ML is true when some record has an ML section: the list then shows
+	// what found each record (ML11).
+	ML bool `json:"ml,omitempty"`
 }
 
 const pageSize = 50
@@ -617,7 +654,9 @@ func (s *store) list(f filter) list {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	var matched []*entry
+	hasML := false
 	for _, e := range s.entries {
+		hasML = hasML || e.ml != nil
 		if f.match(e) && s.reviewMatches(f, e) {
 			matched = append(matched, e)
 		}
@@ -640,9 +679,11 @@ func (s *store) list(f filter) list {
 			Locations: nonNil(e.locations), Incomplete: e.incomplete, Tried: e.tried,
 			Application: e.app, ProfileKinds: e.profileKinds, AlertBy: e.alertBy,
 			Verdict: s.marks.verdict(e.id), AssistantVerdict: s.marks.assistantVerdict(e.id), Response: e.response, Outbound: e.outbound,
+			FoundBy: e.foundBy, MLScore: e.mlScore(),
 		})
 	}
 	l.Applications = s.appNames()
+	l.ML = hasML
 	return l
 }
 
@@ -850,6 +891,9 @@ type runRow struct {
 	Analysed int `json:"analysed"`
 	Records  int `json:"records"`
 	Alerts   int `json:"alerts"`
+	// ML is the run's ML layer, from its start record; only the newest
+	// run's is given.
+	ML *record.StartML `json:"ml,omitempty"`
 }
 
 type fileRow struct {
@@ -930,7 +974,7 @@ func (s *store) enginePageAt(now time.Time) enginePage {
 	}
 	sort.SliceStable(p.Runs, func(i, j int) bool { return started(s.starts[p.Runs[i].Run]).After(started(s.starts[p.Runs[j].Run])) })
 	if st, ok := s.latestRun(); ok {
-		p.Latest = &runRow{Run: st.Run, Time: st.Time, Engine: st.Engine, Input: st.Input}
+		p.Latest = &runRow{Run: st.Run, Time: st.Time, Engine: st.Engine, Input: st.Input, ML: st.ML}
 		if st.Applications != nil {
 			p.Applications = st.Applications
 		}

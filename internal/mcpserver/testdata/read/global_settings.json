@@ -43,6 +43,10 @@
     "workers": 2
   },
   "machine": true,
+  "ml": {
+    "folder": "MODELS",
+    "models": []
+  },
   "own_levels": {
     "csic-shop": 2
   },

@@ -487,7 +487,7 @@
   // alertBy says what made a record an alert (F6): "by the rules and the
   // profile". It is empty for a run without applications.
   function alertBy(by) {
-    const names = { rules: "the rules", "response rules": "the response rules", profile: "the profile" };
+    const names = { rules: "the rules", "response rules": "the response rules", profile: "the profile", ml: "the ML layer" };
     return by && by.length ? "Alert by " + by.map((b) => names[b] || b).join(" and ") : "";
   }
 
@@ -502,6 +502,94 @@
   // its tooltip gives the outbound score.
   function responseBadge(r) {
     return r.response ? el("span", { class: "badge response", title: `A response rule found something; the response's score is ${nf.format(r.outbound || 0)}` }, "Response") : null;
+  }
+
+  // ---- The ML layer (ML11 of docs/ml/development-plan-ml-layer.md) ----
+
+  // mlNum writes an ML score or threshold to 2 decimals: the bins of the
+  // histograms are 0.25 wide, so more says nothing more.
+  const mlNum = (v) => (typeof v === "number" ? v.toFixed(2) : "–");
+  const mlModes = {
+    off: "off: the model does not run",
+    monitor: "monitor: its findings are recorded, not alerts",
+    alert: "alert: its finding makes the request an alert",
+  };
+  const mlRuleNames = { path: "sensitive path", deser: "serialized object" };
+
+  // fieldText names a field of the request as the ML layer splits it:
+  // "query id", "path".
+  function fieldText(f) {
+    if (!f) return "";
+    return (f.name ? `${f.location} ${f.name}` : f.location) + (f.base64 ? " (its base64 text)" : "");
+  }
+
+  // mlHitText says what a side rule found.
+  function mlHitText(h) {
+    const what = mlRuleNames[h.rule] || h.rule;
+    const detail = [h.name, h.format, h.check, h.decoding ? "after " + h.decoding : ""].filter(Boolean).join(", ");
+    return `${what}${detail ? " (" + detail + ")" : ""}${h.field ? " in " + fieldText(h.field) : ""}`;
+  }
+
+  // foundByBadges names what found a record in the list: the rules, the
+  // profile, the ML layer with its score.
+  function foundByBadges(r) {
+    const by = r.found_by || [];
+    const rules = by.includes("rules") || by.includes("response rules");
+    return el("span", { class: "badges" },
+      rules ? el("span", { class: "badge found" }, "Rules") : null,
+      by.includes("profile") ? el("span", { class: "badge found" }, "Profile") : null,
+      by.includes("ml") ? el("span", { class: "badge ml", title: r.ml_score !== undefined ? "The ML layer's score: " + mlNum(r.ml_score) : null }, "ML") : null,
+      !rules && !by.includes("ml") && !by.includes("profile") ? el("span", { class: "muted" }, "–") : null);
+  }
+
+  // markedExcerpt puts a field's excerpt in as text, with the places of
+  // its strongest pieces marked. The excerpt is the request's own text:
+  // attacker-controlled, so only ever a text node.
+  function markedExcerpt(excerpt, grams) {
+    const marked = new Array(excerpt.length).fill(false);
+    for (const [text, share] of grams || []) {
+      if (!text || !(share > 0)) continue;
+      for (let i = excerpt.indexOf(text); i >= 0; i = excerpt.indexOf(text, i + 1)) {
+        for (let j = i; j < i + text.length; j++) marked[j] = true;
+      }
+    }
+    const parts = [];
+    let start = 0;
+    for (let i = 1; i <= excerpt.length; i++) {
+      if (i === excerpt.length || marked[i] !== marked[start]) {
+        const piece = excerpt.slice(start, i);
+        parts.push(marked[start] ? el("mark", {}, piece) : piece);
+        start = i;
+      }
+    }
+    return parts;
+  }
+
+  // mlCard is the ML layer's part of a request: the score against the
+  // threshold, the field it came from, the excerpt with its strongest
+  // pieces marked, the side rules' hits and the try model's result.
+  function mlCard(m, opts = {}) {
+    if (!m) return null;
+    const hits = m.rules || [];
+    const scored = typeof m.score === "number";
+    const t = m.try;
+    const grams = (m.grams || []).filter(([, share]) => share > 0);
+    return card(opts.title || "ML layer", kv([
+      ["Model", m.model],
+      ["Mode", opts.noMode ? "" : mlModes[m.mode] || m.mode],
+      ["Score", scored ? [el("strong", {}, mlNum(m.score)), " ", el("span", { class: "muted" }, m.score > m.threshold ? `over the threshold ${mlNum(m.threshold)}` : `below the threshold ${mlNum(m.threshold)}`)]
+        : "no field was scored"],
+      ["Field", scored ? fieldText(m.field) : ""],
+      ["Side rules", hits.length ? el("ul", { class: "plain" }, hits.map((h) => el("li", {}, mlHitText(h)))) : ""],
+      ["Skipped", (m.skipped || []).length ? m.skipped.map(fieldText).join(", ") + " (the application's ML exceptions)" : ""],
+      ["Inspected", m.inspected === "complete" || !m.inspected ? "" : "partly: " + m.reason],
+      ["Try model", t ? `${t.model}: ${typeof t.score === "number" ? mlNum(t.score) + (t.exceeded ? " over its threshold " : " below its threshold ") + mlNum(t.threshold) : "no field scored"}${(t.rules || []).length ? ", " + t.rules.map(mlHitText).join("; ") : ""}. It never makes an alert.` : ""]]),
+    m.masked ? el("p", { class: "muted" }, "The field holds a secret (a password, a token, a cookie), so its text and pieces are masked in the record.")
+      : m.excerpt ? [
+        el("p", { class: "muted" }, "The field's text as the model read it (decoded, in lower case), around the pieces that raised the score most, marked:"),
+        el("pre", { class: "block ml-excerpt" }, markedExcerpt(m.excerpt, grams)),
+        grams.length ? el("p", { class: "muted" }, "What the strongest pieces add to the score: ", grams.slice(0, 8).map(([text, share], i) => [i ? ", " : "", el("code", {}, JSON.stringify(text)), " +" + mlNum(share)])) : null]
+        : scored && opts.valuesHidden ? el("p", { class: "muted" }, opts.valuesHidden) : null);
   }
 
   // Verdicts of marks (G1): their names and a badge for each.
@@ -868,6 +956,7 @@
     cols.push(["Time", "", "time"], ["Score", "num", "score"]);
     if (opts.status) cols.push(["Status", "", "status"]);
     if (opts.verdict) cols.push(["Review", "", "review"]);
+    if (opts.found) cols.push(["Found by", "", "found"]);
     cols.push(["Client", "", "client"]);
     if (opts.apps) cols.push(["Application", "", "app"]);
     // With both Status and Review, the attack groups give their room to
@@ -885,7 +974,7 @@
       onchange: (e) => { for (const r of rows) { if (e.target.checked) opts.pick.add(r.id); else opts.pick.delete(r.id); } opts.onPick(); },
     }) : null;
     if (pageBox) pageBox.checked = rows.length > 0 && rows.every((r) => opts.pick.has(r.id));
-    return el("div", { class: "table-wrap" }, el("table", { class: "wide rows list" + (opts.status && opts.apps ? " many" : "") + (opts.verdict ? " reviewed" : "") + (opts.pick ? " picking" : "") },
+    return el("div", { class: "table-wrap" }, el("table", { class: "wide rows list" + (opts.status && opts.apps ? " many" : "") + (opts.verdict ? " reviewed" : "") + (opts.pick ? " picking" : "") + (opts.found ? " found" : "") },
       el("colgroup", {}, cols.map(([, , c]) => el("col", { class: c }))),
       el("thead", {}, el("tr", {}, cols.map(([h, c]) => c === "go" ? goHead() : el("th", { class: c }, c === "pick" ? pageBox : h)))),
       el("tbody", {}, rows.map((r) => {
@@ -904,6 +993,7 @@
             profileBadge(r.profile_kinds), responseBadge(r), " ", nf.format(r.score)),
           opts.status ? el("td", {}, badge(r, false)) : null,
           opts.verdict ? el("td", {}, verdictBadge(r.verdict), assistantMark(r.assistant_verdict)) : null,
+          opts.found ? el("td", {}, foundByBadges(r)) : null,
           el("td", { class: "mono", title: r.ip || null }, r.ip || "–"),
           opts.apps ? el("td", { title: appName(r.application || "none") }, appName(r.application || "none")) : null,
           el("td", {}, el("span", { class: "clip", title: target + (r.user_agent ? "\nUser-Agent: " + r.user_agent : "") },
@@ -1003,8 +1093,9 @@
             el("span", { class: "key" }, el("span", { class: "swatch partial" }), "Period not over yet")),
           app && !fixed ? el("p", { class: "muted" }, `The records of ${app === "none" ? "requests of no application" : "the application " + app}. The IDS counts the requests it analysed for all applications together, so they are not shown here.`) : null,
           nothing ? el("p", { class: "empty" }, app ? "No records of this application in this period." : "No records in this period. Run the IDS with records, or choose a longer period.") : columns(o, pick, !app)),
+        o.ml ? overviewMLCard(o.ml, alertsLink, range) : null,
         headedCard("Latest alerts", latest.total ? viewAll(alertsLink({}), "View all alerts") : null,
-          newest.length ? listTable(newest, { apps: !app && latest.applications.length > 1, verdict: true }) : el("p", { class: "empty" }, "No alerts in this period.")),
+          newest.length ? listTable(newest, { apps: !app && latest.applications.length > 1, verdict: true, found: !!(o.ml || latest.ml) }) : el("p", { class: "empty" }, "No alerts in this period.")),
         liveInput || o.unknown_applications.length ? el("div", { class: "grid-2" },
           liveInput ? gapsCard(o) : null,
           o.unknown_applications.length ? unknownAppsCard(o) : null) : null,
@@ -1021,6 +1112,22 @@
       view.classList.add("loading");
       run();
     });
+  }
+
+  // overviewMLCard is the Overview's part on the ML layer (ML11): what
+  // it found in the period, and for each application in monitor mode the
+  // alerts it would have made.
+  function overviewMLCard(m, alertsLink, range) {
+    const head = m.model ? `The model ${m.model} scores every request.` : "The newest run has no ML layer; these are the records of earlier runs that had one.";
+    return headedCard("ML layer", viewAll("/model?" + query({ range }), "The model's page"),
+      el("p", { class: "muted" }, head),
+      kv([
+        ["Found by the ML layer", [el("strong", {}, nf.format(m.found)), " records"]],
+        ["Alerts it made", [el("strong", {}, nf.format(m.alerts)), " ", el("span", { class: "muted" }, "in alert mode")]],
+        ["Not found by the rules", m.only_ml ? el("a", { href: alertsLink({ kind: "all", found_by: "ml" }) }, `${nf.format(m.only_ml)} records`) : "0 records"]]),
+      m.monitor.length ? [
+        el("h3", {}, "In monitor mode: the alerts it would have made"),
+        toplist(m.monitor.map((i) => ({ ...i, label: appName(i.key) })), (i) => i.label, (i) => alertsLink({ kind: "all", app: i.key }))] : null);
   }
 
   // appSettingsCard is an application's settings, first on its Summary
@@ -1117,6 +1224,101 @@
   // behind an ⓘ at its end (H2).
   const formRow = (label, control, help) => el("label", { class: "form-row" }, el("span", { class: "field-label" }, label), control,
     help ? el("span", { class: "help" }, Array.isArray(help) ? [help[0], " ", more(help[1])] : help) : null);
+  // mlExceptionText says what an ML exception skips: "The model skips
+  // cookie JSESSIONID on /shop/*".
+  const mlExceptionText = (ex) => `The model skips ${fieldText(ex)}${ex.paths && ex.paths.length ? " on " + ex.paths.join(", ") : ""}${ex.note ? " (" + ex.note + ")" : ""}`;
+
+  // mlSettingsCard is an application's ML settings on its Settings tab
+  // (ML11): the mode, the threshold with its preview, the exceptions. add
+  // makes a button that adds a change, as the tab's other forms do.
+  function mlSettingsCard(object, name, m, add, can) {
+    const mode = el("select", { name: "ml-mode", disabled: !can },
+      el("option", { value: "" }, `The policy's: ${m.default_mode}`),
+      ["off", "monitor", "alert"].map((v) => el("option", { value: v }, mlModes[v])));
+    mode.value = m.mode || "";
+    const threshold = el("input", { name: "ml-threshold", type: "number", step: "0.01", min: "-1000", max: "1000", inputmode: "decimal", autocomplete: "off",
+      placeholder: `The model's: ${mlNum(m.threshold)}`, disabled: !analyst });
+    if (typeof m.own_threshold === "number") threshold.value = String(m.own_threshold);
+    const thresholdChange = () => {
+      const v = threshold.value.trim();
+      return v === "" ? { kind: "ml_threshold" } : { kind: "ml_threshold", ml_threshold: Number(v) };
+    };
+    const previewBox = el("div", { "aria-live": "polite" });
+    const preview = async () => {
+      refill(previewBox, el("p", { class: "muted" }, "Working it out…"));
+      try {
+        const answer = await send("/api/changes/preview", { object, change: thresholdChange() });
+        refill(previewBox, answer.ml_threshold ? mlThresholdTable(answer.ml_threshold) : el("p", { class: "muted" }, "The threshold in force would not change."));
+      } catch (err) {
+        if (err.message !== "login required") refill(previewBox, banner("error", "No preview.", err.message));
+      }
+    };
+    const loc = el("select", { name: "ml-location" }, m.locations.map((l) => el("option", { value: l }, l)));
+    const fieldName = el("input", { name: "ml-name", placeholder: "A parameter, cookie or header", autocomplete: "off", spellcheck: "false" });
+    const fieldPaths = el("input", { name: "ml-paths", placeholder: "Every path", autocomplete: "off", spellcheck: "false" });
+    const reason = el("input", { name: "ml-reason", placeholder: "Why? It is shown with the exception", maxlength: 1000, autocomplete: "off" });
+    const exceptionChange = () => ({
+      kind: "ml_exception", reason: reason.value.trim(),
+      ml_exception: { location: loc.value, name: fieldName.value.trim() || undefined, paths: fieldPaths.value.trim() ? lines(fieldPaths.value) : undefined },
+    });
+    return card(`ML layer for ${name}`,
+      brief(`The model ${m.model} scores each field of ${name}'s requests; the request's score is its highest field's.`,
+        "A score over the threshold, or a side rule's hit (a sensitive path, a serialized object), is the ML layer's finding. In monitor mode it is recorded; in alert mode it makes the request an alert. An ML exception makes the model skip a field it is wrong about, perhaps on some paths only."),
+      el("div", { class: "form-grid" },
+        formRow("ML mode", mode, "Off, monitor or alert for this application; by default the policy's, set under Settings for every application."),
+        add(`Set the ML mode for ${name}`, () => ({ kind: "ml_mode", mode: mode.value })),
+        formRow("ML threshold", threshold, [`Higher finds fewer requests. Empty for the model's, ${mlNum(m.threshold)}.`,
+          "The preview counts the requests of the last hour, day and week the new threshold would find. Above the threshold in force it is exact; below it, the requests in between come from the score histograms."]),
+        analyst ? el("span", { class: "button-row" },
+          el("button", { type: "button", class: "small", onclick: preview }, "Preview"),
+          add(can ? `Set the ML threshold for ${name}` : `Propose the ML threshold for ${name}`, thresholdChange, true)) : null),
+      previewBox,
+      el("h3", {}, "ML exceptions"),
+      m.exceptions.length ? el("ul", { class: "plain entries" }, m.exceptions.map((ex) => el("li", {},
+        el("div", {}, mlExceptionText(ex), " · ", reasonText(ex.reason)),
+        add("Take back for " + name, () => ({ kind: "ml_exception_remove", ml_exception: { location: ex.location, name: ex.name, paths: ex.paths } })))))
+        : el("p", { class: "muted" }, `${name} has none: the model reads every field.`),
+      analyst ? el("div", { class: "inline-form" }, formRow("Location", loc), formRow("Name", fieldName), formRow("Paths", fieldPaths), formRow("Reason", reason),
+        add(can ? `Add for ${name}` : `Propose for ${name}`, exceptionChange, true)) : null);
+  }
+
+  // mlGlobalCard is the ML layer's part of the settings for every
+  // application: the model, the try model and the policy's mode (section
+  // 6.4 of docs/ml/build-plan-ml-layer.md).
+  function mlGlobalCard(m, add, can) {
+    const usable = m.models.filter((x) => !x.error);
+    const refText = (r) => (r ? `${r.name} ${r.version}` : "");
+    const choice = (x) => el("option", { value: refText(x) }, `${x.name} ${x.version} (${x.engine}, threshold ${mlNum(x.threshold)})`);
+    const model = el("select", { name: "ml-model", disabled: !can }, el("option", { value: "" }, "None: no ML layer"), usable.map(choice));
+    model.value = refText(m.model);
+    const tryModel = el("select", { name: "ml-try", disabled: !can }, el("option", { value: "" }, "None"), usable.filter((x) => refText(x) !== refText(m.model)).map(choice));
+    tryModel.value = refText(m.try);
+    const mode = el("select", { name: "ml-default-mode", disabled: !can }, ["off", "monitor", "alert"].map((v) => el("option", { value: v }, mlModes[v])));
+    mode.value = m.mode || "monitor";
+    const ref = (select) => {
+      const [name, version] = select.value.split(" ");
+      return select.value ? { name, version } : {};
+    };
+    return card("ML layer, for every application",
+      brief(m.model ? `The model ${refText(m.model)} scores every request; each application's mode, threshold and exceptions are on its Settings tab.` : "There is no ML layer: no model scores the requests.",
+        "A model is a package in the models folder, checked against its own test vectors when it is opened. A try model runs beside the model and never makes an alert: its results show on the Model page before it takes the model's place."),
+      kv([
+        ["Model", m.model ? el("a", { href: "/model" }, refText(m.model)) : "none"],
+        ["Try model", m.try ? refText(m.try) + ", never makes an alert" : ""],
+        ["Mode", m.model ? mlModes[m.mode] || m.mode : ""],
+        ["Read per request", m.model ? `at most ${nf.format(m.max_chars)} characters` : ""],
+        ["Models folder", m.folder ? el("code", {}, m.folder) : ""]]),
+      el("div", { class: "form-grid" },
+        formRow("Model", model, usable.length ? "Changing it starts the layer, stops it, or puts another model in its place." : "No model package is in the models folder."),
+        add("Set the ML model for every application", () => ({ kind: "ml_model", ...ref(model) })),
+        m.model ? [
+          formRow("Try model", tryModel, "Runs beside the model on every request; its results are recorded, never alerts."),
+          add("Set the try model", () => ({ kind: "ml_try", ...ref(tryModel) })),
+          formRow("Mode", mode, "For the applications without a mode of their own, and the requests of no application."),
+          add("Set the ML mode for every application", () => ({ kind: "ml_default_mode", mode: mode.value }))] : null),
+      m.models.filter((x) => x.error).map((x) => el("p", { class: "muted" }, `${x.name || "?"} ${x.version || ""}: ${x.error}`)));
+  }
+
   // lines splits a list typed one per line, or with commas.
   const lines = (text) => text.split(/[\n,]/).map((x) => x.trim()).filter(Boolean);
 
@@ -1234,6 +1436,7 @@
             formRow("Paranoia level", level, `For ${name} only. The default is set for every application under Settings.`),
             add(`Set the level for ${name}`, () => ({ kind: "level", level: Number(level.value) }))),
           el("p", { class: "muted" }, `Rule exceptions: ${rulesExcepted} ${rulesExcepted === 1 ? "rule is" : "rules are"} off or skip places for ${name}; each is changed on `, el("a", { href: appLink(name, "rules") }, "its Rules tab"), ".")),
+        a.ml ? mlSettingsCard(object, name, a.ml, add, can) : null,
         exceptionsCard(object, `Exceptions by group, tag or path for ${name}`,
           [`For ${name} only: a CRS file's group or a tag of rules, off, skipping places or tried out, perhaps on some paths only.`,
             "A rule tried out finds as before; its findings are recorded, marked, and add nothing to the score, so an alert can't come from it. Paths are exact, or end in /*; a path with . or .. parts, a backslash, or an encoded dot or slash fits none of them."],
@@ -1505,7 +1708,9 @@
             el("td", { class: "mono" }, r.source),
             el("td", {}, el("span", { class: "clip", title: (r.name ? r.name + "\n" : "") + r.method + " " + r.path }, el("span", { class: "mono" }, r.method + " "), r.path)),
             el("td", {}, r.application ? appName(r.application) : "–"),
-            el("td", { class: "num" }, r.alert ? el("span", { class: "badge alert" }, String(r.score)) : String(r.score)),
+            el("td", { class: "num" }, r.alert ? el("span", { class: "badge alert" }, String(r.score)) : String(r.score),
+              r.ml_score !== undefined || r.ml_found ? el("div", { class: "sub", title: "The ML layer's score" + (r.ml_found ? "; it found the request" : "") },
+                `ML ${mlNum(r.ml_score)}${r.ml_found ? ", found" : ""}`) : null),
             el("td", {}, chips(r.rules.filter((id) => !scoring(id)), (id) => "/rules/" + id, 4)),
             el("td", { class: r.expectation && !r.expectation.met ? "error" : "" }, expText(r.expectation) || "–"))))))
           : el("p", { class: "empty" }, "No request is shown with this choice."),
@@ -1837,6 +2042,7 @@
             add(`Back on for every application`, () => ({ kind: "include", rule: ex.id }))))) : el("p", { class: "muted" }, "None."),
           can ? el("div", { class: "inline-form" }, formRow("Rule", exId), formRow("Reason", exReason),
             add("Switch off for every application", () => ({ kind: "exclude", rule: Number(exId.value), reason: exReason.value.trim() }))) : null),
+        p.ml ? mlGlobalCard(p.ml, add, can) : null,
         f1 ? exceptionsCard("global", "Other exceptions for every application",
           ["The policy's exceptions besides a rule off: a group or tag, places skipped, rules tried out, CRS settings.", "They apply to every request, of every application and of none. An application's own setting wins over one given here."],
           p.exceptions, { settings: p.settings, none: "None." }) : null,
@@ -2313,8 +2519,11 @@
           el("li", {}, el("strong", {}, nf.format(pv.alerts_removed)), ` of ${nf.format(pv.alerts)} alerts would no longer be alerts`,
             pv.alerts_removed ? el("span", { class: "muted" }, ` · ${nf.format(pv.false_positives)} marked false positive, ${nf.format(pv.not_reviewed)} not reviewed`) : null,
             pv.by_assistant ? el("span", { class: "muted" }, ` · the assistant marked ${Object.entries(pv.by_assistant).map(([v, n]) => `${nf.format(n)} ${(verdictNames[v] || v).toLowerCase()}`).join(", ")}, not confirmed by a person`) : null),
+          pv.alerts_removed_by_ml ? el("li", {}, el("strong", {}, nf.format(pv.alerts_removed_by_ml)), " of the alerts removed were made by the ML layer alone") : null,
           pv.records_removed ? el("li", {}, el("strong", {}, nf.format(pv.records_removed)), " records would no longer be recorded: no finding would be left") : null,
-          pv.alerts_added ? el("li", {}, el("strong", {}, nf.format(pv.alerts_added)), " records would become alerts") : null) : null,
+          pv.alerts_added ? el("li", {}, el("strong", {}, nf.format(pv.alerts_added)), " records would become alerts",
+            pv.alerts_added_by_ml ? el("span", { class: "muted" }, ` · ${nf.format(pv.alerts_added_by_ml)} by the ML layer alone`) : null) : null) : null,
+        pv.ml_threshold ? mlThresholdTable(pv.ml_threshold) : null,
         pv.by_rule.length ? el("div", {}, el("div", { class: "sub" }, "Alerts no longer alerts, by the rule that would stop finding them"),
           el("ul", { class: "plain" }, pv.by_rule.map((i) => el("li", {}, el("a", { href: "/rules/" + i.key }, i.key), " ", i.msg || "", el("span", { class: "muted" }, " · " + nf.format(i.count)))))) : null,
         pv.examples.length ? el("div", {}, el("div", { class: "sub" }, pv.alerts_removed > pv.examples.length ? `The first ${pv.examples.length} of them` : "They are"),
@@ -2372,6 +2581,28 @@
     setInterval(() => { if (!live.paused && !box.contains(document.activeElement)) load(false).catch(() => {}); }, poll);
     reloadChanges = () => load(true);
     return reloadChanges;
+  }
+
+  // mlThresholdTable is the threshold preview of an application's new ML
+  // threshold (section 6.4 of docs/ml/build-plan-ml-layer.md): for the
+  // last hour, day and week, the requests over the threshold now and over
+  // the new one, exact at or above the threshold in force, a range from
+  // the histograms below it.
+  function mlThresholdTable(t) {
+    const periods = { "1h": "Last hour", "24h": "Last 24 hours", "7d": "Last 7 days" };
+    const flagged = (p) => (p.low === p.high ? nf.format(p.low) : `${nf.format(p.low)} to ${nf.format(p.high)}`);
+    return el("div", { class: "ml-threshold" },
+      el("div", { class: "sub" }, `The ML threshold for ${appName(t.application)}: ${mlNum(t.from)} now, ${mlNum(t.to)} after the change`),
+      el("div", { class: "table-wrap" }, el("table", {},
+        el("thead", {}, el("tr", {}, el("th", {}, "Period"), el("th", { class: "num" }, "Requests scored"), el("th", { class: "num" }, "Over the threshold now"), el("th", { class: "num" }, "Over the new threshold"))),
+        el("tbody", {}, t.periods.map((p) => el("tr", {},
+          el("td", {}, periods[p.period] || p.period),
+          el("td", { class: "num" }, nf.format(p.scored)),
+          el("td", { class: "num" }, nf.format(p.now)),
+          el("td", { class: "num" }, flagged(p))))))),
+      el("p", { class: "muted" }, t.to >= t.from
+        ? "Every request over the threshold in force has a record, so these counts are exact."
+        : "Below the threshold in force, a request without another finding has no record: the counts come from the score histograms of every request, whose bins are 0.25 wide, so they are a range."));
   }
 
   // historyPage lists an object's versions, newest first, each with Undo
@@ -2577,7 +2808,10 @@
       page: Number(params.get("page")) || 1,
     };
     if (!state.from || !state.to) state.from = state.to = "";
-    const fields = ["rule", "group", "side", "app", "ip", "location", "min_score", "review", "sort"];
+    const fields = ["rule", "group", "side", "found_by", "app", "ip", "location", "min_score", "review", "sort"];
+    // The "Found by" filter shows once some record has an ML section.
+    const foundField = document.getElementById("found-field");
+    if (params.get("found_by")) foundField.hidden = false;
     for (const f of fields) if (params.has(f)) form.elements[f].value = params.get(f);
     if (!form.elements.sort.value) form.elements.sort.value = "time";
 
@@ -2721,7 +2955,7 @@
         l.rows.length ? el("div", { class: "export-bar" }, el("span", { class: "muted" }, `Export these ${nf.format(l.total)}:`),
           el("a", { class: "button small ghost", href: exportQuery("csv") }, "CSV", icon("download")), el("a", { class: "button small ghost", href: exportQuery("jsonl") }, "JSON Lines", icon("download"))) : null,
         l.rows.length ? [pager(l, "top"), listTable(l.rows, {
-          status: state.kind === "all", rules: ruleLink, apps: l.applications.length > 1, verdict: true,
+          status: state.kind === "all", rules: ruleLink, apps: l.applications.length > 1, verdict: true, found: l.ml,
           pick: analyst ? picked : null, onPick: showBar,
         }), l.pages > 1 ? pager(l, "bottom") : null]
           : el("p", { class: "empty" }, `No ${what()} match these filters.`))), false);
@@ -2731,6 +2965,7 @@
       const url = "/api/alerts?" + query({ ...current(), page: state.page });
       const l = await api(url);
       showApps(l.applications);
+      if (l.ml) foundField.hidden = false;
       if (l.pages < state.page && state.page > 1) {
         state.page = l.pages;
         sync();
@@ -2749,10 +2984,11 @@
     const showActive = () => {
       const items = [];
       if (state.from) items.push([`Period ${fmtSpan(state.from, state.to)}`, () => { state.from = state.to = ""; period.show(); }]);
-      const labels = { rule: "Rule", group: "Group", side: "Found in", app: "Application", ip: "IP", location: "Location", min_score: "Score at least", review: "Review" };
+      const labels = { rule: "Rule", group: "Group", side: "Found in", found_by: "Found by", app: "Application", ip: "IP", location: "Location", min_score: "Score at least", review: "Review" };
+      const foundNames = { rules: "the rules only", ml: "the ML layer only", both: "the rules and the ML layer" };
       for (const [f, label] of Object.entries(labels)) {
         const v = form.elements[f].value.trim();
-        const text = f === "app" ? appName(v) : f === "review" ? (v === "by_assistant" ? "marked by the assistant" : (verdictNames[v] || v).toLowerCase()) : f === "side" ? "the " + v : v;
+        const text = f === "app" ? appName(v) : f === "review" ? (v === "by_assistant" ? "marked by the assistant" : (verdictNames[v] || v).toLowerCase()) : f === "side" ? "the " + v : f === "found_by" ? foundNames[v] || v : v;
         if (v) items.push([`${label} ${text}`, () => { form.elements[f].value = ""; }]);
       }
       activeBox.hidden = items.length === 0;
@@ -2953,7 +3189,8 @@
           el("span", {}, "from ", ip || "an unknown address"),
           hitGroups.length ? el("span", {}, hitGroups.join(", ")) : null,
           el("span", {}, `score ${s.total} / ${s.threshold}`),
-          out ? el("span", {}, `response score ${out.total} / ${out.threshold}`) : null)),
+          out ? el("span", {}, `response score ${out.total} / ${out.threshold}`) : null,
+          r.ml && typeof r.ml.score === "number" ? el("span", {}, `ML score ${mlNum(r.ml.score)} / ${mlNum(r.ml.threshold)}`) : null)),
       reviewBox,
       el("div", { class: "grid-2" },
         card("Decision", kv([
@@ -2965,6 +3202,7 @@
             uncategorised > 0 ? el("li", { title: "These rules add to the total score only, such as most protocol rules (CRS files 911, 913, 920 and 922)." },
               "No category ", el("strong", {}, String(uncategorised)), " ", el("span", { class: "muted" }, "(rules that add to the total only)")) : null) : ""],
           ["Alert by", r.alert_by ? r.alert_by.join(", ") : ""],
+          ["Found by", r.found_by ? r.found_by.join(", ") : ""],
           ["Decided by", r.decided_by],
           ["Record", [el("code", {}, r.id), copyButton(r.id, "the record ID")]],
           ["Run", el("code", {}, r.run)]])),
@@ -2991,11 +3229,14 @@
         ["Body", `${a.body}${a.body_format ? " as " + a.body_format : ""}${a.body_reason ? " (" + a.body_reason + ")" : ""}`],
         ["Notes", (a.issues || []).map((i) => `${i.part}: ${i.message}`).join("; ")]])),
       profileCard,
+      mlCard(r.ml),
       el("section", { class: "card" },
         el("h2", {}, `Rule findings: ${byRule.size} ${byRule.size === 1 ? "rule" : "rules"}, ${attack.length} ${attack.length === 1 ? "place" : "places"}`),
         ruleEntries.length ? el("div", { class: "findings" }, ruleEntries)
           : el("p", { class: "muted" }, responseFindings.length ? "No rule matched the request; response rules matched its response, below."
-            : prof && prof.findings.length ? "No rule matched; the record was written for the profile's findings." : "No rule matched; the record was written because the analysis is incomplete."),
+            : prof && prof.findings.length ? "No rule matched; the record was written for the profile's findings."
+              : (r.found_by || []).includes("ml") ? "No rule matched; the record was written for the ML layer's finding, above."
+                : "No rule matched; the record was written because the analysis is incomplete."),
         scores.map((f) => el("p", { class: "muted" }, `Score rule ${f.rule_id}: ${f.message}`))),
       responseEntries.length ? el("section", { class: "card" },
         el("h2", {}, `Response findings: ${responseByRule.size} ${responseByRule.size === 1 ? "rule" : "rules"}, ${responseFindings.length} ${responseFindings.length === 1 ? "place" : "places"}`),
@@ -3679,6 +3920,189 @@
 
   // ---- Engine ----
 
+  // ---- The ML model (ML11 of docs/ml/development-plan-ml-layer.md) ----
+
+  // scoreHistogram draws the scores of a period: a column for each bin,
+  // on a log scale, as normal traffic outnumbers attacks by far; the bins
+  // over the threshold in the alerts' colour; the threshold as a dashed
+  // line. Hover or the arrow keys give a bin's numbers; a table view has
+  // them all.
+  function scoreHistogram(h) {
+    const bins = h.bins, n = bins.length;
+    const lo = (i) => h.from + i * h.width, hi = (i) => lo(i + 1);
+    const over = (i) => lo(i) >= h.threshold;
+    const wrap = el("div", { class: "chart", tabindex: 0, role: "group", "aria-label": "The model's scores. The arrow keys move between bins." });
+    const W = Math.max(300, Math.round(view.clientWidth - 34)), H = 220, top = 20, left = 48, bottom = 24;
+    const plotW = W - left - 8, plotH = H - top - bottom;
+    const maxV = Math.max(1, ...bins);
+    const decades = Math.max(1, Math.ceil(Math.log10(maxV + 1)));
+    const y = (v) => top + plotH - (Math.log10(1 + v) / decades) * plotH;
+    const band = plotW / n;
+    const barW = Math.max(2, Math.min(24, band - 2));
+    const x = (score) => left + ((score - h.from) / (n * h.width)) * plotW;
+    const chart = svg("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": `Scores of ${nf.format(h.scored)} requests, by bins ${h.width} wide; threshold ${mlNum(h.threshold)}` });
+    for (let d = 0; d <= decades; d++) {
+      const v = d === 0 ? 0 : 10 ** d - 1;
+      chart.append(svg("line", { class: d === 0 ? "baseline" : "gridline", x1: left, x2: W - 8, y1: y(v), y2: y(v) }));
+      const t = svg("text", { class: "tick", x: left - 6, y: y(v) + 4, "text-anchor": "end" });
+      t.textContent = d === 0 ? "0" : compact(10 ** d);
+      chart.append(t);
+    }
+    const tip = el("div", { class: "tooltip", hidden: true, "aria-live": "polite" });
+    const hits = [];
+    let active = -1;
+    const show = (i) => {
+      if (active >= 0) hits[active].classList.remove("active");
+      active = i;
+      hits[i].classList.add("active");
+      refill(tip,
+        el("div", { class: "when" }, `Score ${mlNum(lo(i))} to ${mlNum(hi(i))}`),
+        el("div", { class: "line" }, el("span", { class: "key " + (over(i) ? "alerts" : "others") }), el("strong", {}, nf.format(bins[i])), bins[i] === 1 ? "request" : "requests"),
+        lo(i) < h.threshold && hi(i) > h.threshold ? el("div", { class: "hint" }, `The threshold ${mlNum(h.threshold)} is in this bin`) : null);
+      tip.hidden = false;
+      const box = wrap.getBoundingClientRect();
+      const px = ((left + (i + 0.5) * band) / W) * box.width;
+      tip.style.left = Math.min(Math.max(0, px - 100), box.width - tip.offsetWidth) + "px";
+      tip.style.top = "0px";
+    };
+    const hide = () => {
+      tip.hidden = true;
+      if (active >= 0) hits[active].classList.remove("active");
+    };
+    bins.forEach((v, i) => {
+      if (v > 0) {
+        const bx = left + i * band + (band - barW) / 2;
+        chart.append(svg("path", { class: over(i) ? "alerts" : "others", d: barPath(bx, y(v), barW, y(0) - y(v), true) }));
+      }
+      const hit = svg("rect", { class: "hit", x: left + i * band, y: top, width: band, height: plotH });
+      hit.addEventListener("pointerenter", () => show(i));
+      hit.addEventListener("pointerleave", hide);
+      hits.push(hit);
+      chart.append(hit);
+    });
+    // The threshold, over the bars, with its name and number.
+    if (h.threshold >= h.from && h.threshold <= h.from + n * h.width) {
+      const tx = x(h.threshold);
+      chart.append(svg("line", { class: "threshold", x1: tx, x2: tx, y1: top - 4, y2: top + plotH }));
+      const label = svg("text", { class: "threshold-label", x: tx + 4, y: top - 8, "text-anchor": tx > W - 140 ? "end" : "start" });
+      label.textContent = `threshold ${mlNum(h.threshold)}`;
+      chart.append(label);
+    }
+    // Score labels on whole numbers, at least 40 px apart.
+    const every = Math.max(1, Math.ceil(40 / (band / h.width)));
+    for (let v = Math.ceil(h.from); v <= h.from + n * h.width; v += every) {
+      const t = svg("text", { class: "tick", x: x(v), y: H - 6, "text-anchor": "middle" });
+      t.textContent = String(v);
+      chart.append(t);
+    }
+    wrap.addEventListener("keydown", (e) => {
+      const moves = { ArrowLeft: -1, ArrowRight: 1 };
+      if (e.key in moves || e.key === "Home" || e.key === "End") {
+        e.preventDefault();
+        const from = active < 0 ? 0 : active;
+        show(e.key === "Home" ? 0 : e.key === "End" ? n - 1 : Math.min(n - 1, Math.max(0, from + (active < 0 ? 0 : moves[e.key]))));
+      } else if (e.key === "Escape") {
+        hide();
+      }
+    });
+    wrap.addEventListener("blur", hide);
+    wrap.append(chart, tip);
+    const rows = bins.map((v, i) => [i, v]).filter(([, v]) => v > 0);
+    const table = el("details", { class: "table-view", "data-key": "table" }, el("summary", {}, "Show as a table"),
+      el("div", { class: "table-wrap" }, el("table", {},
+        el("thead", {}, el("tr", {}, el("th", {}, "Score"), el("th", { class: "num" }, "Requests"), el("th", {}, ""))),
+        el("tbody", {},
+          h.under ? el("tr", {}, el("td", {}, `under ${mlNum(h.from)}`), el("td", { class: "num" }, nf.format(h.under)), el("td", {}, "")) : null,
+          rows.map(([i, v]) => el("tr", {}, el("td", {}, `${mlNum(lo(i))} to ${mlNum(hi(i))}`), el("td", { class: "num" }, nf.format(v)),
+            el("td", { class: "muted" }, over(i) ? "over the threshold" : lo(i) < h.threshold && hi(i) > h.threshold ? "the threshold is in this bin" : ""))),
+          h.over ? el("tr", {}, el("td", {}, `${mlNum(h.from + n * h.width)} and over`), el("td", { class: "num" }, nf.format(h.over)), el("td", { class: "muted" }, "over the threshold")) : null))));
+    return [
+      el("div", { class: "legend" },
+        el("span", { class: "key" }, el("span", { class: "swatch others" }), "At or below the threshold"),
+        el("span", { class: "key" }, el("span", { class: "swatch alerts" }), "Over the threshold")),
+      wrap, table];
+  }
+
+  function modelPage() {
+    const form = document.getElementById("filters");
+    let app = new URLSearchParams(location.search).get("app") || "";
+    const address = () => "/model?" + query({ range: period.value, app });
+    const showApps = appFilter(form, app, (v) => {
+      app = v;
+      history.replaceState(null, "", address());
+      view.classList.add("loading");
+      run();
+    });
+    const load = async () => {
+      const range = period.value;
+      const url = "/api/model?" + query({ range, app });
+      const m = await api(url);
+      showApps(m.applications.map((a) => a.name));
+      if (same(url, m)) return;
+      const link = (extra) => "/alerts?" + query({ range, app, kind: "all", ...extra });
+      const facts = (f, title) => card(title, f.error ? banner("warning", "The package can't be read.", f.error) : null,
+        kv([
+          ["Model", `${f.name} ${f.version}`],
+          ["Engine", f.engine],
+          ["Threshold", mlNum(f.threshold) + " (the model's own; an application may have another)"],
+          ["Side rules", (f.rules || []).map((r) => mlRuleNames[r] || r).join(", ")],
+          ["Trained on", f.data],
+          ...Object.entries(f.results || {}).map(([k, v]) => [{ validation: "Validation", injected_test: "Test on unseen sites" }[k] || k, v]),
+          ["Source", f.source ? [f.source.project, f.source.model, f.source.lorica_commit ? "commit " + String(f.source.lorica_commit).slice(0, 12) : ""].filter(Boolean).join(", ") : ""]]),
+        (f.licences || []).length ? el("details", {}, el("summary", {}, "The training data's sources and licences"),
+          el("div", { class: "table-wrap" }, el("table", {},
+            el("thead", {}, el("tr", {}, el("th", {}, "Source"), el("th", {}, "Licence"))),
+            el("tbody", {}, f.licences.map(([src, lic]) => el("tr", {}, el("td", { class: "wrap" }, src), el("td", {}, lic))))))) : null);
+      const fb = m.found_by;
+      const t = m.try_counts;
+      replace(el("div", { class: "stack" },
+        m.error ? banner("warning", "The configuration can't be read.", m.error) : null,
+        !m.model ? card(null, el("p", { class: "empty" }, "The policy has no ML layer."),
+          el("p", { class: "muted" }, "A model is chosen under ", el("a", { href: "/settings" }, "Settings for every application"), ". Records of earlier runs with one are counted below.")) : null,
+        el("div", { class: "tiles" },
+          tile("Found by the ML layer alone", fb.ml_only, "the rules found nothing", true),
+          tile("Found by both", fb.both, "the rules and the ML layer"),
+          tile("Found by the rules alone", fb.rules_only, "the ML layer found nothing"),
+          tile("Alerts the ML layer made", fb.ml_alerts, "in alert mode")),
+        el("p", { class: "inline-form" },
+          goLink(link({ found_by: "ml" }), "The records the ML layer alone found"),
+          goLink(link({ found_by: "both" }), "Those both found"),
+          goLink(link({ found_by: "rules" }), "Those the rules alone found")),
+        card("This site's scores",
+          m.scores ? [
+            el("p", { class: "muted" }, `${nf.format(m.scores.scored)} requests the model ${m.scores.model} scored in this period, recorded or not, from the IDS's counts.` +
+              (m.scores.unscored ? ` ${nf.format(m.scores.unscored)} more had no field long enough to score.` : "") +
+              ` The bars are on a log scale.`),
+            scoreHistogram(m.scores)]
+            : el("p", { class: "empty" }, "No scores in this period: the IDS has not run with this model, or ran before the period.")),
+        m.try ? card(`Try model ${m.try.name} ${m.try.version}`,
+          el("p", { class: "muted" }, "It runs beside the model on every request and never makes an alert. On the records that have both:"),
+          t ? kv([
+            ["Records with both", nf.format(t.records)],
+            ["Found by both", nf.format(t.both)],
+            ["Found by the model alone", nf.format(t.main_only)],
+            ["Found by the try model alone", nf.format(t.try_only)]])
+            : el("p", { class: "empty" }, "No record of this period has the try model's result yet."),
+          el("p", { class: "muted" }, "A record is written only when something was found, so a request neither model found is not in these counts.")) : null,
+        m.model ? facts(m.model, "The model") : null,
+        m.try ? facts(m.try, "The try model's package") : null,
+        m.applications.length ? card("Applications",
+          el("div", { class: "table-wrap" }, el("table", { class: "wide" },
+            el("thead", {}, el("tr", {}, el("th", {}, "Application"), el("th", {}, "ML mode"), el("th", { class: "num" }, "Threshold"), el("th", { class: "num" }, "ML exceptions"))),
+            el("tbody", {}, m.applications.map((a) => el("tr", {},
+              el("td", {}, el("a", { href: appLink(a.name, "settings") }, a.name)),
+              el("td", {}, a.mode),
+              el("td", { class: "num" }, mlNum(a.threshold), a.own_threshold ? el("span", { class: "muted" }, " its own") : null),
+              el("td", { class: "num" }, nf.format(a.exceptions)))))))) : null));
+    };
+    const run = every(load);
+    period.onChange(() => {
+      history.replaceState(null, "", address());
+      view.classList.add("loading");
+      run();
+    });
+  }
+
   function enginePage() {
     every(async () => {
       const [p, ctl] = await Promise.all([api("/api/engine"), api("/api/control")]);
@@ -3718,6 +4142,8 @@
           ["Paranoia level", p.applications.length ? `${l.engine.paranoia_level} by default; an application may have its own` : l.engine.paranoia_level],
           ["Rule status", el("a", { href: "/rules" }, `${nf.format(p.active_rules - p.above_level_rules)} run, ` +
             `${nf.format(p.above_level_rules)} above level ${level}, ${nf.format(p.excluded_rules)} excluded`)],
+          ["ML layer", l.ml ? [el("a", { href: "/model" }, l.ml.model), ` (${l.ml.engine}), threshold ${mlNum(l.ml.threshold)}, mode ${l.ml.mode} by default, at most ${nf.format(l.ml.max_chars)} characters per request`,
+            l.ml.try ? el("div", { class: "sub" }, `Try model ${l.ml.try.model}, threshold ${mlNum(l.ml.try.threshold)}: never makes an alert`) : null] : "none"],
           ["Configuration", [el("code", { class: "wrap" }, l.engine.config), copyButton(l.engine.config, "the fingerprint")]]]))
           : card("Running configuration", el("p", { class: "empty" }, "No start record has been read yet.")),
         p.applications.length ? aboutCard("Applications", "Each application's requests are checked against its profile and run with its own level and rule exceptions. " +
@@ -3729,7 +4155,7 @@
               el("td", { class: "mono nowrap" }, a.hosts.map((h) => el("div", {}, h))),
               el("td", { class: "mono nowrap" }, a.paths ? a.paths.map((x) => el("div", {}, x)) : "every path"),
               el("td", { class: "mono nowrap" }, a.profile),
-              el("td", {}, a.mode),
+              el("td", {}, a.mode, a.ml && a.ml.mode ? el("div", { class: "sub" }, "ML " + a.ml.mode) : null),
               el("td", {}, String(a.paranoia_level)),
               el("td", { class: "num" }, el("a", { href: "/rules?" + query({ app: a.name }), title: "The rules and exceptions of this application" }, nf.format(a.exceptions.length))),
               el("td", { class: "wrap sub" }, a.notes && a.notes.length ? a.notes.map((n) => el("div", {}, n)) : "–"))))))) : null,
@@ -4231,10 +4657,11 @@
             out ? el("span", {}, `response score ${out.total} / ${out.threshold}`) : null,
             hitGroups.length ? el("span", {}, hitGroups.join(", ")) : el("span", {}, "no rule matched"),
             prof && prof.findings.length ? profileBadge([...new Set(prof.findings.map((f) => f.kind))]) : null,
+            r.ml && typeof r.ml.score === "number" ? el("span", {}, `ML score ${mlNum(r.ml.score)} / ${mlNum(r.ml.threshold)}`) : null,
             el("span", {}, `${a.config.name}, level ${a.paranoia_level}`),
             a.pending ? el("span", {}, `with ${a.pending.changes.length} pending ${a.pending.changes.length === 1 ? "change" : "changes"}`) : null,
             app ? el("span", {}, "application " + appName(app.name)) : null,
-            el("span", { title: "How long the rules and the profile took" }, `${a.ms.toFixed(2)} ms`))),
+            el("span", { title: r.ml ? "How long the rules, the profile and the ML layer took" : "How long the rules and the profile took" }, `${a.ms.toFixed(2)} ms`))),
         expectCard,
         a.pending ? card(`With the pending changes ${a.pending.object === "global" ? "for every application" : "of " + a.pending.reach}`,
           el("p", { class: "muted" }, "Not applied yet: the IDS does not run them. The configuration was built with them for this test only."),
@@ -4258,7 +4685,8 @@
             ["By category", byCategory.length || uncategorised > 0 ? el("ul", { class: "plain" },
               byCategory.map(([k, v]) => el("li", {}, categories[k] || k, " ", el("strong", {}, String(v)), " ", el("span", { class: "muted" }, `(${k})`))),
               uncategorised > 0 ? el("li", {}, "No category ", el("strong", {}, String(uncategorised)), " ", el("span", { class: "muted" }, "(rules that add to the total only)")) : null) : ""],
-            ["Alert by", r.alert_by && r.alert_by.length ? r.alert_by.join(", ") : ""]])),
+            ["Alert by", r.alert_by && r.alert_by.length ? r.alert_by.join(", ") : ""],
+            ["Found by", r.found_by && r.found_by.length ? r.found_by.join(", ") : ""]])),
           card("Analysis", kv([
             ["Complete", an.complete ? "yes" : "no — a clean result does not cover the parts that were not inspected"],
             ["Body", `${an.body}${an.body_format ? " as " + an.body_format : ""}${an.body_reason ? " (" + an.body_reason + ")" : ""}`],
@@ -4275,6 +4703,7 @@
           el("tbody", {}, prof.findings.map((f) => el("tr", {},
             el("td", { class: "nowrap" }, f.kind), el("td", { class: "mono loc" }, f.location), el("td", { class: "wrap" }, f.message))))))
           : el("p", { class: "muted" }, "The request is what the profile allows.")) : null) : null,
+        mlCard(r.ml),
         card("What the engine read", kv([
           ["Request line", el("code", { class: "wrap" }, line)],
           ["Path, decoded", el("code", { class: "wrap" }, rd.path || "–")],
@@ -5011,6 +5440,25 @@
         if (!m.skips[s.id].length) delete m.skips[s.id];
       });
       const list = (items, empty) => items.length ? el("ul", { class: "plain" }, items) : el("p", { class: "muted" }, empty);
+      // The ML layer (ML11): the configuration's model on the mix's
+      // requests, with a threshold of the mix's own.
+      const mlOn = el("input", { type: "checkbox", name: "ml", checked: !!mix.ml });
+      mlOn.addEventListener("change", () => save((m) => { m.ml = mlOn.checked; }));
+      const mlThreshold = el("input", { name: "ml-threshold", inputmode: "decimal", autocomplete: "off",
+        value: typeof mix.ml_threshold === "number" ? String(mix.ml_threshold) : "", placeholder: cat && cat.ml_model ? `the model's, ${mlNum(cat.ml_threshold)}` : "the model's" });
+      mlThreshold.addEventListener("change", () => {
+        const v = mlThreshold.value.trim();
+        if (v !== "" && !(Number.isFinite(Number(v)) && Math.abs(Number(v)) <= 1000)) {
+          say("error", "The ML threshold was not saved.", "It is a number of -1,000 to 1,000, or empty for the model's.");
+          return;
+        }
+        save((m) => { if (v === "") delete m.ml_threshold; else m.ml_threshold = Number(v); });
+      });
+      const mlPart = cat && cat.ml_model ? el("div", { class: "mix-ml" }, el("h3", {}, "ML layer"),
+        el("label", { class: "check-row" }, mlOn, ` Run the model ${cat.ml_model} on the mix's requests`),
+        el("div", { class: "test-bar" }, field("ML threshold", mlThreshold)),
+        el("p", { class: "muted" }, "Its finding, a score over the threshold or a side rule's hit, makes the request an alert of the mix, as in alert mode. The applications' ML exceptions are not used."))
+        : mix.ml ? el("p", { class: "muted" }, "The mix runs the ML layer, and this configuration has none: it runs the rules alone.") : null;
       return el("section", { class: "card" },
         el("h2", {}, "Threshold, settings and exceptions"),
         el("p", { class: "muted" }, "They apply to the mix only, for every request; the IDS's side of the comparison keeps its own."),
@@ -5025,7 +5473,8 @@
           el("div", {}, el("h3", {}, "Exceptions"),
             list(skips.map((s) => el("li", { class: "mix-item" }, el("span", {}, `Rule ${s.id} skips `, el("code", {}, s.v)),
               button("Remove", () => removeSkip(s), "link", "close"))), "None."),
-            el("div", { class: "test-bar" }, field("Rule", skipRule), field("Variable", skipVar), button("Add", addSkip, "small", "add")))));
+            el("div", { class: "test-bar" }, field("Rule", skipRule), field("Variable", skipVar), button("Add", addSkip, "small", "add")))),
+        mlPart);
     }
 
     // ---- From the mix to the IDS (X12) ----
@@ -5181,8 +5630,10 @@
 
     // With a response, its own score too (B6).
     const scoreCell = (o) => el("td", { class: "num nowrap" }, `${o.score} / ${o.threshold}`,
-      o.outbound !== undefined ? el("div", { class: "sub", title: "The response's score and its threshold" }, `response ${o.outbound} / ${o.outbound_threshold}`) : null);
-    const alertCell = (o) => el("td", { class: "nowrap" }, o.alert ? el("span", { class: "badge alert" }, "alert") : el("span", { class: "badge" }, "no alert"));
+      o.outbound !== undefined ? el("div", { class: "sub", title: "The response's score and its threshold" }, `response ${o.outbound} / ${o.outbound_threshold}`) : null,
+      o.ml_score !== undefined ? el("div", { class: "sub", title: "The ML layer's score and its threshold" }, `ML ${mlNum(o.ml_score)} / ${mlNum(o.ml_threshold)}`) : null);
+    const alertCell = (o) => el("td", { class: "nowrap" }, o.alert ? el("span", { class: "badge alert" }, "alert") : el("span", { class: "badge" }, "no alert"),
+      o.ml_found ? el("div", { class: "sub" }, o.alert_by && !o.alert_by.includes("ml") ? "ML found it (monitor)" : "ML found it") : null);
     const ruleChips = (ids) => ids.length ? el("div", { class: "chips" }, ids.map((id) => ruleLink(id, "chip"))) : el("span", { class: "muted" }, "–");
 
     function resultCards() {
@@ -5741,6 +6192,6 @@
   }
   if (view && !view.firstChild) setTimeout(() => { if (!drawn && !view.firstChild) view.append(skeleton()); }, 200);
 
-  const pages = { overview: overviewPage, alerts: alertsPage, alert: alertPage, rules: rulesPage, rule: rulePage, applications: applicationsPage, application: applicationPage, settings: settingsPage, settingshistory: settingsHistoryPage, proposals: proposalsPage, analyse: analysePage, clients: clientsPage, client: clientPage, endpoints: endpointsPage, records: recordsPage, dashsettings: dashSettingsPage, engine: enginePage, test: testPage, sandbox: sandboxPage, users: usersPage, account: accountPage, log: logPage, login: loginPage };
+  const pages = { overview: overviewPage, alerts: alertsPage, alert: alertPage, rules: rulesPage, rule: rulePage, applications: applicationsPage, application: applicationPage, settings: settingsPage, settingshistory: settingsHistoryPage, proposals: proposalsPage, analyse: analysePage, clients: clientsPage, client: clientPage, endpoints: endpointsPage, records: recordsPage, dashsettings: dashSettingsPage, engine: enginePage, model: modelPage, test: testPage, sandbox: sandboxPage, users: usersPage, account: accountPage, log: logPage, login: loginPage };
   if (pages[page] && (view || page === "login")) pages[page]();
 })();

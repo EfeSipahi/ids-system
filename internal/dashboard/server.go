@@ -173,7 +173,7 @@ type pageData struct {
 	Static string
 }
 
-var pageNames = []string{"overview", "alerts", "alert", "rules", "rule", "applications", "application", "settings", "settingshistory", "proposals", "analyse", "records", "clients", "client", "endpoints", "dashsettings", "engine", "test", "sandbox", "users", "account", "log", "login", "notfound", "forbidden"}
+var pageNames = []string{"overview", "alerts", "alert", "rules", "rule", "applications", "application", "settings", "settingshistory", "proposals", "analyse", "records", "clients", "client", "endpoints", "dashsettings", "engine", "model", "test", "sandbox", "users", "account", "log", "login", "notfound", "forbidden"}
 
 func (s *Server) loadPages() error {
 	s.pages = map[string]*template.Template{}
@@ -222,6 +222,7 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("GET /settings/history", page("settingshistory", "History of the settings for every application", RoleViewer))
 	mux.Handle("GET /proposals", page("proposals", "Proposed changes", RoleAdmin))
 	mux.Handle("GET /engine", page("engine", "Engine and live input", RoleViewer))
+	mux.Handle("GET /model", page("model", "ML model", RoleViewer))
 	mux.Handle("GET /test", page("test", "Sandbox: one request", RoleAnalyst))
 	mux.Handle("GET /sandbox", page("sandbox", "Sandbox: mixes", RoleAnalyst))
 	mux.Handle("GET /analyse", page("analyse", "Analyse files", RoleAnalyst))
@@ -237,6 +238,7 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("GET /api/applications", s.tokenAPI(RoleViewer, s.apiApplications))
 	mux.Handle("GET /api/applications/{name}", s.tokenAPI(RoleViewer, s.apiApplication))
 	mux.Handle("GET /api/engine", s.tokenAPI(RoleViewer, s.apiEngine))
+	mux.Handle("GET /api/model", s.tokenAPI(RoleViewer, s.apiModel))
 	// The Test tab: its examples and own rules' requests are open to an
 	// analyst's token too (stage 7 of docs/mcp/development-plan-mcp-2.md).
 	mux.Handle("GET /api/test", s.tokenAPI(RoleAnalyst, s.apiTest))

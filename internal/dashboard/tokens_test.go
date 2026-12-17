@@ -489,6 +489,8 @@ var tokenRoutes = map[string]string{
 	"POST /api/analyse":          RoleAnalyst,
 	"POST /api/analyse/stop":     RoleAnalyst,
 	"POST /api/analyse/try":      RoleAnalyst,
+	// ML stage 8: the Model page (ML11 of docs/ml/development-plan-ml-layer.md)
+	"GET /api/model": RoleViewer,
 }
 
 // TestTokenRouteList: the routes server.go opens to tokens are exactly
@@ -512,12 +514,12 @@ func TestTokenRouteList(t *testing.T) {
 			t.Errorf("%s is open to tokens, but not in the approved list", route)
 		}
 	}
-	// Of the 62 API routes, 51 are open to tokens and 11 stay a person's
+	// Of the 63 API routes, 52 are open to tokens and 11 stay a person's
 	// (MA8 of docs/mcp/development-plan-mcp-2.md, and choosing the open
 	// mix, note 6 there).
 	people := regexp.MustCompile(`mux\.Handle\("[A-Z]+ /api/[^"]*", s\.requireAPI\(`).FindAllString(string(src), -1)
-	if len(got) != 51 || len(people) != 11 {
-		t.Errorf("%d routes open to tokens and %d a person's, want 51 and 11", len(got), len(people))
+	if len(got) != 52 || len(people) != 11 {
+		t.Errorf("%d routes open to tokens and %d a person's, want 52 and 11", len(got), len(people))
 	}
 }
 
@@ -540,7 +542,7 @@ func TestTokenRoutes(t *testing.T) {
 		"GET /api/overview": "GET /api/overview", "GET /api/alerts": "GET /api/alerts", "GET /api/records/a": "GET /api/records/{id}",
 		"GET /api/rules": "GET /api/rules", "GET /api/rules/942100": "GET /api/rules/{id}", "GET /api/applications": "GET /api/applications",
 		"GET /api/applications/none": "GET /api/applications/{name}", "GET /api/applications/shop/settings": "GET /api/applications/{name}/settings",
-		"GET /api/applications/shop/profile": "GET /api/applications/{name}/profile", "GET /api/engine": "GET /api/engine",
+		"GET /api/applications/shop/profile": "GET /api/applications/{name}/profile", "GET /api/engine": "GET /api/engine", "GET /api/model": "GET /api/model",
 		"GET /api/control": "GET /api/control", "GET /api/changes?object=global": "GET /api/changes", "GET /api/versions": "GET /api/versions",
 		"GET /api/changes/preview?object=global": "GET /api/changes/preview", "GET /api/marks/a": "GET /api/marks/{id}",
 		"GET /api/token": "GET /api/token", "POST /api/changes": "POST /api/changes", "POST /api/test": "POST /api/test",

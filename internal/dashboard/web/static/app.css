@@ -911,3 +911,17 @@ fieldset.own-for { border: 0; margin: 0; padding: 0; display: grid; gap: 8px; }
 textarea.own-text { white-space: pre; overflow: auto; background: var(--layer-2); }
 .own-controls { display: inline-flex; gap: 8px; }
 .own-box:not(:empty) { margin-top: 16px; }
+
+/* The ML layer (ML11 of docs/ml/development-plan-ml-layer.md): what found
+   a record, the excerpt with its strongest pieces marked, the histogram */
+.badge.found::before { background: var(--muted); border-radius: 1px; }
+.badge.ml::before { background: transparent; border: 2px solid var(--tag-green); border-radius: 50%; width: 6px; height: 6px; }
+table.list col.found { width: 7.5rem; }
+table.list.found col.groups { width: 10rem; }
+table.list.found.reviewed col.client { width: 8.5rem; }
+pre.ml-excerpt mark { background: var(--tag-red-bg); color: var(--tag-red); }
+.chart .threshold { stroke: var(--text-2); stroke-width: 1.5; stroke-dasharray: 6 4; }
+.chart .threshold-label { fill: var(--text-2); font-size: 12px; font-variant-numeric: tabular-nums; }
+/* The threshold preview: its line, its table and the line under it */
+.ml-threshold > .table-wrap { margin-top: 8px; }
+.ml-threshold > p { margin: 16px 0 0; }

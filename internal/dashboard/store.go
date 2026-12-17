@@ -93,8 +93,11 @@ type entry struct {
 	// profFindings are the profile's findings, for the suggestions of an
 	// application's Profile tab (W15).
 	profFindings []profFinding
-	// ml is the record's ML section in short, nil without one.
-	ml *entryML
+	// ml is the record's ML section in short, nil without one, and
+	// foundBy every layer whose own condition was met (records-format.md,
+	// section 4.1), worked out from the record when it has none.
+	ml      *entryML
+	foundBy []string
 
 	file   *recordFile
 	offset int64
@@ -132,11 +135,55 @@ var severityWeights = map[string]int{"CRITICAL": 5, "ERROR": 4, "WARNING": 3, "N
 // the model, the score and the field it came from, and the fields of the
 // side rules' hits.
 type entryML struct {
+	model     string
+	mode      string
+	score     *float64
+	threshold float64
+	field     ml.Field
+	hits      []ml.Field
+	// found is true when the layer found the request; rules counts the
+	// side rules' hits.
+	found bool
+	rules int
+	// try is the try model's part, nil without one (ML12).
+	try *entryMLTry
+}
+
+// entryMLTry is a record's try model: its score and whether it would have
+// found the request.
+type entryMLTry struct {
 	model string
 	score *float64
-	field ml.Field
-	hits  []ml.Field
+	found bool
 }
+
+// entryFoundBy is a record's found_by, or for a record made without the
+// ML layer, the same worked out from its scores and profile findings.
+func entryFoundBy(rec record.Request) []string {
+	if rec.FoundBy != nil {
+		return rec.FoundBy
+	}
+	var by []string
+	if rec.Score.Exceeded {
+		by = append(by, result.AlertByRules)
+	}
+	if rec.Outbound != nil && rec.Outbound.Exceeded {
+		by = append(by, result.AlertByResponse)
+	}
+	if rec.Profile != nil && len(rec.Profile.Findings) > 0 {
+		by = append(by, result.AlertByProfile)
+	}
+	return by
+}
+
+// foundByRules is true when the rules found the request: the request
+// rules' score or the response's outbound score reached its threshold.
+func (e *entry) foundByRules() bool {
+	return slices.Contains(e.foundBy, result.AlertByRules) || slices.Contains(e.foundBy, result.AlertByResponse)
+}
+
+// foundByML is true when the ML layer found the request.
+func (e *entry) foundByML() bool { return slices.Contains(e.foundBy, result.AlertByML) }
 
 type countsEntry struct {
 	record.Counts
@@ -258,7 +305,7 @@ func (s *store) add(f *recordFile, offset int64, line []byte) {
 			e.outbound, e.outThreshold = o.Total, o.Threshold
 		}
 		if m := rec.ML; m != nil {
-			em := &entryML{model: m.Model, score: m.Score}
+			em := &entryML{model: m.Model, mode: m.Mode, score: m.Score, threshold: m.Threshold, found: slices.Contains(rec.FoundBy, result.AlertByML), rules: len(m.Rules)}
 			if m.Field != nil {
 				em.field = *m.Field
 			}
@@ -270,8 +317,12 @@ func (s *store) add(f *recordFile, offset int64, line []byte) {
 				}
 				em.hits = append(em.hits, f)
 			}
+			if t := m.Try; t != nil {
+				em.try = &entryMLTry{model: t.Model, score: t.Score, found: t.Exceeded || len(t.Rules) > 0}
+			}
 			e.ml = em
 		}
+		e.foundBy = entryFoundBy(rec)
 		if rec.Profile != nil {
 			e.profiled = len(rec.Profile.Findings) > 0
 			for _, finding := range rec.Profile.Findings {
@@ -465,4 +516,12 @@ func fileGroup(file string) string {
 		}
 	}
 	return "Other"
+}
+
+// mlScore is the record's ML score, nil without one.
+func (e *entry) mlScore() *float64 {
+	if e.ml == nil {
+		return nil
+	}
+	return e.ml.score
 }

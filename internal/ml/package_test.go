@@ -187,6 +187,32 @@ func TestOpenRef(t *testing.T) {
 	}
 }
 
+// List reads the manifests of a models folder, sorted, and says which
+// folder holds another model; folders without model.json are not listed.
+func TestList(t *testing.T) {
+	dir := writePackage(t, "count", "2", nil, testRequest{1, 0.5})
+	models := filepath.Dir(dir)
+	if err := os.Rename(writePackage(t, "count", "10", nil, testRequest{1, 0.5}), filepath.Join(models, "count-10")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(filepath.Join(models, "empty-1"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(dir, filepath.Join(models, "other-1")); err != nil {
+		t.Fatal(err)
+	}
+	got := ml.List(models)
+	if len(got) != 2 || got[0].Ref.String() != "count 10" || got[0].Error != "" || got[1].Ref.String() != "count 2" || !strings.Contains(got[1].Error, "the folder other-1 holds model count 2") {
+		t.Errorf("list %+v", got)
+	}
+	if got[0].Manifest.Engine != "test-header-count" {
+		t.Errorf("manifest %+v", got[0].Manifest)
+	}
+	if ml.List(filepath.Join(models, "missing")) != nil {
+		t.Error("a missing folder lists packages")
+	}
+}
+
 func TestGramJSON(t *testing.T) {
 	b, err := json.Marshal([]ml.Gram{{Text: "<scr", Share: 0.123456}, {Text: `"'`, Share: 2}})
 	if err != nil {

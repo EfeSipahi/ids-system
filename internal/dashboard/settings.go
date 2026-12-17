@@ -108,6 +108,8 @@ type settingsPage struct {
 	Machine    bool                `json:"machine"`
 	// Settings are the CRS settings an exception may change, by kind.
 	Settings []settingInfo `json:"settings"`
+	// ML is the policy's ML layer and the models on this machine.
+	ML *settingsML `json:"ml"`
 }
 
 // neededFiles are the CRS files without which the rules don't work.
@@ -205,6 +207,11 @@ func (s *Server) apiSettings(w http.ResponseWriter, r *http.Request) {
 	p.BodyLimit, p.RequireProfile, p.Records = raw.RequestBodyLimit, raw.RequireProfile, raw.Records
 	if raw.Live != nil {
 		p.Live = *raw.Live
+	}
+	if prod, err := config.Load(s.control.path); err == nil {
+		p.ML = newSettingsML(prod)
+	} else {
+		p.ML = newSettingsML(nil)
 	}
 	if wk, err := s.control.newWork(); err == nil {
 		for _, a := range raw.Applications {
@@ -317,6 +324,9 @@ type appSettings struct {
 	Settings []settingInfo `json:"settings"`
 	// Socket is the live input's socket, for the ids_copy block (W18).
 	Socket string `json:"socket,omitempty"`
+	// ML is the application's ML settings, nil when the policy has no ML
+	// layer.
+	ML *appSettingsML `json:"ml,omitempty"`
 }
 
 type settingInfo struct {
@@ -382,6 +392,9 @@ func (s *Server) apiAppSettings(w http.ResponseWriter, r *http.Request) {
 	a.Mode, a.Level, a.Exceptions = prof.Mode, prof.Level, nonNil(prof.Exceptions)
 	if a.Mode == "" {
 		a.Mode = profile.ModeMonitor
+	}
+	if prod, err := config.Load(s.control.path); err == nil {
+		a.ML = newAppSettingsML(prod, name)
 	}
 	writeJSON(w, http.StatusOK, a)
 }

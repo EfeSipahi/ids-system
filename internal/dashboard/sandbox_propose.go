@@ -301,6 +301,11 @@ func (s *Server) proposal(mix sandboxMix, to string, admin bool) (mixProposal, e
 		// no change of the dashboard sets it.
 		pr.Notes = append(pr.Notes, fmt.Sprintf("the mix ran with a threshold of %d; the IDS's threshold is CRS's, the same for every application, and no change of the dashboard sets it", mix.Threshold))
 	}
+	if mix.ML && mix.MLThreshold != nil {
+		// An application's ML threshold is a change of its own, with the
+		// threshold preview (section 6.4 of docs/ml/build-plan-ml-layer.md).
+		pr.Notes = append(pr.Notes, fmt.Sprintf("the mix ran the ML layer with a threshold of %s; an application's ML threshold is set on its Settings tab, whose preview counts the requests it would find", formatThreshold(*mix.MLThreshold)))
+	}
 	switch {
 	case app == nil && (len(want) > 0 || len(mix.Skips) > 0):
 		pr.Notes = append(pr.Notes, "exceptions and CRS settings are an application's: choose an application to propose them for it")

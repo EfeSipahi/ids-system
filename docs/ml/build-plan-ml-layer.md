@@ -223,8 +223,9 @@ Rules for the work (from `CLAUDE.md` and earlier sessions): test runs use `-reco
 | 5. Equality | Done 17 December 2026: 1,662,765 of 1,662,765 requests equal |
 | 6. Into the analysis | Done 17 December 2026 |
 | 7. Changes and the threshold preview | Done 17 December 2026 |
-| 8. The dashboard | Next |
-| 9–12 | Not started |
+| 8. The dashboard | Done 17 December 2026 |
+| 9. Alerts out and MCP | Next |
+| 10–12 | Not started |
 
 ## 15. Notes from the work
 
@@ -258,3 +259,26 @@ Rules for the work (from `CLAUDE.md` and earlier sessions): test runs use `-reco
    - `ids-offline` prints a line per request (`ml lorica 6: score …, threshold …: ALERT (ml); field query q`), and grams and excerpt only with `-show-values`; its JSON has `ml` and `found_by` per request and `startup.ml`.
    - The budget counts each distinct value once, as the model scores it once; a value longer than 2,048 characters counts 2,048 (the cut).
 4. Stage 7, 17 December 2026: the seven kinds of section 6.4 in `internal/dashboard/control_ml.go`, with their texts for the change log ("ML threshold 2.5 for csic-shop", "The model skips cookie JSESSIONID on /tienda1/* for csic-shop"); checking a change opens the model packages, so a missing package or one that fails its vectors is refused when the change is added. The ML threshold, the modes and the model are broad changes for access tokens (MC4), and an ML exception without paths. Tests: every kind applied and taken back to the files byte for byte, the refusals, the analyst's kinds, and the preview of ten changes on records with ML sections and a histogram.
+5. Stage 8, 17 December 2026: the dashboard (ML11).
+   - What was built:
+     - An alert's page: the ML score beside the rules' score, "Found by", and the ML card (model, mode, score against the threshold, field, the try model, the excerpt with its strongest pieces marked, and what each piece adds to the score).
+     - The alerts list: the `found_by` filter (`rules`, `ml`, `both`), its chip, and a "Found by" column. Both show only once a record has an ML section, so a dashboard without the layer looks as before. An older record without `found_by` gets it from its score, its outbound score and its profile findings.
+     - The Overview: an ML card (found by the layer, the alerts it made, those the rules did not find, with a link to them), and the Found by column in Latest alerts.
+     - An application's Settings tab: the ML mode, the threshold with its preview, and the exceptions. Settings: the model, the try model and the default mode, with the models of the models folder to choose from (`ml.List` reads their manifests unchecked; adding the change checks the package).
+     - The Engine page: the model line, and each application's ML mode.
+     - The Test tab and the sandbox: the ML result. A mix turns the layer on (`ml`) and may try a threshold (`ml_threshold`), as `alert` for every request; Analyse files runs it too.
+     - The ML model page (`/model`, `GET /api/model`, a viewer's): the found-by counts, the histogram of the period's scores on a log scale with the threshold, the try comparison, the facts and licences of `model.json`, and each application's mode, threshold and exceptions.
+   - A scratch run: 390 requests (300 normal, 90 attack variants) went through `ids-offline -replay` with `lorica 6` in `alert` and a copy named `lorica 7` (threshold 1.6) as the try model. It wrote 74 records: 37 found by both, 19 by the layer alone, 18 by the rules alone. The try comparison gave 55 found by both, 1 by the model alone, 0 by the try model alone. A threshold of 0.5 for the application gave, over 24 hours, 56 over the threshold now and 57 to 59 after the change.
+   - The browser round found three things, now fixed:
+     - The histogram's tooltip said "1 requests".
+     - The line under the threshold preview's table touched it; the preview now keeps 8 px above its table and 16 px under it.
+     - On the Overview an alert of the layer alone showed score 0 and no groups, with nothing saying what found it; Latest alerts now has the Found by column.
+   - The Found by column takes 7.5rem from the list. The request keeps 136 px at 1440 (about 7rem of text, the aim in `app.css`) and 232 px at 1920. At 1366 the list scrolls in its frame, as it did before (its minimum width is 1,100 px).
+   - `tools/spacing-check.js` (with `/model` added): 26 pages in 3 views, no findings.
+   - Tests:
+     - `TestList`.
+     - `TestMLInTheLists`: the filter, the overview, the engine page and the model page's counts, on records with and without ML sections.
+     - `TestMLSettingsAndModelAPI`.
+     - `TestSandboxML`.
+     - The settings answer has `ml` (the models folder and its models) also without a layer, as Settings starts the layer from it; the MCP's `global_settings.json` golden file has it, with the test's folder written `MODELS`.
+     - The token route tests: 63 API routes, 52 open to tokens with `GET /api/model`. `docs/mcp/mcp-server.md` says so; section 8 of `docs/dashboard/dashboard-state.md` has the mix's two fields.

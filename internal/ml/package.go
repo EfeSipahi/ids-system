@@ -425,3 +425,48 @@ func (p *Package) checkRequestVectors() error {
 	}
 	return nil
 }
+
+// Listed is a package found in a models folder: its manifest as read, not
+// checked, or why it could not be read.
+type Listed struct {
+	Ref      Ref
+	Manifest Manifest
+	Error    string
+}
+
+// List names the packages of a models folder: each folder NAME-VERSION
+// with a model.json, sorted by name and then version. It reads only the
+// manifests; Open checks a package. A folder that is missing gives none.
+func List(models string) []Listed {
+	dirs, err := os.ReadDir(models)
+	if err != nil {
+		return nil
+	}
+	var out []Listed
+	for _, d := range dirs {
+		if !d.IsDir() && d.Type()&os.ModeSymlink == 0 {
+			continue
+		}
+		dir := filepath.Join(models, d.Name())
+		raw, err := os.ReadFile(filepath.Join(dir, "model.json"))
+		if err != nil {
+			continue
+		}
+		l := Listed{}
+		if err := json.Unmarshal(raw, &l.Manifest); err != nil {
+			l.Error = "model.json can't be read: " + err.Error()
+		}
+		l.Ref = Ref{Name: l.Manifest.Name, Version: l.Manifest.Version}
+		if l.Error == "" && d.Name() != l.Manifest.Name+"-"+l.Manifest.Version {
+			l.Error = fmt.Sprintf("the folder %s holds model %s %s", d.Name(), l.Manifest.Name, l.Manifest.Version)
+		}
+		out = append(out, l)
+	}
+	slices.SortFunc(out, func(a, b Listed) int {
+		if c := strings.Compare(a.Ref.Name, b.Ref.Name); c != 0 {
+			return c
+		}
+		return strings.Compare(a.Ref.Version, b.Ref.Version)
+	})
+	return out
+}

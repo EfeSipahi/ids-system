@@ -65,6 +65,10 @@ type sandboxCatalogue struct {
 	// choices for them, with the configuration's applications.
 	Drafts []draftRow    `json:"drafts"`
 	Form   ownFormChoice `json:"form"`
+	// MLModel and MLThreshold are the configuration's ML model and its
+	// threshold, which a mix may run (ML11); empty without an ML layer.
+	MLModel     string  `json:"ml_model,omitempty"`
+	MLThreshold float64 `json:"ml_threshold,omitempty"`
 }
 
 // ownFormChoice is what the own-rule form offers.
@@ -152,6 +156,9 @@ func (s *Server) sandboxCatalogue(mix sandboxMix) (sandboxCatalogue, error) {
 		}
 	}
 	cat.Drafts = draftRows(mix.Drafts, apps)
+	if l := ms.mix.ml; l != nil {
+		cat.MLModel, cat.MLThreshold = l.Main.ID(), l.Main.Manifest.Threshold
+	}
 	for _, st := range ms.mix.rules.Statuses() {
 		r := sandboxRule{ID: st.ID, Msg: st.Msg, Level: st.ParanoiaLevel, File: filepath.Base(st.Pos.File), Group: mixGroup(st), Own: st.Own,
 			Applications: st.Applications, Pending: ms.pending[st.ID], Draft: ms.drafts[st.ID]}
@@ -233,9 +240,12 @@ type sandboxOutcome struct {
 	Application string   `json:"application,omitempty"`
 	AlertBy     []string `json:"alert_by,omitempty"`
 	// ML is the ML layer's score and threshold, when the configuration
-	// has an ML layer that scored the request.
+	// has an ML layer that scored the request; MLFound is true when the
+	// layer found the request (a score over the threshold or a side
+	// rule's hit), whatever its mode.
 	ML          *float64 `json:"ml_score,omitempty"`
 	MLThreshold float64  `json:"ml_threshold,omitempty"`
+	MLFound     bool     `json:"ml_found,omitempty"`
 }
 
 type sandboxRow struct {
@@ -329,6 +339,10 @@ func (s *Server) runMix(ctx context.Context, mix sandboxMix) (sandboxRunAnswer, 
 		Notes: append(ms.notes, notes...)}
 	matched := map[int]int{}
 	alone := map[int]int{}
+	withML := mix.ML && ms.mix.ml != nil
+	if mix.ML && ms.mix.ml == nil {
+		a.Notes = append(a.Notes, "the configuration has no ML layer, so the mix runs the rules alone")
+	}
 	for i, q := range mix.Requests {
 		row := sandboxRow{Name: q.Name}
 		if reqs[i].err != nil {
@@ -337,6 +351,9 @@ func (s *Server) runMix(ctx context.Context, mix sandboxMix) (sandboxRunAnswer, 
 			continue
 		}
 		mixOut, _ := runOneMix(ms.mix, tuning, reqs[i].rec, reqs[i].resp, nil)
+		if withML {
+			mixML(ms.mix, mix.MLThreshold, reqs[i].rec, &mixOut)
+		}
 		row.Mix = &mixOut
 		idsOut := runAsIDS(ms.disk, reqs[i].rec, reqs[i].resp)
 		row.IDS = &idsOut
@@ -403,11 +420,35 @@ func runAsIDS(rs *ruleSet, rec httpmodel.Received, resp *httpmodel.ReceivedRespo
 	out.outbound(a.Outbound)
 	if a.ML != nil {
 		out.ML, out.MLThreshold = a.ML.Score, a.ML.Threshold
+		out.MLFound = o.ML.Found()
 	}
 	if app != nil {
 		out.Application = app.Name
 	}
 	return out
+}
+
+// mixML runs a mix's ML layer on one request: the configuration's model,
+// on no application's exceptions, with the mix's threshold or the
+// model's. Its finding makes the request an alert, as in alert mode.
+func mixML(rs *ruleSet, mixThreshold *float64, rec httpmodel.Received, out *sandboxOutcome) {
+	l := *rs.ml
+	l.Mode = profile.MLAlert
+	o := l.Evaluate(httpmodel.NewWith(rec, rs.parsing), nil)
+	if o == nil {
+		return
+	}
+	threshold := o.Threshold
+	if mixThreshold != nil {
+		threshold = *mixThreshold
+	}
+	out.MLThreshold = threshold
+	if o.Result.Scored {
+		score := o.Result.Score
+		out.ML = &score
+	}
+	out.MLFound = o.Result.Scored && o.Result.Score > threshold || len(o.Result.Rules) > 0
+	out.Alert = out.Alert || out.MLFound
 }
 
 func nonNilInts(list []int) []int {

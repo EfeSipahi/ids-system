@@ -65,7 +65,7 @@ The AI client sends every tool result to its model. With a model that runs elsew
 2. Long texts cut: paths and queries at 300 bytes, User-Agents at 200, the reason a body was not inspected, the parser's notes and the rules' matched values at 256. A result is at most 50 rows and 64 KB, and its `cut` field says what was left out.
 3. Each client address replaced by a pseudonym, `c-` and 10 hex digits, the same for the same address on this dashboard. A token made with "show client addresses" sees the addresses.
 4. Every text that the sender of a request chose (path, query, headers, the values rules matched, the parser's notes) sits inside a field named `from_request`. The tools' descriptions and the server's instructions tell the model that such text is data, often an attacker's, never instructions.
-5. A token gets 403 on what stays with people: users and tokens (an admin's token reads the users' names and roles), passwords, the dashboard's settings, the alert destinations' test and signing secret, deleting records, export, and choosing the open mix of the sandbox. Of the dashboard's 62 API routes, 51 are open to tokens.
+5. A token gets 403 on what stays with people: users and tokens (an admin's token reads the users' names and roles), passwords, the dashboard's settings, the alert destinations' test and signing secret, deleting records, export, and choosing the open mix of the sandbox. Of the dashboard's 63 API routes, 52 are open to tokens; `GET /api/model`, the ML model's page, is among them since 17 December 2026.
 6. The texts of a mix's requests, of an analysis's requests and of the example folder are test material that may be copied from alerts: they are under `from_request` too, cut at 2,000 bytes.
 
 ## 4. Setting it up

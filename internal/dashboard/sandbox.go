@@ -69,12 +69,17 @@ type sandboxMix struct {
 	// Threshold replaces the configuration's inbound threshold; 0 keeps
 	// it. Settings are CRS settings and Skips exceptions, by rule id
 	// (X11).
-	Threshold int                 `json:"threshold,omitempty"`
-	Settings  map[string]string   `json:"settings,omitempty"`
-	Skips     map[string][]string `json:"skips,omitempty"`
-	Requests  []sandboxRequest    `json:"requests"`
-	Created   time.Time           `json:"created"`
-	Updated   time.Time           `json:"updated"`
+	Threshold int `json:"threshold,omitempty"`
+	// ML runs the configuration's ML layer on the mix's requests, its
+	// finding counting as an alert, and MLThreshold replaces the model's
+	// threshold (ML11); with ML off the mix is the rules alone.
+	ML          bool                `json:"ml,omitempty"`
+	MLThreshold *float64            `json:"ml_threshold,omitempty"`
+	Settings    map[string]string   `json:"settings,omitempty"`
+	Skips       map[string][]string `json:"skips,omitempty"`
+	Requests    []sandboxRequest    `json:"requests"`
+	Created     time.Time           `json:"created"`
+	Updated     time.Time           `json:"updated"`
 	// Via is the access token the mix was made with, and ChangedVia the
 	// one of its latest change, empty when a person made it: the
 	// assistant's work (MA5 of docs/mcp/development-plan-mcp-2.md). The
@@ -236,6 +241,9 @@ func (s *Server) checkMix(m *sandboxMix) error {
 	}
 	if m.Threshold < 0 || m.Threshold > maxThreshold {
 		return bad("the threshold is 1 to %d, or 0 for the configuration's", maxThreshold)
+	}
+	if t := m.MLThreshold; t != nil && !(*t >= -maxMLThreshold && *t <= maxMLThreshold) {
+		return bad("the ML threshold is a number of %d to %d, or none for the model's", -maxMLThreshold, maxMLThreshold)
 	}
 	for name, value := range m.Settings {
 		switch kind := profile.SettingKind(name); {

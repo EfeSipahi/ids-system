@@ -234,7 +234,7 @@ async (mcpPage) => {
   await go("/applications"); const app = await firstLink("#view a[href^='/applications/']");
   const routes = ["/", "/alerts", alert, "/rules", rule || "/rules/942100", "/applications",
     app, app && app + "/rules", app && app + "/profile", app && app + "/settings", app && app + "/history",
-    "/settings", "/settings/history", "/records", "/clients", client, "/endpoints", "/engine", "/test", "/sandbox", "/analyse",
+    "/settings", "/settings/history", "/records", "/clients", client, "/endpoints", "/engine", "/model", "/test", "/sandbox", "/analyse",
     "/proposals", "/users", "/log", "/account", "/dashboard-settings"].filter(Boolean);
 
   const found = new Map(); // "page: finding" -> the views it was seen in

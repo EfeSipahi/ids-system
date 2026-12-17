@@ -284,11 +284,16 @@ var (
 	timeRE      = regexp.MustCompile(`"(20[0-9]{2}-[0-9]{2}-[0-9]{2}T[0-9:.]+Z)"`)
 	pseudonymRE = regexp.MustCompile(`c-[0-9a-f]{10}`)
 	tokenIDRE   = regexp.MustCompile(`"id":"[a-z0-9]{12}"`)
+	// The models folder of the ML layer is beside the copy of the
+	// configuration, in a folder of the test's own.
+	modelsRE = regexp.MustCompile(`"folder":"[^"]*/models"`)
 )
 
 // stable replaces what changes from run to run: the times of now, the
-// pseudonyms (made with a new key each run) and change ids.
+// pseudonyms (made with a new key each run), change ids and the models
+// folder.
 func stable(s string) string {
+	s = modelsRE.ReplaceAllString(s, `"folder":"MODELS"`)
 	s = timeRE.ReplaceAllStringFunc(s, func(m string) string {
 		if strings.HasPrefix(m, `"2026-11-0`) {
 			return m // the records' own times

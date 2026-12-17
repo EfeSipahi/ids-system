@@ -68,6 +68,10 @@ type jobRow struct {
 	Rules       []int              `json:"rules"`
 	Incomplete  bool               `json:"incomplete"`
 	Expectation *batch.Expectation `json:"expectation,omitempty"`
+	// MLScore is the ML layer's score, and MLFound true when it found the
+	// request, whatever its mode (ML11).
+	MLScore *float64 `json:"ml_score,omitempty"`
+	MLFound bool     `json:"ml_found,omitempty"`
 }
 
 // queuedExample is one request of an analysis, with the file it came from.
@@ -128,6 +132,10 @@ type mixRules struct {
 	rules  *engine.RuleSet
 	tuning *engine.Tuning
 	in     map[int]bool
+	// ml is the configuration's ML layer when the mix runs it, with the
+	// mix's ML threshold (nil for the model's).
+	ml          *ruleSet
+	mlThreshold *float64
 }
 
 // analyseMix is a mix of the user's, which an analysis may run.
@@ -403,7 +411,13 @@ func (s *Server) apiAnalyseStart(w http.ResponseWriter, r *http.Request) {
 			s.writeTestError(w, err)
 			return
 		}
-		run, parsing = &mixRules{ms.mix.rules, tuning, in}, ms.mix.parsing
+		run, parsing = &mixRules{rules: ms.mix.rules, tuning: tuning, in: in}, ms.mix.parsing
+		switch {
+		case mix.ML && ms.mix.ml != nil:
+			run.ml, run.mlThreshold = ms.mix, mix.MLThreshold
+		case mix.ML:
+			notes = append(notes, "the configuration has no ML layer, so the mix runs the rules alone")
+		}
 		notes = append(append(notes, ms.notes...), more...)
 		if len(missing) > 0 {
 			notes = append(notes, fmt.Sprintf("%d %s of the mix the configuration does not have: %v", len(missing), plural(len(missing), "rule", "rules"), missing))
@@ -542,8 +556,13 @@ func (a *analyser) run(ctx context.Context, j *job, cfg *config.Product, level i
 		}
 		var app *profile.App
 		var o analysis.Outcome
+		var mixOut *sandboxOutcome // the mix's ML layer, when it runs one
 		if j.mix != nil {
 			o = analysis.Outcome{Rules: rules.EvaluateWith(q.ex.Request, j.mix.tuning)}
+			if j.mix.ml != nil {
+				mixOut = &sandboxOutcome{}
+				mixML(j.mix.ml, j.mix.mlThreshold, q.ex.Request.Received, mixOut)
+			}
 		} else {
 			if app = forced; app == nil {
 				app = apps.Match(q.ex.Request)
@@ -561,7 +580,7 @@ func (a *analyser) run(ctx context.Context, j *job, cfg *config.Product, level i
 			it.Findings = an.Profile.Findings
 		}
 		items = append(items, it)
-		alert := an.RulesAlert() || it.ByProfile || slices.Contains(an.AlertBy, result.AlertByML)
+		alert := an.RulesAlert() || it.ByProfile || slices.Contains(an.AlertBy, result.AlertByML) || mixOut != nil && mixOut.MLFound
 		if alert {
 			alerts++
 		}
@@ -571,6 +590,12 @@ func (a *analyser) run(ctx context.Context, j *job, cfg *config.Product, level i
 		if len(rows) < maxAnalyseRows {
 			row := jobRow{Index: i + 1, Source: q.source, Name: q.ex.Name, Method: q.ex.Request.Received.Method, Path: q.ex.Request.Parsed.DecodedPath,
 				Score: an.Score.Total, Alert: alert, AlertBy: an.AlertBy, Rules: []int{}, Incomplete: !an.Analysis.Complete, Expectation: exp}
+			switch {
+			case mixOut != nil:
+				row.MLScore, row.MLFound = mixOut.ML, mixOut.MLFound
+			case an.ML != nil:
+				row.MLScore, row.MLFound = an.ML.Score, o.ML.Found()
+			}
 			if an.Application != nil {
 				row.Application = an.Application.Name
 			}
