@@ -1,0 +1,145 @@
+{
+  "type": "request",
+  "schema": 1,
+  "id": "id3",
+  "run": "run1",
+  "time": "2026-12-17T10:15:02Z",
+  "alert": true,
+  "alert_by": [
+    "ml"
+  ],
+  "decided_by": "rule and ML layers",
+  "found_by": [
+    "ml"
+  ],
+  "client": {
+    "ip": "203.0.113.7",
+    "port": 51234
+  },
+  "server": {
+    "host": "shop.example.com",
+    "ip": "10.0.0.5",
+    "port": 443
+  },
+  "request": {
+    "method": "GET",
+    "path": "/.git/config",
+    "query": "q=1%27%20or%20%271%27%3D%271\u0026page=2",
+    "version": "HTTP/1.1",
+    "user_agent": "Mozilla/5.0",
+    "referer": "https://shop.example.com/reset?token=[masked]\u0026page=2",
+    "body_length": 0,
+    "header_names": [
+      "Host",
+      "User-Agent",
+      "Referer",
+      "Cookie",
+      "Authorization"
+    ],
+    "cookies": [
+      {
+        "name": "sid",
+        "hash": "b27278045721"
+      },
+      {
+        "name": "lang",
+        "hash": "b5f82daaf2fc"
+      }
+    ]
+  },
+  "analysis": {
+    "complete": true,
+    "body": "empty"
+  },
+  "findings": [],
+  "score": {
+    "total": 0,
+    "threshold": 5,
+    "exceeded": false
+  },
+  "engine": {
+    "version": "test",
+    "crs": "TEST/1",
+    "paranoia_level": 1,
+    "config": "sha256:test",
+    "model": "lorica 6"
+  },
+  "ml": {
+    "model": "lorica 6",
+    "mode": "alert",
+    "score": 10.81083127042745,
+    "threshold": 1.2164098837086992,
+    "exceeded": true,
+    "field": {
+      "location": "query",
+      "name": "q"
+    },
+    "grams": [
+      [
+        "'",
+        6.333
+      ],
+      [
+        " ",
+        1.178
+      ],
+      [
+        "or ",
+        1.045
+      ],
+      [
+        " or",
+        0.877
+      ],
+      [
+        " or ",
+        0.817
+      ],
+      [
+        " o",
+        0.706
+      ],
+      [
+        "=",
+        0.628
+      ],
+      [
+        "1'",
+        0.602
+      ]
+    ],
+    "excerpt": "1' or '1'='1",
+    "rules": [
+      {
+        "rule": "path",
+        "name": "vcs"
+      }
+    ],
+    "inspected": "complete"
+  },
+  "full": {
+    "headers": [
+      [
+        "Host",
+        "shop.example.com"
+      ],
+      [
+        "User-Agent",
+        "Mozilla/5.0"
+      ],
+      [
+        "Referer",
+        "https://shop.example.com/reset?token=[masked]\u0026page=2"
+      ],
+      [
+        "Cookie",
+        "[masked]"
+      ],
+      [
+        "Authorization",
+        "[masked]"
+      ]
+    ]
+  }
+}
+

@@ -1,6 +1,6 @@
 # Profile format
 
-Written: 25 October 2026.
+Written: 25 October 2026. Updated 17 December 2026: the `ml` section, the application's settings of the ML layer (section 6.1).
 
 This is the contract for hand-written application profiles (A04). The decisions behind it are F1–F11 (main plan, section 11.25). The code is in `internal/profile`; the plan is `docs/engine/development-plan-profiles.md`.
 
@@ -47,6 +47,7 @@ Reading is strict: an unknown field is an error, so a misspelled field cannot be
 | `cookies` | Checked cookies, by name (section 5) |
 | `headers[]` | Checked headers (section 5) |
 | `exceptions[]` | Rule exceptions (section 6) |
+| `ml` | The application's settings of the ML layer (section 6.1). Left out: the policy's |
 
 ## 3. Endpoints
 
@@ -138,6 +139,36 @@ An example of each:
 5. **Errors:** a rule that is in none of the loaded files; two exceptions of one thing with the same paths; the same setting twice; a bad skip entry; a value of the wrong kind; a group that skips; a setting with paths.
 6. **Notes, not errors (5d):** a rule excluded by the configuration, or above the application's level, changes nothing now; the note says so (`no_effect`). So does a group or tag whose rules are all excluded or above the level, and skipping a variable the rule, or every rule of the tag, never looks at.
 7. **Equivalence.** The exceptions give the same rule results as the same changes made when the rules load: a `SecAction` with the settings, `SecRuleUpdateTargetById` lines for the skips, and the configuration's `exclude` list for rules that are off. This was tested on all 5,072 CRS tests at levels 1–4 (`TestTuningEqualsConfigureTimeExclusions`).
+
+### 6.1. `ml`: the ML layer for this application
+
+Added 17 December 2026 ([development-plan-ml-layer.md](../ml/development-plan-ml-layer.md), ML3, ML5, ML8). It counts only when the policy has an ML layer ([policy-format.md](policy-format.md), section 4.1); without one, the startup report says the section is unused.
+
+```json
+"ml": {
+  "mode": "alert",
+  "threshold": 1.5,
+  "exceptions": [
+    { "location": "cookie", "name": "mq", "paths": ["/shop/*"], "reason": "A tracking cookie of base64 text." },
+    { "location": "path", "paths": ["/files/*"], "reason": "File names the model reads as code." }
+  ]
+}
+```
+
+| Field | Content |
+| --- | --- |
+| `mode` | `off` (the model does not run for the application's requests, which get no `ml` section and are not counted in the histograms), `monitor` (what it finds is recorded, never an alert) or `alert` (what it finds makes an alert, labelled `ml`). Left out: the policy's `mode` |
+| `threshold` | The application's own threshold: a request is found when its score is over it (strictly). Left out: the model's own threshold, such as 1.2164 for `lorica 6`, which holds false alarms near 0.4% on the model's test sets |
+| `exceptions[]` | Fields the model and its side rules skip for this application |
+
+An ML exception names a field as the model splits a request:
+
+1. `location`: `path`, `query`, `body-form`, `body-json`, `body-raw`, `header`, `cookie`, `referer`, `referer-host`, `referer-path` or `referer-query`.
+2. `name`: the field's name, required except for `path`, `body-raw`, `referer`, `referer-host` and `referer-path`, which have none. A header's name is compared without regard to case, other names exactly. A JSON field is named by its path, as `user.password` or `items[0].note`.
+3. `paths`: optional, as for a rule exception: exact, or ending in `/*`.
+4. `reason`: required.
+
+A skipped field is not scored and not read by the side rules; the record lists it in `ml.skipped`. An exception always skips; it has no other change.
 
 ## 7. Findings
 

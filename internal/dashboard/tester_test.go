@@ -19,6 +19,7 @@ import (
 	"github.com/EfeSipahi/ids-system/internal/analysis"
 	"github.com/EfeSipahi/ids-system/internal/config"
 	"github.com/EfeSipahi/ids-system/internal/engine"
+	"github.com/EfeSipahi/ids-system/internal/httpmodel"
 	"github.com/EfeSipahi/ids-system/internal/offline"
 	"github.com/EfeSipahi/ids-system/internal/profile"
 	"github.com/EfeSipahi/ids-system/internal/result"
@@ -160,8 +161,8 @@ func TestTabMatchesOffline(t *testing.T) {
 					continue
 				}
 				app := apps.Match(ex.Request)
-				res, prof := analysis.Run(rules, apps, ex.Request, app)
-				want := result.NewAnalysed(res, prof, app, rules.ParanoiaLevel(), result.Options{ShowValues: true})
+				res, prof := runRules(rules, apps, ex.Request, app)
+				want := result.NewAnalysed(res, prof, nil, app, rules.ParanoiaLevel(), result.Options{ShowValues: true})
 				a, err := tt.run(context.Background(), testRequest{Config: set.config, Text: text, BodyCRLF: crlf, Client: ex.Request.Received.RemoteAddr}, "")
 				if err != nil {
 					t.Errorf("%s: %v", ex.Name, err)
@@ -514,4 +515,11 @@ func folderState(t *testing.T, dir string) string {
 		fmt.Fprintf(&b, "%s %d %s %x\n", e.Name(), info.Size(), info.ModTime(), sha256.Sum256(data))
 	}
 	return b.String()
+}
+
+// runRules is analysis.Run without an ML layer, giving the rules' and the
+// profile's results.
+func runRules(rules *engine.RuleSet, apps *profile.Set, req *httpmodel.Request, app *profile.App) (*engine.Result, *profile.Result) {
+	o := analysis.Run(analysis.Layers{Rules: rules, Apps: apps}, req, app)
+	return o.Rules, o.Profile
 }

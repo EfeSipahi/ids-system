@@ -14,11 +14,13 @@ import (
 	"testing"
 	"time"
 
+	"github.com/EfeSipahi/ids-system/internal/analysis"
 	"github.com/EfeSipahi/ids-system/internal/config"
 	"github.com/EfeSipahi/ids-system/internal/copyframe"
 	"github.com/EfeSipahi/ids-system/internal/engine"
 	"github.com/EfeSipahi/ids-system/internal/httpmodel"
 	"github.com/EfeSipahi/ids-system/internal/live"
+	"github.com/EfeSipahi/ids-system/internal/ml"
 	"github.com/EfeSipahi/ids-system/internal/offline"
 	"github.com/EfeSipahi/ids-system/internal/profile"
 	"github.com/EfeSipahi/ids-system/internal/record"
@@ -39,10 +41,10 @@ var exampleFiles = []string{
 }
 
 // The live input gives the same request records as ids-offline for the
-// same requests, with the real CRS rules, the CSIC profile and four
-// workers at once: what goes through a frame, the socket and the queue is
-// analysed as it is from a file (M01, M21). The lab repeats this through
-// Caddy (T9).
+// same requests, with the real CRS rules, the CSIC profile, the ML layer
+// in mode alert and four workers at once: what goes through a frame, the
+// socket and the queue is analysed as it is from a file (M01, M21). The
+// lab repeats this through Caddy (T9).
 func TestLiveMatchesOffline(t *testing.T) {
 	if testing.Short() {
 		t.Skip("runs the CRS rules on 1,318 requests twice")
@@ -59,7 +61,13 @@ func TestLiveMatchesOffline(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	eng := record.NewEngine(rules, "sha256:test")
+	cfg.ML, cfg.ModelsDir = &ml.Settings{Model: &ml.Ref{Name: "lorica", Version: "6"}, Mode: profile.MLAlert}, "../../models"
+	layer, err := cfg.OpenML()
+	if err != nil {
+		t.Fatal(err)
+	}
+	layers := analysis.Layers{Rules: rules, Apps: apps, ML: layer}
+	eng := record.NewEngine(rules, "sha256:test").WithML(layer)
 
 	responses, err := filepath.Glob("../../testdata/requests/crs/95*.json")
 	if err != nil || len(responses) != 34 {
@@ -88,17 +96,18 @@ func TestLiveMatchesOffline(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	mlFound := 0
 	for _, ex := range examples {
-		app := apps.Match(ex.Request)
-		var tuning *engine.Tuning
-		if app != nil {
-			tuning = app.Tuning
+		o := analysis.Run(layers, ex.Request, apps.Match(ex.Request))
+		if o.ML.Found() {
+			mlFound++
 		}
-		res := rules.EvaluateWith(ex.Request, tuning)
-		prof := apps.Check(res.Request, app)
-		if err := off.Add(res.Request, res, &prof); err != nil {
+		if err := off.AddOutcome(o, nil); err != nil {
 			t.Fatal(err)
 		}
+	}
+	if mlFound < 100 {
+		t.Errorf("the ML layer found only %d of %d requests", mlFound, len(examples))
 	}
 	if err := off.Close(); err != nil {
 		t.Fatal(err)
@@ -116,7 +125,7 @@ func TestLiveMatchesOffline(t *testing.T) {
 	}
 	defer os.RemoveAll(short)
 	socket := filepath.Join(short, "copy.sock")
-	a := &live.Analyzer{Rules: rules, Apps: apps, Recorder: rec, Parsing: cfg.Parsing()}
+	a := &live.Analyzer{Rules: rules, Apps: apps, ML: layer, Recorder: rec, Parsing: cfg.Parsing()}
 	srv, err := live.Listen(live.Config{Socket: socket, Workers: 4, QueueCopies: len(examples)}, rec, a.Analyze, log.New(io.Discard, "", 0))
 	if err != nil {
 		t.Fatal(err)
@@ -175,7 +184,7 @@ func TestLiveMatchesOffline(t *testing.T) {
 			}
 		}
 	}
-	t.Logf("%d requests, %d request records, the same in both", len(examples), len(offRecords))
+	t.Logf("%d requests, %d request records, the same in both; ML found %d", len(examples), len(offRecords), mlFound)
 }
 
 // asCopy makes the copy a copier would send for a request.

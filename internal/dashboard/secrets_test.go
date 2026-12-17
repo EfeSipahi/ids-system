@@ -12,8 +12,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/EfeSipahi/ids-system/internal/analysis"
 	"github.com/EfeSipahi/ids-system/internal/config"
 	"github.com/EfeSipahi/ids-system/internal/engine"
+	"github.com/EfeSipahi/ids-system/internal/ml"
 	"github.com/EfeSipahi/ids-system/internal/offline"
 	"github.com/EfeSipahi/ids-system/internal/profile"
 	"github.com/EfeSipahi/ids-system/internal/record"
@@ -31,6 +33,12 @@ const secretsFile = "../../testdata/requests/secrets.json"
 // does.
 func writeRecords(t *testing.T, rules *engine.RuleSet, cfg *config.Product, requests string, full bool) string {
 	t.Helper()
+	return writeRecordsML(t, rules, cfg, nil, requests, full)
+}
+
+// writeRecordsML is writeRecords with an ML layer, or none for nil.
+func writeRecordsML(t *testing.T, rules *engine.RuleSet, cfg *config.Product, layer *ml.Layer, requests string, full bool) string {
+	t.Helper()
 	rc := *cfg.Records
 	rc.Dir = t.TempDir()
 	rc.FullRequests = full
@@ -38,7 +46,7 @@ func writeRecords(t *testing.T, rules *engine.RuleSet, cfg *config.Product, requ
 	if err != nil {
 		t.Fatal(err)
 	}
-	rec, err := record.Open(rc, record.NewEngine(rules, fingerprint), rules.Statuses(), nil)
+	rec, err := record.Open(rc, record.NewEngine(rules, fingerprint).WithML(layer), rules.Statuses(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -47,8 +55,7 @@ func writeRecords(t *testing.T, rules *engine.RuleSet, cfg *config.Product, requ
 		t.Fatal(err)
 	}
 	for _, ex := range examples {
-		res := rules.Evaluate(ex.Request)
-		if err := rec.Add(res.Request, res, nil); err != nil {
+		if err := rec.AddOutcome(analysis.Run(analysis.Layers{Rules: rules, ML: layer}, ex.Request, nil), nil); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -80,9 +87,18 @@ func TestNoSecretReachesTheDashboard(t *testing.T) {
 		t.Skip("loads the CRS rules")
 	}
 	rules, cfg := loadProduct(t)
-	for _, full := range []bool{false, true} {
-		t.Run(fmt.Sprintf("full_requests=%v", full), func(t *testing.T) {
-			dir := writeRecords(t, rules, cfg, secretsFile, full)
+	// The ML layer in mode alert: its explanations are in the records too.
+	layer, err := ml.NewLayer("../../models", &ml.Settings{Model: &ml.Ref{Name: "lorica", Version: "6"}, Mode: profile.MLAlert})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		full  bool
+		layer *ml.Layer
+	}{{false, nil}, {true, nil}, {true, layer}} {
+		full := tc.full
+		t.Run(fmt.Sprintf("full_requests=%v,ml=%v", full, tc.layer != nil), func(t *testing.T) {
+			dir := writeRecordsML(t, rules, cfg, tc.layer, secretsFile, full)
 
 			// 1. The record files.
 			files, _ := filepath.Glob(filepath.Join(dir, "*.jsonl"))
@@ -100,13 +116,19 @@ func TestNoSecretReachesTheDashboard(t *testing.T) {
 			// The test is only worth something if rules matched at the
 			// secrets: every place must have a finding.
 			var locations []string
-			requests := 0
+			requests, masked := 0, 0
 			for line := range strings.Lines(string(data)) {
 				var rec record.Request
 				if json.Unmarshal([]byte(line), &rec) != nil || rec.Type != record.TypeRequest {
 					continue
 				}
 				requests++
+				if tc.layer != nil && (rec.ML == nil || rec.ML.Score == nil) {
+					t.Errorf("%s %s has no ML score", rec.HTTP.Method, rec.HTTP.Path)
+				}
+				if rec.ML != nil && rec.ML.Masked {
+					masked++
+				}
 				if !rec.Alert {
 					t.Errorf("%s %s is not an alert", rec.HTTP.Method, rec.HTTP.Path)
 				}
@@ -129,6 +151,10 @@ func TestNoSecretReachesTheDashboard(t *testing.T) {
 			}
 			if requests != 7 {
 				t.Errorf("%d request records", requests)
+			}
+			// The model scores highest at a secret in most of them.
+			if tc.layer != nil && masked < 4 {
+				t.Errorf("%d of 7 ML explanations masked", masked)
 			}
 			for _, want := range []string{"ARGS:password", "REQUEST_COOKIES:sid", "REQUEST_HEADERS:Authorization",
 				"REQUEST_HEADERS:Proxy-Authorization", "ARGS:token", "ARGS:json.password", "REQUEST_HEADERS:Referer"} {

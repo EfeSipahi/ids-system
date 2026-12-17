@@ -32,6 +32,7 @@ import (
 	"github.com/EfeSipahi/ids-system/internal/config"
 	"github.com/EfeSipahi/ids-system/internal/engine"
 	"github.com/EfeSipahi/ids-system/internal/httpmodel"
+	"github.com/EfeSipahi/ids-system/internal/ml"
 	"github.com/EfeSipahi/ids-system/internal/offline"
 	"github.com/EfeSipahi/ids-system/internal/profile"
 	"github.com/EfeSipahi/ids-system/internal/record"
@@ -470,6 +471,7 @@ func (a *analyser) run(ctx context.Context, j *job, cfg *config.Product, level i
 	}
 	var rules *engine.RuleSet
 	var apps *profile.Set
+	var layer *ml.Layer
 	var forced *profile.App
 	profiled := false
 	if j.mix != nil {
@@ -486,6 +488,10 @@ func (a *analyser) run(ctx context.Context, j *job, cfg *config.Product, level i
 		}
 		if apps, err = profile.NewSet(rules, cfg.Applications, cfg.RequireProfile); err != nil {
 			fail(fmt.Errorf("the applications can't be prepared: %w", err))
+			return
+		}
+		if layer, err = cfg.OpenML(); err != nil {
+			fail(fmt.Errorf("the ML layer can't be opened: %w", err))
 			return
 		}
 		if appName != "" {
@@ -510,9 +516,9 @@ func (a *analyser) run(ctx context.Context, j *job, cfg *config.Product, level i
 		}
 		if j.Write == writeReplay {
 			clock = j.examples[0].ex.Time
-			recorder, err = record.OpenReplay(rc, record.NewEngine(rules, fp), rules.Statuses(), apps, a.now(), func() time.Time { return clock })
+			recorder, err = record.OpenReplay(rc, record.NewEngine(rules, fp).WithML(layer), rules.Statuses(), apps, a.now(), func() time.Time { return clock })
 		} else {
-			recorder, err = record.Open(rc, record.NewEngine(rules, fp), rules.Statuses(), apps)
+			recorder, err = record.Open(rc, record.NewEngine(rules, fp).WithML(layer), rules.Statuses(), apps)
 		}
 		if errors.Is(err, record.ErrInUse) {
 			fail(errors.New("ids-live writes the records folder now, so nothing was analysed; stop it first (systemctl stop ids-live where it is installed, scripts/ids-live-ctl stop otherwise), or analyse without writing records"))
@@ -535,17 +541,17 @@ func (a *analyser) run(ctx context.Context, j *job, cfg *config.Product, level i
 			clock = q.ex.Time
 		}
 		var app *profile.App
-		var res *engine.Result
-		var prof *profile.Result
+		var o analysis.Outcome
 		if j.mix != nil {
-			res = rules.EvaluateWith(q.ex.Request, j.mix.tuning)
+			o = analysis.Outcome{Rules: rules.EvaluateWith(q.ex.Request, j.mix.tuning)}
 		} else {
 			if app = forced; app == nil {
 				app = apps.Match(q.ex.Request)
 			}
-			res, prof = analysis.Run(rules, apps, q.ex.Request, app)
+			o = analysis.Run(analysis.Layers{Rules: rules, Apps: apps, ML: layer}, q.ex.Request, app)
 		}
-		an := result.NewAnalysed(res, prof, app, rules.ParanoiaLevel(), result.Options{})
+		res := o.Rules
+		an := result.NewAnalysed(res, o.Profile, o.ML, app, rules.ParanoiaLevel(), result.Options{})
 		exp := batch.Check(q.ex, res)
 		it := batch.Item{Source: q.source, Exceeded: an.RulesAlert(), Complete: an.Analysis.Complete, ByProfile: slices.Contains(an.AlertBy, result.AlertByProfile), Expectation: exp}
 		if an.Application != nil {
@@ -555,7 +561,7 @@ func (a *analyser) run(ctx context.Context, j *job, cfg *config.Product, level i
 			it.Findings = an.Profile.Findings
 		}
 		items = append(items, it)
-		alert := an.RulesAlert() || it.ByProfile
+		alert := an.RulesAlert() || it.ByProfile || slices.Contains(an.AlertBy, result.AlertByML)
 		if alert {
 			alerts++
 		}
@@ -584,12 +590,12 @@ func (a *analyser) run(ctx context.Context, j *job, cfg *config.Product, level i
 			sv.Add(q.ex.Request)
 		}
 		if recorder != nil {
-			if err := recorder.Add(res.Request, res, prof); err != nil {
+			if err := recorder.AddOutcome(o, nil); err != nil {
 				recorder.Close()
 				fail(err)
 				return
 			}
-			if record.Wanted(res.Request, res, prof) {
+			if record.WantedOutcome(o) {
 				written++
 			}
 		}
@@ -736,17 +742,17 @@ func (s *Server) apiAnalyseTry(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusUnprocessableEntity, map[string]string{"error": err.Error()})
 		return
 	}
-	type set struct {
-		rules *engine.RuleSet
-		apps  *profile.Set
-	}
-	prepare := func(p *config.Product) (set, error) {
+	prepare := func(p *config.Product) (analysis.Layers, error) {
 		rules, err := engine.Load(p.Config)
 		if err != nil {
-			return set{}, err
+			return analysis.Layers{}, err
 		}
 		apps, err := profile.NewSet(rules, p.Applications, p.RequireProfile)
-		return set{rules, apps}, err
+		if err != nil {
+			return analysis.Layers{}, err
+		}
+		layer, err := p.OpenML()
+		return analysis.Layers{Rules: rules, Apps: apps, ML: layer}, err
 	}
 	old, err := prepare(before)
 	if err != nil {
@@ -764,15 +770,16 @@ func (s *Server) apiAnalyseTry(w http.ResponseWriter, r *http.Request) {
 		if r.Context().Err() != nil {
 			return
 		}
-		run := func(st set) (bool, int, []int, string) {
-			a := st.apps.Match(q.ex.Request)
-			res, prof := analysis.Run(st.rules, st.apps, q.ex.Request, a)
-			an := result.NewAnalysed(res, prof, a, st.rules.ParanoiaLevel(), result.Options{})
+		run := func(st analysis.Layers) (bool, int, []int, string) {
+			a := st.Apps.Match(q.ex.Request)
+			o := analysis.Run(st, q.ex.Request, a)
+			an := result.NewAnalysed(o.Rules, o.Profile, o.ML, a, st.Rules.ParanoiaLevel(), result.Options{})
 			name := profile.NoApplication
 			if a != nil {
 				name = a.Name
 			}
-			return an.RulesAlert() || slices.Contains(an.AlertBy, result.AlertByProfile), an.Score.Total, res.MatchedIDs(), name
+			alert := an.RulesAlert() || slices.Contains(an.AlertBy, result.AlertByProfile) || slices.Contains(an.AlertBy, result.AlertByML)
+			return alert, an.Score.Total, o.Rules.MatchedIDs(), name
 		}
 		wasAlert, oldScore, oldRules, oldApp := run(old)
 		isAlert, newScore, newRules, newApp := run(now)

@@ -12,6 +12,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/EfeSipahi/ids-system/internal/analysis"
 	"github.com/EfeSipahi/ids-system/internal/httpmodel"
 )
 
@@ -54,13 +55,18 @@ const secretChars = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456
 // FuzzSecretsAreMasked: one secret, put in a password parameter of the
 // query, a form field, a cookie and the Authorization header, never
 // appears in the record, whatever else the request holds. The test rules
-// match the secret in all these places and in the whole query and body.
+// match the secret in all these places and in the whole query and body,
+// and the ML layer's explanation is in the record too.
 func FuzzSecretsAreMasked(f *testing.F) {
 	f.Add("hunter2 union select", "/login?q=1", "note=hello")
 	f.Add("x' union select 1 <script>", "/a/b?c", "")
 	f.Add("UNION SELECT pass", "/", "a=union+select&b")
 	rules := loadRules(f)
+	// With the ML layer in mode alert, every request that the model
+	// scores high gets its ml section and full request too.
+	layer := testLayer(f, "alert")
 	b := testBuilder(true)
+	b.engine = b.engine.WithML(layer)
 	f.Fuzz(func(t *testing.T, raw, target, extra string) {
 		var kept strings.Builder
 		for _, r := range raw {
@@ -101,8 +107,8 @@ func FuzzSecretsAreMasked(f *testing.F) {
 			},
 			Body: []byte(extra + "&pwd=" + escaped),
 		})
-		res := rules.Evaluate(req)
-		line, err := marshal(b.build(res.Request, res, nil, nil, "id", "run", time.Time{}))
+		o := analysis.Run(analysis.Layers{Rules: rules, ML: layer}, req, nil)
+		line, err := marshal(b.build(o.Rules.Request, o, nil, "id", "run", time.Time{}))
 		if err != nil {
 			t.Fatal(err)
 		}

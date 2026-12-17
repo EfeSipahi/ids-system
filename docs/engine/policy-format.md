@@ -1,6 +1,6 @@
 # Policy format
 
-Written: 6 December 2026.
+Written: 6 December 2026. Updated 17 December 2026: the ML layer's `ml` section and the machine file's `models` ([build-plan-ml-layer.md](../ml/build-plan-ml-layer.md), section 6.3).
 
 This is the contract for the IDS's configuration: the policy and the machine file of format 1, and the single file of format 0 that came before them. The decisions behind it are Q1–Q6 of [development-plan-config-format.md](development-plan-config-format.md) (main plan, section 11.46). The code is in `internal/config`, `internal/upgrade` and `cmd/ids-config`. Profiles have their own document, [profile-format.md](profile-format.md); records theirs, [records-format.md](../records/records-format.md).
 
@@ -28,7 +28,8 @@ A machine file is called `<name>.machine.json` and sits beside its policy, such 
   ],
   "own_rules": "../own-rules/lab-site.conf",
   "request_body_limit": 13107200,
-  "applications": [ { "name": "lab-site", "hosts": ["localhost"], "profile": "../profiles/lab-site.json" } ]
+  "applications": [ { "name": "lab-site", "hosts": ["localhost"], "profile": "../profiles/lab-site.json" } ],
+  "ml": { "model": { "name": "lorica", "version": "6" }, "mode": "monitor" }
 }
 ```
 
@@ -43,6 +44,7 @@ Reading is strict: an unknown field is an error, so a misspelled field can't be 
 | `own_rules` | The own-rules file ([development-plan-own-rules.md](development-plan-own-rules.md)), loaded right before CRS's 949 file |
 | `request_body_limit` | How much of each body is inspected, in bytes |
 | `applications[]`, `require_profile` | As in [profile-format.md](profile-format.md), section 1 |
+| `ml` | The ML layer (section 4.1). Left out: no ML layer, and nothing changes in any output |
 
 `files`, `exclude`, `records` and `live` are of format 0 and refused in a policy of format 1, each with what to write instead.
 
@@ -63,6 +65,23 @@ The policy's exceptions have the form of a profile's ([profile-format.md](profil
 
 An application's exceptions add to these. A rule off for every application can't be turned on by an application; a rule the policy tries out can be turned off by an application.
 
+### 4.1. `ml`: the ML layer
+
+Added 17 December 2026 ([development-plan-ml-layer.md](../ml/development-plan-ml-layer.md), ML1–ML12).
+
+```json
+"ml": { "model": { "name": "lorica", "version": "6" }, "mode": "monitor", "max_chars": 262144, "try": { "name": "lorica", "version": "7" } }
+```
+
+| Field | Content |
+| --- | --- |
+| `model` | The model package: `name` (lower-case letters, digits, `-` and `_`) and `version`. The IDS opens the folder `<name>-<version>` in the models folder (section 5) and checks every file against its SHA-256 and the model against its test vectors before it runs; a package that fails is refused, and the configuration with it |
+| `mode` | `off`, `monitor` or `alert`, for requests of no application and of applications whose profile gives none ([profile-format.md](profile-format.md), section 6.1). `monitor` records what the model finds without making an alert; `alert` makes an alert of it. Left out: `monitor` |
+| `max_chars` | The most characters of a request the model reads, 1,024 to 16,777,216 (ML7). A request with more is read to there and recorded as partly inspected. Left out: 262,144, about 40 ms of scoring |
+| `try` | A second package that scores every request beside the model, with its own threshold, and never makes an alert (ML12); its results are in the records and the histograms. It can't be the model itself |
+
+The fingerprint holds the `model.json` of the model and of the try model, so a new package under the same name is a change that `ids-live -watch` takes.
+
 ## 5. The machine file
 
 ```json
@@ -80,6 +99,7 @@ An application's exceptions add to these. A rule off for every application can't
 | `format` | `1` |
 | `policy` | The policy, relative to the machine file |
 | `rule_sets` | The folder that holds the `coreruleset-<version>` folders. Left out: the policy folder's parent |
+| `models` | The folder that holds the model packages, `<name>-<version>`. Left out: `models` beside the `rule_sets` folder when that is given, such as `/usr/local/share/ids/models` for `/usr/local/share/ids/rule-sets`; else `models` in the policy folder's parent, as the repository is laid out. Added 17 December 2026 |
 | `records` | As before: [records-format.md](../records/records-format.md), section 1 |
 | `live` | The live input's settings, as before |
 | `regexp_engine` | What runs the `@rx` expressions: `"re2"`, the default, Google's RE2 through the `go-re2` library; or `"go"`, Go's `regexp` alone, as before 8 December 2026. RE2 finds the same matches and the same matched text, and is much faster on long values ([development-plan-re2.md](development-plan-re2.md)); `"go"` is the way back should it ever misbehave (O6). `ids-config check` names the one in use. Left out: `"re2"` |
@@ -162,7 +182,7 @@ A file without `format` is of format 0: one file with `files` (the rule files, i
 
 | Command | What it does |
 | --- | --- |
-| `ids-config check FILE` | Loads a policy or machine file as `ids-live` would, with its rules and profiles, and says what it holds: the files, the rule set, the rules that run, the exceptions, the groups and tags off, the rules tried out, the applications, the records folder, where alerts are sent and the fingerprint; or what is wrong |
+| `ids-config check FILE` | Loads a policy or machine file as `ids-live` would, with its rules, profiles and model, and says what it holds: the files, the rule set, the rules that run, the exceptions, the groups and tags off, the rules tried out, the applications, the ML model with its version and threshold, its mode and the try model, each application's ML settings, the records folder, where alerts are sent and the fingerprint; or what is wrong |
 | `ids-config convert [-print] FILE` | Section 6 |
 | `ids-config upgrade [-to VERSION] FILE` | Without `-to`, lists the versions of the rule set on this machine. With it, says what that version would change, and changes nothing: the files added and removed; the rules new, gone and changed (compared as parsed, the release in `ver` aside); what the engine can't run in it; whether the policy as it is loads with it; the exceptions, of the policy and the applications, that point at rules gone or changed or whose group or tag covers other rules; and the settings no file of the version mentions any more |
 

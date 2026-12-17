@@ -219,8 +219,9 @@ Rules for the work (from `CLAUDE.md` and earlier sessions): test runs use `-reco
 | 3. The engine `ngram-logreg` | Done 17 December 2026 |
 | 4. Fields and rules | Done 17 December 2026 |
 | 5. Equality | Done 17 December 2026: 1,662,765 of 1,662,765 requests equal |
-| 6. Into the analysis | Next |
-| 7–12 | Not started |
+| 6. Into the analysis | Done 17 December 2026 |
+| 7. Changes and the threshold preview | Next |
+| 8–12 | Not started |
 
 ## 15. Notes from the work
 
@@ -246,3 +247,10 @@ Rules for the work (from `CLAUDE.md` and earlier sessions): test runs use `-reco
    | ATRDF (13,921 deserialization alarms among them) | 459,049 | 459,049 |
 
    No request of the six sets decodes differently alone than with the request's encoding, so none was counted apart (section 3, item 10). The pass of decision plan section 13, item 3 holds: every score within 1e-6, the same top field, the same rule hits, none on the other side of the threshold.
+3. Stage 6, 17 December 2026. The layer runs in `ids-offline`, `ids-live` (also on a reload), `ids-config check`, and the dashboard's test tab, sandbox, Analyse files and its preview; the mixes of the sandbox and of Analyse files stay rules only until stage 8. Results and choices:
+   - Records without an `ml` section in the policy are byte for byte as before: the three older golden files did not change. `request-record-ml.json` pins a record with the layer in `alert` (score, field, grams, excerpt, the path rule's `vcs`, `found_by`, `decided_by`, `engine.model`).
+   - Masking of the explanation (ML6) is wider than section 5, item 6 said: besides a secret place, the explanation is masked when the field, as Lorica's splitter gives it, holds a secret value of the request as received, and when the splitter does not give the field at all. The model reads a value decoded, lower-cased, with runs of spaces made one and from base64, and the clean-up pass does not know those forms of a secret; a test shows a token in an unsplittable Referer that the old rule would have shown.
+   - `TestNoSecretReachesTheDashboard` runs with the layer too (at least 4 of its 7 explanations masked); `FuzzSecretsAreMasked` ran 60 s and 40 s with the layer, no failure.
+   - `TestLiveMatchesOffline` runs with the layer in `alert`: 1,437 requests, 1,156 records, the same through the socket as from the files; the layer found something in 857 of them.
+   - `ids-offline` prints a line per request (`ml lorica 6: score …, threshold …: ALERT (ml); field query q`), and grams and excerpt only with `-show-values`; its JSON has `ml` and `found_by` per request and `startup.ml`.
+   - The budget counts each distinct value once, as the model scores it once; a value longer than 2,048 characters counts 2,048 (the cut).

@@ -12,6 +12,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/EfeSipahi/ids-system/internal/analysis"
 	"github.com/EfeSipahi/ids-system/internal/engine"
 	"github.com/EfeSipahi/ids-system/internal/httpmodel"
 	"github.com/EfeSipahi/ids-system/internal/profile"
@@ -163,7 +164,7 @@ func open(cfg Config, eng Engine, statuses []engine.RuleStatus, apps *profile.Se
 // prepare makes the state and the start record of a new run.
 func (r *Recorder) prepare(cfg Config, eng Engine, statuses []engine.RuleStatus, apps *profile.Set) (*runState, Start) {
 	st := &runState{b: builder{masker: newMasker(cfg.SecretNames, r.key), full: cfg.FullRequests, engine: eng}, run: newID()}
-	start := Start{Type: TypeStart, Schema: Schema, Run: st.run, Engine: eng, Rules: []Rule{}, Input: r.input}
+	start := Start{Type: TypeStart, Schema: Schema, Run: st.run, Engine: eng, Rules: []Rule{}, Input: r.input, ML: startML(eng.ml)}
 	if apps != nil && len(apps.Apps()) > 0 {
 		st.profiled = true
 		st.apps = map[*profile.App]builder{}
@@ -253,9 +254,22 @@ type Live struct {
 
 // AddWith is Add for a request of a live input; live may be nil.
 func (r *Recorder) AddWith(req *httpmodel.Request, res *engine.Result, prof *profile.Result, live *Live) error {
+	return r.add(req, analysis.Outcome{Rules: res, Profile: prof}, live)
+}
+
+// AddOutcome counts one request that analysis.Run analysed, with what every
+// layer gave, and writes its record when it gets one (R1, ML4). live is set
+// for a request of a live input.
+func (r *Recorder) AddOutcome(o analysis.Outcome, live *Live) error {
+	return r.add(o.Rules.Request, o, live)
+}
+
+func (r *Recorder) add(req *httpmodel.Request, o analysis.Outcome, live *Live) error {
 	st := r.state.Load()
+	prof := o.Profile
 	if st.profiled && prof == nil {
 		prof = &profile.Result{BodyChecked: req.Status.Body.Complete()}
+		o.Profile = prof
 	}
 	b := st.b
 	if prof != nil && prof.App != nil {
@@ -266,10 +280,10 @@ func (r *Recorder) AddWith(req *httpmodel.Request, res *engine.Result, prof *pro
 		}
 	}
 	now := r.now()
-	wanted := Wanted(req, res, prof)
+	wanted := Wanted(req, o.Rules, prof) || o.ML.Found() || mlPartly(o.ML)
 	var rec Request
 	if wanted {
-		rec = b.build(req, res, prof, live, newID(), st.run, now)
+		rec = b.build(req, o, live, newID(), st.run, now)
 		if err := r.w.write(rec); err != nil {
 			return fmt.Errorf("records: %w", err)
 		}
@@ -284,8 +298,15 @@ func (r *Recorder) AddWith(req *httpmodel.Request, res *engine.Result, prof *pro
 			r.counts.Alerts++
 		}
 	}
-	if !req.Complete() {
+	if !req.Complete() || mlPartly(o.ML) {
 		r.counts.Incomplete++
+	}
+	if o.ML != nil {
+		app := profile.NoApplication
+		if prof != nil && prof.App != nil {
+			app = prof.App.Name
+		}
+		r.counts.addML(app, o.ML, st.b.engine.ml)
 	}
 	if resp := req.Response; resp != nil {
 		r.counts.addResponse(resp.Status)

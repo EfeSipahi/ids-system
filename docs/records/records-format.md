@@ -1,6 +1,6 @@
 # Record format
 
-Written: 23 October 2026. Updated 25 October 2026: applications and profiles (A04, decisions F1–F11), only as optional fields. Updated 18 November 2026: the live input `ids-live` (A01, decisions T1–T12), as optional fields and the new record type `gap`. Updated 23 November 2026: own rules ([development-plan-own-rules.md](../engine/development-plan-own-rules.md)), two optional fields of `rules[]`. Updated 9 December 2026: `ids-alerts` reads the files too and sends the live input's alerts by syslog and webhook ([development-plan-alerts-out.md](../alerts/development-plan-alerts-out.md)); the format did not change. Updated 6 December 2026: exceptions of groups, tags and paths, and rules tried out ([development-plan-config-format.md](../engine/development-plan-config-format.md), Q4 and Q5), as optional fields. Updated 7 December 2026: the response rules ([development-plan-response-rules.md](../engine/development-plan-response-rules.md), B6 to B9), as optional fields. Checked against the code and the lab's records on 19 November 2026; the request version and response encoding of the live input are described more exactly. Schema version: **1**.
+Written: 23 October 2026. Updated 25 October 2026: applications and profiles (A04, decisions F1–F11), only as optional fields. Updated 18 November 2026: the live input `ids-live` (A01, decisions T1–T12), as optional fields and the new record type `gap`. Updated 23 November 2026: own rules ([development-plan-own-rules.md](../engine/development-plan-own-rules.md)), two optional fields of `rules[]`. Updated 9 December 2026: `ids-alerts` reads the files too and sends the live input's alerts by syslog and webhook ([development-plan-alerts-out.md](../alerts/development-plan-alerts-out.md)); the format did not change. Updated 6 December 2026: exceptions of groups, tags and paths, and rules tried out ([development-plan-config-format.md](../engine/development-plan-config-format.md), Q4 and Q5), as optional fields. Updated 7 December 2026: the response rules ([development-plan-response-rules.md](../engine/development-plan-response-rules.md), B6 to B9), as optional fields. Updated 17 December 2026: the ML layer ([development-plan-ml-layer.md](../ml/development-plan-ml-layer.md), ML1–ML12; [build-plan-ml-layer.md](../ml/build-plan-ml-layer.md), section 6), as optional fields that appear only when the policy has an `ml` section. Checked against the code and the lab's records on 19 November 2026; the request version and response encoding of the live input are described more exactly. Schema version: **1**.
 
 This is the contract between the programs that write records and the programs that read them. Readers never change a record file: the dashboard keeps people's marks on records, its users and its change log in its own state folder ([dashboard-state.md](../dashboard/dashboard-state.md)).
 
@@ -10,7 +10,7 @@ live:    proxy copies  ──▶ ids-live ─────writes──▶ (same f
 later:                                                             ──reads──▶ MCP (I1)
 ```
 
-The decisions behind it are R1–R7 and V4 (main plan, section 11.22). The code is in `internal/record`. Three golden tests pin the format of a request record: `internal/record/testdata/request-record.json` without applications, `request-record-profile.json` for a request of an application with a profile, and `request-record-live.json` for a request of the live input. The profile files themselves are described in `docs/engine/profile-format.md`.
+The decisions behind it are R1–R7 and V4 (main plan, section 11.22). The code is in `internal/record`. Four golden tests pin the format of a request record: `internal/record/testdata/request-record.json` without applications, `request-record-profile.json` for a request of an application with a profile, `request-record-live.json` for a request of the live input, and `request-record-ml.json` for a request with the ML layer (added 17 December 2026). Without an `ml` section in the policy, records are byte for byte what they were before the ML layer. The profile files themselves are described in `docs/engine/profile-format.md`.
 
 ## 1. Files
 
@@ -53,10 +53,12 @@ Written when `ids-offline` or `ids-live` starts writing records.
 | `engine.revision` | Git commit of the build, with `-modified` when the working tree had changes. Left out when unknown, for example with `go run` |
 | `engine.crs` | Rule set signature, for example `OWASP_CRS/4.30.0` |
 | `engine.paranoia_level` | Paranoia level of the configuration, 1–4. Requests of an application with its own level run at that level instead; see `application.paranoia_level` (F11) |
-| `engine.config` | Fingerprint: `sha256:` over the configuration file, every rule file it loads, the paranoia level, and each application's name and profile file (R7). It changes when any of these changes. Without applications it is the same as before profiles existed |
+| `engine.config` | Fingerprint: `sha256:` over the configuration file, every rule file it loads, the paranoia level, each application's name and profile file (R7), and, with an ML layer, the `model.json` of the model and of the try model, which holds the SHA-256 of each of the package's files. It changes when any of these changes. Without applications it is the same as before profiles existed, and without an ML layer as before the ML layer |
+| `engine.model` | With an ML layer only: the model's name and version, such as `lorica 6`. Added 17 December 2026 |
 | `rules[]` | Every rule: `id`, `file` (base name), `line`, `phase`, `paranoia_level` (left out when the rule has none), `msg` (the rule's `msg` text as written in its file, macros such as `%{MATCHED_VAR}` not expanded; left out when the rule has none; added 24 October 2026), `active`, and `reason` when it is excluded. An own rule also has `own` (true) and, when it is not for every request, `applications`: the applications it is for, `none` standing for requests of no application (both added 23 November 2026, left out for CRS's rules). A rule the policy tries out for every request has `try_out` (true) and `try_out_reason`; a rule the policy leaves out by a group or a tag has that exception's reason as its `reason` (added 6 December 2026) |
 | `applications[]` | Only when the configuration has applications. Per application: `name`, `hosts`, `paths` (left out when every path belongs to it), `profile` (file base name), `mode` (`monitor` or `alert`), `paranoia_level` (the level its requests run at), `exceptions[]` and `notes[]`. An exception is written as in the profile: `setting` and `value`, or what it names (`rule`, `group` or `tag`) with its change (`off`, `skip` or `try_out`) and, when it is for some paths only, `paths`; with `reason`, the author's `note`, `no_effect` when it changes nothing at the moment, saying why (for example a rule above the level), and for a group or a tag `rule_ids`, the active rules it covers. Added 25 October 2026; `group`, `tag`, `try_out`, `paths` and `rule_ids` added 6 December 2026 |
 | `require_profile` | `true` when a request of no application gets a `no_profile` finding (F7). Left out otherwise |
+| `ml` | With an ML layer only (added 17 December 2026): `model` (`lorica 6`), `engine` (the engine that runs it, `ngram-logreg`), `sha256` (of its `model.json`), `threshold` (the model's own), `mode` (the policy's: `off`, `monitor` or `alert`, for requests of no application and of applications whose profile gives none), `max_chars` (the budget of characters the model reads per request, ML7), `histogram` (`from`, `to`, `width` of the score histograms in `counts`), and `try` (the try model's `model`, `engine`, `sha256`, `threshold` and `histogram`, ML12; left out without one) |
 | `input` | Where the run's requests come from: `kind` `live` and the `socket` they arrive on (`ids-live`), or `kind` `replay` and `replayed`, the real time the replay ran (`ids-offline -replay`, added 20 November 2026). Left out for request files read the ordinary way (`ids-offline`). Added 18 November 2026 |
 
 ## 4. `request`: one per request with a finding or an incomplete analysis (R1)
@@ -64,9 +66,10 @@ Written when `ids-offline` or `ids-live` starts writing records.
 | Field | Content |
 | --- | --- |
 | `id`, `run`, `time` | Random ID of the record, the run, the time of the analysis (UTC). In a replay (`input.kind` `replay`), the time the request file gives the request instead: the requests are analysed in that order, as if they arrived then, and the `counts` records follow the same clock |
-| `alert` | `true` when the score reached the threshold (R2), when the response's `outbound_score` reached its own (B6, since 7 December 2026), or when the application's profile is in `alert` mode and found something (F6) |
-| `alert_by` | When `alert` is true and the configuration has applications: what made it an alert, any of `"rules"`, `"response rules"` (since 7 December 2026) and `"profile"`, in that order. Left out otherwise |
-| `decided_by` | `"rule layer only"`, or `"rule and profile layers"` for a request of an application whose profile is in `alert` mode. A profile in `monitor` mode does not take part in the decision. The decision mechanism (K3) replaces this later |
+| `alert` | `true` when the score reached the threshold (R2), when the response's `outbound_score` reached its own (B6, since 7 December 2026), when the application's profile is in `alert` mode and found something (F6), or when the ML layer is in `alert` mode for the request and found something (ML3, since 17 December 2026) |
+| `alert_by` | When `alert` is true and the configuration has applications or an ML layer: what made it an alert, any of `"rules"`, `"response rules"` (since 7 December 2026), `"profile"` and `"ml"` (since 17 December 2026), in that order. Left out otherwise |
+| `found_by` | With an ML layer only (added 17 December 2026): every layer whose own condition was met, whatever its mode: `"rules"` (the score reached the threshold), `"response rules"`, `"profile"` (a finding), `"ml"` (the ML score over the threshold in force, or a side rule's hit). It always holds `alert_by`. Left out when empty |
+| `decided_by` | `"rule layer only"`, or `"rule and profile layers"` for a request of an application whose profile is in `alert` mode. A profile in `monitor` mode does not take part in the decision. With the ML layer in `alert` mode for the request, `"rule and ML layers"` or `"rule, profile and ML layers"` (since 17 December 2026). The decision mechanism (K3) replaces this later |
 | `application` | Only when the configuration has applications (F9): `name` (or `none` for a request of no application), `paranoia_level` (the level its rules ran at, F11) and `mode` (left out for `none`). The name is not an input of the ML layer |
 | `profile` | Only for a request of an application, or with a `no_profile` finding: `findings[]` (`kind`, `location`, `message`; never a value of the request), `omitted` (findings beyond the first 64, when there are more), `body_checked` (`false` when the body was not read to its end, so its parameters were not judged, M05). The finding kinds are listed in `docs/engine/profile-format.md` |
 | `proxy.request_id`, `proxy.received` | Live input only: the proxy's ID of the request (for Caddy, its request UUID), to find it in the proxy's logs, and when the proxy received it (UTC). `time` above is when the IDS analysed it. Added 18 November 2026 |
@@ -86,6 +89,41 @@ Written when `ids-offline` or `ids-live` starts writing records.
 | `score` | `total`, `threshold`, `exceeded`, `categories` (score per attack group, for example `sql_injection`). The request's score as its phases left it: a response rule that adds to a category, as CRS's file 951 adds to `sql_injection`, does not change it |
 | `engine` | The `engine` fields of the run's `start` record (R7) |
 | `full` | Only when `full_requests` is on, and only for alerts: `headers` (`[name, value]` pairs in order) and `body`. Off by default |
+| `ml` | With an ML layer, in every request record, below the threshold too (ML4), unless the layer is `off` for the request's application. Added 17 December 2026; see section 4.1 |
+
+### 4.1. The `ml` section
+
+```json
+"ml": {
+  "model": "lorica 6",
+  "mode": "alert",
+  "score": 10.8108,
+  "threshold": 1.2164,
+  "exceeded": true,
+  "field": { "location": "query", "name": "q" },
+  "grams": [["'", 6.333], [" ", 1.178], ["or ", 1.045]],
+  "excerpt": "1' or '1'='1",
+  "rules": [{ "rule": "path", "name": "vcs" }],
+  "skipped": [{ "location": "cookie", "name": "mq" }],
+  "inspected": "complete",
+  "try": { "model": "lorica 7", "score": 9.1, "threshold": 1.3, "exceeded": true, "field": { "location": "query", "name": "q" } }
+}
+```
+
+| Field | Content |
+| --- | --- |
+| `model`, `mode` | The model, and the mode in force for the request: the application's, or the policy's |
+| `score`, `threshold`, `exceeded` | The request's score, the highest of its fields' scores; the threshold in force (the application's own, or the model's, ML5); and whether the score is over it (strictly). `score` is left out when no field was long enough to score; `exceeded` is then false |
+| `field` | Where the score came from: `location` (`path`, `query`, `body-form`, `body-json`, `body-raw`, `header`, `cookie`, `referer`, `referer-host`, `referer-path`, `referer-query`), `name` (left out for `path`, `body-raw` and the whole Referer) and `base64` (true when the score came from the readable text inside the field's base64) |
+| `grams` | Up to 8 pieces of the field's text that raised the score most, each `[text, share]`: the piece, and the score it added (3 decimals). A piece is at most 64 bytes |
+| `excerpt` | The field's text as the model read it (decoded, lower-cased, runs of spaces made one), at most 200 bytes, around its strongest piece |
+| `masked` | `true` when the field is a secret place or holds a secret: `grams` are then left out and `excerpt` is `[masked]` (section 6, item 8) |
+| `rules` | The side rules' hits: `{"rule": "path", "name": …}` for a sensitive path, such as `vcs` or `env`; `{"rule": "deser", "format", "check", "decoding", "field"}` for a serialized object (Java, .NET, PHP, Python pickle, JSON `$type`, Node). A hit counts as found whatever the score |
+| `skipped` | The fields the application's ML exceptions skipped (ML8); a skipped field is not scored and not read by the side rules |
+| `inspected`, `reason` | `complete`, or `partly inspected` with the reason when the request had more text than `max_chars`; the record's `analysis.complete` is then false, with an issue of part `ml` |
+| `try` | The try model's `model`, `score`, `threshold` (its own), `exceeded`, `field` and `rules`; it never makes an alert (ML12) |
+
+A request whose only finding is the ML layer's gets a record in every mode but `off` (ML4), so `monitor` shows what `alert` would do.
 
 **Maximum lengths.** Longer text is cut at a character boundary and ends with `…`.
 
@@ -100,6 +138,7 @@ Written when `ids-offline` or `ids-live` starts writing records.
 | `body` in `full` | 64 kB |
 | headers, cookies | 64 and 32 entries |
 | `profile.findings` | 64 entries; `location` 128 bytes |
+| `ml.grams`, `ml.excerpt` | 8 entries of 64 bytes; 200 bytes |
 
 Control characters and invalid UTF-8 are written as escapes, as in the terminal output.
 
@@ -114,6 +153,8 @@ Control characters and invalid UTF-8 are written as escapes, as in the terminal 
 | `no_profile` | Of these, requests of no application, when the configuration has applications. Left out when 0. Added 25 October 2026 |
 | `unknown_applications` | Live input only: per name, the requests for which the proxy named an application that the configuration does not have (T6), for example `{"shop2": 3}`. They count as requests of no application. Left out when there are none. Added 18 November 2026 |
 | `copiers` | Live input only: the most copiers that were connected at the same time in the period. `0` means no proxy was sending, which tells "nothing arrives" from "nothing happens". Added 18 November 2026 |
+| `ml_scores` | With an ML layer only: per application (`none` for no application) a histogram of the ML scores of every request analysed in the period, so a threshold can be tried on all traffic (ML5): `from`, `width`, `bins` (each counts the scores from `from` + i × `width`, included, to the next), `under` (below `from`), `over` (at or above the last bin's end) and `unscored`. Requests of an application in mode `off` are not counted. Added 17 December 2026 |
+| `ml_try_scores` | The same for the try model |
 | `responses` | The responses of the requests analysed: `inspected`, `empty`, and `partly_inspected` and `not_inspected` by cause (`type not copied`, `upgraded`, `handler error`, `not copied`, `not sent yet`, `unknown encoding`, `broken data`, `cut by the copier`, `not finished`, `over the limit`), for example `{"inspected": 41, "empty": 3, "not_inspected": {"type not copied": 12}}`. Left out when no request had a response. Added 7 December 2026 |
 
 A `counts` record is written when a request comes a minute or more after the start of the period being counted, and at the end of a run. `ids-live` also writes one every minute when no request comes. This is how requests without a record are still counted (R1).
@@ -153,7 +194,8 @@ A copier's gap is written when its `missed` frame arrives; for `not connected`, 
    - path parts marked `secret`: the part becomes `[masked]` in `request.path`, and its text joins the clean-up pass. When decoding changed the number of path parts, the whole path becomes `[masked]`.
    Cookies need nothing more: no cookie value is ever recorded.
 6. **JSON bodies in `full`.** A JSON string can spell a value with escapes (`\u0070` for `p`), so a secret can be in the body as received in a form the clean-up pass does not know. A JSON body with a secret field is therefore written again, compact, with that field's value `[masked]` (a whole object or list under a secret name too). A JSON body without a secret field is kept exactly as received. When the body stops being valid JSON after a secret field, the rest is left out and the text ends with `…`. (Found by the fuzz test of 25 October 2026; before that the body was always written as received.)
-7. **Tests.** `TestNoSecretReachesTheDashboard` runs the real CRS configuration on `testdata/requests/secrets.json` and checks the record files, every API answer and every page. `FuzzSecretsAreMasked` checks the same property for any secret and request around it, and `FuzzProfileSecretsAreMasked` for a profile's secret path part, JSON fields and header.
+7. **Tests.** `TestNoSecretReachesTheDashboard` runs the real CRS configuration on `testdata/requests/secrets.json` and checks the record files, every API answer and every page, also with the ML layer. `FuzzSecretsAreMasked` checks the same property for any secret and request around it, with the ML layer, and `FuzzProfileSecretsAreMasked` for a profile's secret path part, JSON fields and header.
+8. **The ML layer's explanation (ML6, added 17 December 2026).** The model reads a value decoded up to three times, lower-cased, with runs of spaces made one and from base64, forms of a secret that the clean-up pass does not know. So `grams` and `excerpt` are left out (`"masked": true`, `"excerpt": "[masked]"`) when the field is a secret place as for a finding (a cookie, a secret header, a parameter with a secret name, also in the Referer's query or a JSON body), or when the field as received holds a secret value of the request. Field names pass the clean-up pass.
 
 **Known limits:**
 

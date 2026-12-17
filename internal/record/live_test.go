@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/EfeSipahi/ids-system/internal/analysis"
 	"github.com/EfeSipahi/ids-system/internal/httpmodel"
 )
 
@@ -28,7 +29,7 @@ func testLive() *Live {
 func buildLive(t *testing.T, live *Live) (Request, []byte) {
 	t.Helper()
 	res := loadRules(t).Evaluate(secretRequest())
-	rec := testBuilder(false).build(res.Request, res, nil, live, "id3", "run1", time.Date(2026, 10, 23, 10, 15, 2, 0, time.UTC))
+	rec := testBuilder(false).build(res.Request, analysis.Outcome{Rules: res, Profile: nil}, live, "id3", "run1", time.Date(2026, 10, 23, 10, 15, 2, 0, time.UTC))
 	line, err := marshal(rec)
 	if err != nil {
 		t.Fatal(err)

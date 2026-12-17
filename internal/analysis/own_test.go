@@ -8,7 +8,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/EfeSipahi/ids-system/internal/analysis"
 	"github.com/EfeSipahi/ids-system/internal/config"
 	"github.com/EfeSipahi/ids-system/internal/engine"
 	"github.com/EfeSipahi/ids-system/internal/httpmodel"
@@ -94,7 +93,7 @@ func TestOwnRulesByApplication(t *testing.T) {
 		{"the shop's debug page", from("shop.test", "/debug", "203.0.113.5"), nil, 0},
 	} {
 		req := c.req
-		res, _ := analysis.Run(rules, apps, req, apps.Match(req))
+		res, _ := runRules(rules, apps, req, apps.Match(req))
 		var own []int
 		for _, id := range res.MatchedIDs() {
 			if id < 100000 {
@@ -170,7 +169,7 @@ func TestPathExceptions(t *testing.T) {
 	}
 	shop := apps.ByName("shop")
 	sqli := func(target string) bool {
-		res, _ := analysis.Run(rules, apps, from("shop.test", target, "192.0.2.1:1000"), shop)
+		res, _ := runRules(rules, apps, from("shop.test", target, "192.0.2.1:1000"), shop)
 		for _, m := range res.Matches {
 			if m.RuleID/1000 == 942 {
 				return true

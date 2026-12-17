@@ -98,6 +98,11 @@ func check(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "ids-config check: the applications cannot be prepared:\n%v\n", err)
 		return 1
 	}
+	layer, err := cfg.OpenML()
+	if err != nil {
+		fmt.Fprintf(stderr, "ids-config check: the ML layer cannot be opened:\n%v\n", err)
+		return 1
+	}
 	fp, err := cfg.Fingerprint(cfg.Level())
 	if err != nil {
 		fmt.Fprintf(stderr, "ids-config check: %v\n", err)
@@ -160,6 +165,29 @@ func check(args []string, stdout, stderr io.Writer) int {
 		names = []string{"none"}
 	}
 	w("Applications", "%s", strings.Join(names, ", "))
+	if layer == nil {
+		w("ML layer", "none")
+	} else {
+		m := layer.Main.Manifest
+		w("ML model", "%s (%s), threshold %v, %s", layer.Main.ID(), m.Engine, m.Threshold, layer.Main.Dir)
+		w("ML mode", "%s for requests of no application and applications that give none; at most %d characters per request", layer.Mode, layer.MaxChars)
+		if t := layer.Try; t != nil {
+			w("ML try model", "%s (%s), threshold %v, %s", t.ID(), t.Manifest.Engine, t.Manifest.Threshold, t.Dir)
+		}
+		for _, app := range apps.Apps() {
+			if m := app.Profile.ML; m != nil {
+				mode := m.Mode
+				if mode == "" {
+					mode = layer.Mode
+				}
+				threshold := "the model's"
+				if m.Threshold != nil {
+					threshold = fmt.Sprint(*m.Threshold)
+				}
+				w("ML of "+app.Name, "mode %s, threshold %s, %d exceptions", mode, threshold, len(m.Exceptions))
+			}
+		}
+	}
 	if cfg.Records != nil {
 		w("Records", "%s", cfg.Records.Dir)
 	} else {

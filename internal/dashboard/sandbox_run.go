@@ -232,6 +232,10 @@ type sandboxOutcome struct {
 	// and what made it an alert.
 	Application string   `json:"application,omitempty"`
 	AlertBy     []string `json:"alert_by,omitempty"`
+	// ML is the ML layer's score and threshold, when the configuration
+	// has an ML layer that scored the request.
+	ML          *float64 `json:"ml_score,omitempty"`
+	MLThreshold float64  `json:"ml_threshold,omitempty"`
 }
 
 type sandboxRow struct {
@@ -392,10 +396,14 @@ func (o *sandboxOutcome) outbound(s *result.Score) {
 func runAsIDS(rs *ruleSet, rec httpmodel.Received, resp *httpmodel.ReceivedResponse) sandboxOutcome {
 	req := withResponse(httpmodel.NewWith(rec, rs.parsing), resp)
 	app := rs.apps.Match(req)
-	res, prof := analysis.Run(rs.rules, rs.apps, req, app)
-	a := result.NewAnalysed(res, prof, app, rs.level, result.Options{})
+	o := analysis.Run(rs.layers(), req, app)
+	res := o.Rules
+	a := result.NewAnalysed(res, o.Profile, o.ML, app, rs.level, result.Options{})
 	out := sandboxOutcome{Score: a.Score.Total, Threshold: a.Score.Threshold, Alert: a.RulesAlert() || len(a.AlertBy) > 0, Rules: nonNilInts(res.MatchedIDs()), AlertBy: a.AlertBy}
 	out.outbound(a.Outbound)
+	if a.ML != nil {
+		out.ML, out.MLThreshold = a.ML.Score, a.ML.Threshold
+	}
 	if app != nil {
 		out.Application = app.Name
 	}

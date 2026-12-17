@@ -20,6 +20,7 @@ import (
 
 	"github.com/EfeSipahi/ids-system/internal/engine"
 	"github.com/EfeSipahi/ids-system/internal/httpmodel"
+	"github.com/EfeSipahi/ids-system/internal/ml"
 	"github.com/EfeSipahi/ids-system/internal/profile"
 )
 
@@ -51,6 +52,33 @@ type Startup struct {
 	// finding (F7).
 	Applications   []AppStartup `json:"applications,omitempty"`
 	RequireProfile bool         `json:"require_profile,omitempty"`
+
+	// ML is the ML layer's model and settings; left out without one.
+	ML *StartupML `json:"ml,omitempty"`
+}
+
+// StartupML describes the ML layer of the loaded configuration.
+type StartupML struct {
+	Model     string  `json:"model"`
+	Engine    string  `json:"engine"`
+	Threshold float64 `json:"threshold"`
+	Mode      string  `json:"mode"`
+	MaxChars  int     `json:"max_chars"`
+	// Try is the try model ("lorica 7") and TryThreshold its threshold.
+	Try          string  `json:"try,omitempty"`
+	TryThreshold float64 `json:"try_threshold,omitempty"`
+}
+
+// SetML adds the ML layer to the report; l nil adds nothing.
+func (s *Startup) SetML(l *ml.Layer) {
+	if l == nil {
+		return
+	}
+	s.ML = &StartupML{Model: l.Main.ID(), Engine: l.Main.Manifest.Engine, Threshold: l.Main.Manifest.Threshold,
+		Mode: l.Mode, MaxChars: l.MaxChars}
+	if l.Try != nil {
+		s.ML.Try, s.ML.TryThreshold = l.Try.ID(), l.Try.Manifest.Threshold
+	}
 }
 
 // AppStartup describes one application: where its requests come from, its
@@ -68,6 +96,9 @@ type AppStartup struct {
 	Exceptions []profile.ExceptionStatus `json:"exceptions"`
 	// Notes name exceptions that change nothing, as text for people.
 	Notes []string `json:"notes,omitempty"`
+	// ML is the profile's ML settings (mode, threshold, exceptions); left
+	// out when it has none.
+	ML *profile.ML `json:"ml,omitempty"`
 }
 
 // ExcludedRule is one rule that is in the loaded files but does not run.
@@ -124,6 +155,7 @@ func AppStartups(set *profile.Set) []AppStartup {
 			ParanoiaLevel: a.ParanoiaLevel(),
 			Exceptions:    a.Exceptions,
 			Notes:         a.Notes,
+			ML:            a.Profile.ML,
 		}
 		if app.Exceptions == nil {
 			app.Exceptions = []profile.ExceptionStatus{}
@@ -302,18 +334,27 @@ type Analysed struct {
 	Application *Application `json:"application,omitempty"`
 	Profile     *Profile     `json:"profile,omitempty"`
 	AlertBy     []string     `json:"alert_by,omitempty"`
+	// FoundBy and ML are set when the ML layer scored the request.
+	FoundBy []string `json:"found_by,omitempty"`
+	ML      *ML      `json:"ml,omitempty"`
 }
 
 // NewAnalysed describes one request that analysis.Run analysed: res is
 // the rules' result, prof the profile result (nil without applications),
-// app the request's application (nil for none), and defaultLevel the
-// configuration's paranoia level.
-func NewAnalysed(res *engine.Result, prof *profile.Result, app *profile.App, defaultLevel int, opt Options) Analysed {
+// mlo the ML layer's (nil without one), app the request's application (nil
+// for none), and defaultLevel the configuration's paranoia level.
+func NewAnalysed(res *engine.Result, prof *profile.Result, mlo *ml.Outcome, app *profile.App, defaultLevel int, opt Options) Analysed {
 	a := Analysed{Record: NewRecord(res.Request, res, opt)}
 	if prof != nil {
 		described := NewApplication(app, defaultLevel)
 		a.Application, a.Profile = &described, NewProfile(*prof)
 		a.AlertBy = AlertBy(a.Score, a.Outbound, *prof)
+	}
+	if mlo != nil {
+		a.ML = NewML(mlo, opt)
+		MLIssue(&a.Analysis, mlo)
+		a.AlertBy = AlertByWithML(a.Score, a.Outbound, prof, mlo)
+		a.FoundBy = FoundBy(a.Score, a.Outbound, prof, mlo)
 	}
 	return a
 }
@@ -325,7 +366,52 @@ const (
 	AlertByRules    = "rules"
 	AlertByResponse = "response rules"
 	AlertByProfile  = "profile"
+	// AlertByML is the ML layer: its score over the threshold in force, or
+	// a side rule's hit, in "alert" mode (ML3).
+	AlertByML = "ml"
 )
+
+// FoundBy names every layer whose own condition is met, whatever its mode
+// (choice 1 of docs/ml/build-plan-ml-layer.md): the rules' score, the
+// response's outbound score, a profile finding, the ML layer's finding. It
+// always holds what AlertBy and AlertByWithML name. prof and mlo may be
+// nil.
+func FoundBy(score Score, outbound *Score, prof *profile.Result, mlo *ml.Outcome) []string {
+	var by []string
+	if score.Exceeded {
+		by = append(by, AlertByRules)
+	}
+	if outbound != nil && outbound.Exceeded {
+		by = append(by, AlertByResponse)
+	}
+	if prof != nil && len(prof.Findings) > 0 {
+		by = append(by, AlertByProfile)
+	}
+	if mlo.Found() {
+		by = append(by, AlertByML)
+	}
+	return by
+}
+
+// AlertByWithML is AlertBy with the ML layer: prof is nil without
+// applications, mlo nil without an ML finding to alert on.
+func AlertByWithML(score Score, outbound *Score, prof *profile.Result, mlo *ml.Outcome) []string {
+	var by []string
+	if prof != nil {
+		by = AlertBy(score, outbound, *prof)
+	} else {
+		if score.Exceeded {
+			by = append(by, AlertByRules)
+		}
+		if outbound != nil && outbound.Exceeded {
+			by = append(by, AlertByResponse)
+		}
+	}
+	if mlo.Alerts() {
+		by = append(by, AlertByML)
+	}
+	return by
+}
 
 // AlertBy names what made the request an alert, or returns nil when it is
 // not one. outbound is nil for a request without a response.

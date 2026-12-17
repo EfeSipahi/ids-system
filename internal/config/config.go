@@ -38,6 +38,7 @@ import (
 	"github.com/EfeSipahi/ids-system/internal/engine"
 	"github.com/EfeSipahi/ids-system/internal/httpmodel"
 	"github.com/EfeSipahi/ids-system/internal/live"
+	"github.com/EfeSipahi/ids-system/internal/ml"
 	"github.com/EfeSipahi/ids-system/internal/profile"
 	"github.com/EfeSipahi/ids-system/internal/record"
 )
@@ -89,6 +90,15 @@ type Product struct {
 	// from the machine file.
 	Live *live.Config `json:"live"`
 
+	// ML is the ML layer's section (docs/ml/build-plan-ml-layer.md,
+	// section 6.3); nil without one, and then there is no ML layer.
+	ML *ml.Settings `json:"ml,omitempty"`
+	// ModelsDir is the folder that holds the model packages
+	// (<name>-<version>): the machine file's models; without it, models
+	// beside the machine file's rule_sets; without either, the models
+	// folder beside the policy's folder (choice 3 of the build plan).
+	ModelsDir string `json:"-"`
+
 	// Path is the policy file. MachinePath is the machine file it was read
 	// through, or "" for a policy read alone.
 	Path        string `json:"-"`
@@ -136,6 +146,9 @@ type Machine struct {
 	// secrets are in a file of their own. The other programs only check
 	// the section, and a change of it alone is not a change for ids-live.
 	Alerts *alerts.Config `json:"alerts,omitempty"`
+	// Models is the folder that holds the model packages; left out, it is
+	// models beside rule_sets, or beside the policy's folder.
+	Models string `json:"models,omitempty"`
 }
 
 // Load reads the configuration file at path. Relative paths in it start at
@@ -206,6 +219,9 @@ func parseMachine(path string, raw []byte, readFile func(string) ([]byte, error)
 	if m.RuleSets != "" && !filepath.IsAbs(m.RuleSets) {
 		m.RuleSets = filepath.Join(dir, m.RuleSets)
 	}
+	if m.Models != "" && !filepath.IsAbs(m.Models) {
+		m.Models = filepath.Join(dir, m.Models)
+	}
 	joinPaths(dir, m.Records, m.Live)
 	if err := validateMachine(m.Records, m.Live); err != nil {
 		return nil, fmt.Errorf("%s: %w", path, err)
@@ -267,6 +283,21 @@ func parsePolicy(path string, raw []byte, readFile func(string) ([]byte, error),
 	default:
 		if err := p.prepareFormat1(dir, m); err != nil {
 			return nil, fmt.Errorf("%s: %w", path, err)
+		}
+	}
+
+	p.ModelsDir = filepath.Join(dir, "..", "models")
+	if m != nil {
+		switch {
+		case m.Models != "":
+			p.ModelsDir = m.Models
+		case m.RuleSets != "":
+			p.ModelsDir = filepath.Join(filepath.Dir(m.RuleSets), "models")
+		}
+	}
+	if p.ML != nil {
+		if err := p.ML.Check(); err != nil {
+			return nil, fmt.Errorf("%s: ml: %w", path, err)
 		}
 	}
 
@@ -542,6 +573,26 @@ func (p *Product) Fingerprint(level int) (string, error) {
 		}
 		part(h, []byte(app.Name))
 		part(h, data)
+	}
+	// A model package's model.json holds the SHA-256 of its every file,
+	// so it stands for the whole package. Without an ml section nothing is
+	// added, and the fingerprint is the one from before the ML layer.
+	if p.ML != nil {
+		for _, ref := range []*ml.Ref{p.ML.Model, p.ML.Try} {
+			if ref == nil {
+				continue
+			}
+			dir, err := ml.Dir(p.ModelsDir, ref.Name, ref.Version)
+			if err != nil {
+				return "", err
+			}
+			data, err := read(filepath.Join(dir, "model.json"))
+			if err != nil {
+				return "", fmt.Errorf("model %s: %w", ref, err)
+			}
+			part(h, []byte("ml "+ref.String()))
+			part(h, data)
+		}
 	}
 	return "sha256:" + hex.EncodeToString(h.Sum(nil)), nil
 }

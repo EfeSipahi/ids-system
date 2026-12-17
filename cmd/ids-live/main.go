@@ -124,21 +124,26 @@ func run(args []string, stdout, stderr io.Writer, signals <-chan os.Signal) int 
 	if err != nil {
 		return fail("the applications cannot be prepared:\n%v", err)
 	}
+	layer, err := cfg.OpenML()
+	if err != nil {
+		return fail("the ML layer cannot be opened:\n%v", err)
+	}
 	startup := result.NewStartup(rules)
 	startup.SetApplications(apps)
+	startup.SetML(layer)
 	result.WriteStartup(stdout, startup, true, "run ids-offline -config "+*configPath)
 
 	fingerprint, err := cfg.Fingerprint(rules.ParanoiaLevel())
 	if err != nil {
 		return fail("%v", err)
 	}
-	recorder, err := record.OpenWith(rc, record.NewEngine(rules, fingerprint), rules.Statuses(), apps,
+	recorder, err := record.OpenWith(rc, record.NewEngine(rules, fingerprint).WithML(layer), rules.Statuses(), apps,
 		&record.Input{Kind: record.InputLive, Socket: lc.Socket})
 	if err != nil {
 		return fail("%v", err)
 	}
 	logger := log.New(stderr, "ids-live: ", log.LstdFlags)
-	analyzer := &live.Analyzer{Rules: rules, Apps: apps, Recorder: recorder, Parsing: cfg.Parsing()}
+	analyzer := &live.Analyzer{Rules: rules, Apps: apps, ML: layer, Recorder: recorder, Parsing: cfg.Parsing()}
 	srv, err := live.Listen(lc, recorder, analyzer.Analyze, logger)
 	if err != nil {
 		recorder.Close()
@@ -249,6 +254,11 @@ func (w *watcher) check() {
 		w.problem("the applications of the changed configuration can't be prepared, so ids-live keeps the ones it runs:\n%v", err)
 		return
 	}
+	layer, err := cfg.OpenML()
+	if err != nil {
+		w.problem("the ML layer of the changed configuration can't be opened, so ids-live keeps the one it runs:\n%v", err)
+		return
+	}
 	rc := record.Config{Dir: w.recordsDir}
 	if cfg.Records != nil {
 		rc = *cfg.Records
@@ -270,11 +280,11 @@ func (w *watcher) check() {
 	if lc.WithDefaults() != w.live {
 		w.log.Printf("the live section changed; it takes effect when ids-live starts again")
 	}
-	if err := w.recorder.Restart(rc, record.NewEngine(rules, fp), rules.Statuses(), apps); err != nil {
+	if err := w.recorder.Restart(rc, record.NewEngine(rules, fp).WithML(layer), rules.Statuses(), apps); err != nil {
 		w.problem("the changed configuration can't be taken, so ids-live keeps the one it runs: %v", err)
 		return
 	}
-	w.analyzer.Use(rules, apps, cfg.Parsing())
+	w.analyzer.Use(rules, apps, layer, cfg.Parsing())
 	w.current, w.machine, w.said = fp, cfg.MachineState(), ""
 	fmt.Fprintf(w.out, "Took the changed configuration: run %s, fingerprint %s\n", w.recorder.Run(), fp)
 }

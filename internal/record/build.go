@@ -4,6 +4,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/EfeSipahi/ids-system/internal/analysis"
 	"github.com/EfeSipahi/ids-system/internal/engine"
 	"github.com/EfeSipahi/ids-system/internal/httpmodel"
 	"github.com/EfeSipahi/ids-system/internal/profile"
@@ -19,6 +20,13 @@ func Wanted(req *httpmodel.Request, res *engine.Result, prof *profile.Result) bo
 	return len(res.Matches) > 0 || !req.Complete() || prof != nil && len(prof.Findings) > 0
 }
 
+// WantedOutcome is Wanted with the ML layer: a request also gets a record
+// when the ML layer found something (ML4), whatever its mode, and when it
+// read the request only partly (ML7).
+func WantedOutcome(o analysis.Outcome) bool {
+	return Wanted(o.Rules.Request, o.Rules, o.Profile) || o.ML.Found() || mlPartly(o.ML)
+}
+
 // builder turns the engine's result for one request into a record.
 type builder struct {
 	masker
@@ -30,7 +38,8 @@ type builder struct {
 // and prof, when the configuration has applications, the result of checking
 // it against its application's profile. live is set for a request of a live
 // input.
-func (b builder) build(req *httpmodel.Request, res *engine.Result, prof *profile.Result, live *Live, id, run string, now time.Time) Request {
+func (b builder) build(req *httpmodel.Request, o analysis.Outcome, live *Live, id, run string, now time.Time) Request {
+	res, prof := o.Rules, o.Profile
 	var secretPath []int
 	var pathValues []string
 	if prof != nil {
@@ -58,6 +67,7 @@ func (b builder) build(req *httpmodel.Request, res *engine.Result, prof *profile
 		Engine:   b.engine,
 	}
 	rec.Alert = rec.Score.Exceeded || rec.Outbound != nil && rec.Outbound.Exceeded
+	profileAlerts := false
 	if prof != nil {
 		app := result.NewApplication(prof.App, b.engine.ParanoiaLevel)
 		rec.Application = &app
@@ -66,6 +76,22 @@ func (b builder) build(req *httpmodel.Request, res *engine.Result, prof *profile
 		rec.Alert = len(rec.AlertBy) > 0
 		if prof.App != nil && prof.App.Profile.Mode == profile.ModeAlert {
 			rec.DecidedBy = DecidedByProfile
+			profileAlerts = true
+		}
+	}
+	if b.engine.ml != nil {
+		rec.FoundBy = result.FoundBy(rec.Score, rec.Outbound, prof, o.ML)
+	}
+	if o.ML != nil {
+		rec.ML = b.mlSection(req, o.ML, s)
+		mlIssue(&rec.Analysis, o.ML)
+		rec.AlertBy = result.AlertByWithML(rec.Score, rec.Outbound, prof, o.ML)
+		rec.Alert = len(rec.AlertBy) > 0
+		if o.ML.Mode == profile.MLAlert {
+			rec.DecidedBy = DecidedByML
+			if profileAlerts {
+				rec.DecidedBy = DecidedByProfileML
+			}
 		}
 	}
 	for _, m := range res.Matches {

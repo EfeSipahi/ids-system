@@ -7,6 +7,7 @@ import (
 	"github.com/EfeSipahi/ids-system/internal/copyframe"
 	"github.com/EfeSipahi/ids-system/internal/engine"
 	"github.com/EfeSipahi/ids-system/internal/httpmodel"
+	"github.com/EfeSipahi/ids-system/internal/ml"
 	"github.com/EfeSipahi/ids-system/internal/profile"
 	"github.com/EfeSipahi/ids-system/internal/record"
 )
@@ -18,37 +19,38 @@ import (
 // applications are only read (M21), and the recorder is safe for many
 // goroutines.
 type Analyzer struct {
-	Rules    *engine.RuleSet
-	Apps     *profile.Set
+	Rules *engine.RuleSet
+	Apps  *profile.Set
+	// ML is the ML layer, or nil without one.
+	ML       *ml.Layer
 	Recorder *record.Recorder
 	// Parsing are the options for reading each request, such as the body
 	// limit (T3).
 	Parsing httpmodel.Options
 
-	// mu guards Rules, Apps and Parsing, which Use replaces while the
+	// mu guards Rules, Apps, ML and Parsing, which Use replaces while the
 	// workers run.
 	mu sync.RWMutex
 }
 
-// Use makes the copies analysed from now on use new rules, applications
-// and options (W13 of docs/dashboard/development-plan-dashboard-control.md). A copy
-// being analysed finishes with the ones it started with.
-func (a *Analyzer) Use(rules *engine.RuleSet, apps *profile.Set, parsing httpmodel.Options) {
+// Use makes the copies analysed from now on use new rules, applications,
+// ML layer and options (W13 of docs/dashboard/development-plan-dashboard-control.md).
+// A copy being analysed finishes with the ones it started with.
+func (a *Analyzer) Use(rules *engine.RuleSet, apps *profile.Set, layer *ml.Layer, parsing httpmodel.Options) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	a.Rules, a.Apps, a.Parsing = rules, apps, parsing
+	a.Rules, a.Apps, a.ML, a.Parsing = rules, apps, layer, parsing
 }
 
 // Analyze analyses one copy and records it. The error is the recorder's.
 func (a *Analyzer) Analyze(c *copyframe.Copy) error {
 	a.mu.RLock()
-	rules, apps, parsing := a.Rules, a.Apps, a.Parsing
+	layers, parsing := analysis.Layers{Rules: a.Rules, Apps: a.Apps, ML: a.ML}, a.Parsing
 	a.mu.RUnlock()
 	req := Request(c, parsing)
 	live := NewLive(c)
-	app := application(apps, c, req, live)
-	res, prof := analysis.Run(rules, apps, req, app)
-	return a.Recorder.AddWith(res.Request, res, prof, live)
+	app := application(layers.Apps, c, req, live)
+	return a.Recorder.AddOutcome(analysis.Run(layers, req, app), live)
 }
 
 // application returns the request's application (T6): the one the proxy

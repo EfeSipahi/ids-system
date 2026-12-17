@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/EfeSipahi/ids-system/internal/analysis"
 	"github.com/EfeSipahi/ids-system/internal/engine"
 	"github.com/EfeSipahi/ids-system/internal/httpmodel"
 	"github.com/EfeSipahi/ids-system/internal/result"
@@ -75,7 +76,7 @@ func secretRequest() *httpmodel.Request {
 func build(t *testing.T, req *httpmodel.Request, full bool) (Request, []byte) {
 	t.Helper()
 	res := loadRules(t).Evaluate(req)
-	rec := testBuilder(full).build(res.Request, res, nil, nil, "id1", "run1", time.Date(2026, 10, 23, 10, 15, 2, 0, time.UTC))
+	rec := testBuilder(full).build(res.Request, analysis.Outcome{Rules: res, Profile: nil}, nil, "id1", "run1", time.Date(2026, 10, 23, 10, 15, 2, 0, time.UTC))
 	line, err := marshal(rec)
 	if err != nil {
 		t.Fatal(err)

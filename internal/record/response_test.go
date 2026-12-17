@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/EfeSipahi/ids-system/internal/analysis"
 	"github.com/EfeSipahi/ids-system/internal/engine"
 	"github.com/EfeSipahi/ids-system/internal/httpmodel"
 	"github.com/EfeSipahi/ids-system/internal/profile"
@@ -42,7 +43,7 @@ func buildResponse(t *testing.T, resp httpmodel.ReceivedResponse, prof *profile.
 	if !Wanted(req, res, prof) {
 		t.Fatal("the request is not wanted")
 	}
-	return testBuilder(true).build(res.Request, res, prof, nil, "id1", "run1", time.Date(2026, 12, 7, 10, 0, 0, 0, time.UTC))
+	return testBuilder(true).build(res.Request, analysis.Outcome{Rules: res, Profile: prof}, nil, "id1", "run1", time.Date(2026, 12, 7, 10, 0, 0, 0, time.UTC))
 }
 
 // A response finding alone makes the request a record and an alert, by its

@@ -70,6 +70,7 @@ type fileJSON struct {
 	Cookies       map[string]value `json:"cookies"`
 	Headers       []headerJSON     `json:"headers"`
 	Exceptions    []Exception      `json:"exceptions"`
+	ML            *ML              `json:"ml,omitempty"`
 }
 
 type endpointJSON struct {
@@ -141,6 +142,9 @@ type Profile struct {
 	// Exceptions are the rule exceptions as written. They are checked
 	// against the rules by NewSet, which needs the loaded rule set.
 	Exceptions []Exception
+	// ML is the application's settings of the ML layer, or nil
+	// (docs/ml/build-plan-ml-layer.md, section 6.3).
+	ML *ML
 
 	endpoints []*endpoint
 	cookies   []*param
@@ -215,7 +219,12 @@ func build(f fileJSON) (*Profile, error) {
 	if f.Format < 0 || f.Format > LatestFormat {
 		return nil, fmt.Errorf("format %d is not one this program reads; it reads 0 to %d, so a newer program wrote this profile", f.Format, LatestFormat)
 	}
-	p := &Profile{Mode: f.Mode, ParanoiaLevel: f.ParanoiaLevel, Exceptions: f.Exceptions}
+	p := &Profile{Mode: f.Mode, ParanoiaLevel: f.ParanoiaLevel, Exceptions: f.Exceptions, ML: f.ML}
+	if p.ML != nil {
+		if err := p.ML.check(); err != nil {
+			return nil, fmt.Errorf("ml: %w", err)
+		}
+	}
 	switch p.Mode {
 	case "":
 		p.Mode = ModeMonitor

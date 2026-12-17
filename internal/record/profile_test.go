@@ -11,6 +11,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/EfeSipahi/ids-system/internal/analysis"
 	"github.com/EfeSipahi/ids-system/internal/engine"
 	"github.com/EfeSipahi/ids-system/internal/httpmodel"
 	"github.com/EfeSipahi/ids-system/internal/profile"
@@ -90,7 +91,7 @@ func buildProfiled(t *testing.T, rs *engine.RuleSet, set *profile.Set, req *http
 	}
 	res := rs.EvaluateWith(req, tuning)
 	prof := set.Check(res.Request, app)
-	rec := b.build(res.Request, res, &prof, nil, "id2", "run1", time.Date(2026, 10, 25, 10, 15, 2, 0, time.UTC))
+	rec := b.build(res.Request, analysis.Outcome{Rules: res, Profile: &prof}, nil, "id2", "run1", time.Date(2026, 10, 25, 10, 15, 2, 0, time.UTC))
 	line, err := marshal(rec)
 	if err != nil {
 		t.Fatal(err)
@@ -339,7 +340,7 @@ func FuzzProfileSecretsAreMasked(f *testing.F) {
 		})
 		res := rs.EvaluateWith(req, app.Tuning)
 		prof := set.Check(res.Request, app)
-		line, err := marshal(b.build(res.Request, res, &prof, nil, "id", "run", time.Time{}))
+		line, err := marshal(b.build(res.Request, analysis.Outcome{Rules: res, Profile: &prof}, nil, "id", "run", time.Time{}))
 		if err != nil {
 			t.Fatal(err)
 		}

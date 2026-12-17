@@ -26,6 +26,7 @@ import (
 	"time"
 
 	"github.com/EfeSipahi/ids-system/internal/httpmodel"
+	"github.com/EfeSipahi/ids-system/internal/ml"
 	"github.com/EfeSipahi/ids-system/internal/profile"
 	"github.com/EfeSipahi/ids-system/internal/result"
 )
@@ -42,6 +43,10 @@ const Schema = 1
 const (
 	DecidedBy        = "rule layer only"
 	DecidedByProfile = "rule and profile layers"
+	// With the ML layer in "alert" mode for the request's application
+	// (ML3 of docs/ml/development-plan-ml-layer.md).
+	DecidedByML        = "rule and ML layers"
+	DecidedByProfileML = "rule, profile and ML layers"
 )
 
 // The record types.
@@ -65,6 +70,12 @@ type Engine struct {
 	// file it loads, such as "sha256:9f2c...". Two records with the same
 	// fingerprint were produced by the same rules and settings.
 	Config string `json:"config"`
+	// Model is the ML layer's model, such as "lorica 6"; left out without
+	// an ML layer. The start record has the model's facts.
+	Model string `json:"model,omitempty"`
+
+	// ml is the run's ML layer, for the start record and the counts.
+	ml *ml.Layer
 }
 
 // Start is the first record of a run, and of every file.
@@ -87,6 +98,9 @@ type Start struct {
 	// Input says where the run's requests come from. It is left out for
 	// request files (ids-offline).
 	Input *Input `json:"input,omitempty"`
+
+	// ML is the ML layer's model and settings; left out without one.
+	ML *StartML `json:"ml,omitempty"`
 }
 
 // Input is the source of a run's requests.
@@ -150,6 +164,11 @@ type Request struct {
 	Alert     bool     `json:"alert"`
 	AlertBy   []string `json:"alert_by,omitempty"`
 	DecidedBy string   `json:"decided_by"`
+	// FoundBy names every layer that found something, whatever its mode:
+	// "rules", "response rules", "profile", "ml" (choice 1 of
+	// docs/ml/build-plan-ml-layer.md). It holds AlertBy. It is written in
+	// a run with an ML layer, when not empty.
+	FoundBy []string `json:"found_by,omitempty"`
 
 	// Application and Profile are set when the configuration has
 	// applications (F9). Application.ParanoiaLevel is the level the
@@ -180,6 +199,10 @@ type Request struct {
 	// a request whose response the rules read (B6).
 	Outbound *result.Score `json:"outbound_score,omitempty"`
 	Engine   Engine        `json:"engine"`
+
+	// ML is what the ML layer found; left out without an ML layer, and
+	// when it is off for the request's application.
+	ML *ML `json:"ml,omitempty"`
 
 	// Full is only set for an alert when the configuration turns on
 	// full_requests.
@@ -345,6 +368,12 @@ type Counts struct {
 	// docs/engine/development-plan-response-rules.md); left out when none
 	// had one.
 	Responses *ResponseCounts `json:"responses,omitempty"`
+
+	// MLScores are the ML scores of all analysed requests, by application
+	// ("none" for no application), and MLTryScores the try model's (ML4,
+	// ML12); left out without an ML layer.
+	MLScores    map[string]*MLHistogram `json:"ml_scores,omitempty"`
+	MLTryScores map[string]*MLHistogram `json:"ml_try_scores,omitempty"`
 }
 
 // ResponseCounts counts responses by how far their bodies were read. The

@@ -172,9 +172,16 @@ func run(args []string, stdout, stderr io.Writer) int {
 		}
 	}
 	profiled := len(apps.Apps()) > 0
+	layer, err := cfg.OpenML()
+	if err != nil {
+		fmt.Fprintf(stderr, "ids-offline: the ML layer cannot be opened:\n%v\n", err)
+		return 2
+	}
+	layers := analysis.Layers{Rules: rules, Apps: apps, ML: layer}
 
 	out := output{Startup: result.NewStartup(rules)}
 	out.Startup.SetApplications(apps)
+	out.Startup.SetML(layer)
 	if *requestsPath != "" {
 		files, examples, err := loadExamples(*requestsPath, cfg.Parsing())
 		if err != nil {
@@ -200,7 +207,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 				clock = order[0].ex.Time
 			}
 		}
-		recorder, err := openRecords(cfg, *recordsDir, rules, apps, *replay, func() time.Time { return clock })
+		recorder, err := openRecords(cfg, *recordsDir, layers, *replay, func() time.Time { return clock })
 		if err != nil {
 			fmt.Fprintf(stderr, "ids-offline: %v\n", err)
 			return 2
@@ -223,25 +230,26 @@ func run(args []string, stdout, stderr io.Writer) int {
 			if app == nil {
 				app = apps.Match(ex.Request)
 			}
-			res, prof := analysis.Run(rules, apps, ex.Request, app)
+			o := analysis.Run(layers, ex.Request, app)
+			res := o.Rules
 			r := requestOutput{
 				Index:       len(out.Requests) + 1,
 				Source:      source,
 				Name:        ex.Name,
-				Analysed:    result.NewAnalysed(res, prof, app, rules.ParanoiaLevel(), opt),
+				Analysed:    result.NewAnalysed(res, o.Profile, o.ML, app, rules.ParanoiaLevel(), opt),
 				Expectation: check(ex, res),
 			}
 			out.Requests = append(out.Requests, r)
 			if recorder == nil {
 				continue
 			}
-			if err := recorder.Add(res.Request, res, prof); err != nil {
+			if err := recorder.AddOutcome(o, nil); err != nil {
 				recorder.Close()
 				fmt.Fprintf(stderr, "ids-offline: %v\n", err)
 				return 2
 			}
 			out.Records.Analysed++
-			if record.Wanted(res.Request, res, prof) {
+			if record.WantedOutcome(o) {
 				out.Records.Written++
 			}
 		}
@@ -283,7 +291,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 // openRecords starts the record files of this run, or returns nil when no
 // records are to be written: the configuration has no "records" section
 // and -records was not given.
-func openRecords(cfg *config.Product, dir string, rules *engine.RuleSet, apps *profile.Set, replay bool, clock func() time.Time) (*record.Recorder, error) {
+func openRecords(cfg *config.Product, dir string, layers analysis.Layers, replay bool, clock func() time.Time) (*record.Recorder, error) {
+	rules, apps := layers.Rules, layers.Apps
 	if cfg.Records == nil && dir == "" {
 		return nil, nil
 	}
@@ -296,10 +305,11 @@ func openRecords(cfg *config.Product, dir string, rules *engine.RuleSet, apps *p
 	if err != nil {
 		return nil, err
 	}
+	eng := record.NewEngine(rules, fingerprint).WithML(layers.ML)
 	if replay {
-		return record.OpenReplay(rc, record.NewEngine(rules, fingerprint), rules.Statuses(), apps, time.Now(), clock)
+		return record.OpenReplay(rc, eng, rules.Statuses(), apps, time.Now(), clock)
 	}
-	return record.Open(rc, record.NewEngine(rules, fingerprint), rules.Statuses(), apps)
+	return record.Open(rc, eng, rules.Statuses(), apps)
 }
 
 // queued is a request waiting for its analysis, with the file it came
@@ -569,7 +579,7 @@ func writeText(w io.Writer, out output) {
 
 		verdict := "below threshold"
 		switch {
-		case r.Score.Exceeded && r.Application != nil:
+		case r.Score.Exceeded && (r.Application != nil || r.ML != nil):
 			verdict = "ALERT (" + result.AlertByRules + ")"
 		case r.Score.Exceeded:
 			verdict = "ALERT (" + record.DecidedBy + ")"
@@ -589,6 +599,7 @@ func writeText(w io.Writer, out output) {
 			fmt.Fprintf(w, "    response %d, body %s\n    outbound score %d, threshold %d: %s\n", r.Response.Status, body, o.Total, o.Threshold, outVerdict)
 		}
 		writeProfile(w, r)
+		writeML(w, r)
 
 		if e := r.Expectation; e != nil {
 			if e.Met {
@@ -640,6 +651,66 @@ func writeProfile(w io.Writer, r requestOutput) {
 	}
 	for _, f := range p.Findings {
 		fmt.Fprintf(w, "      %-16s  %-34s  %s\n", f.Kind, result.Printable(f.Location), f.Message)
+	}
+}
+
+// writeML prints the ML layer's part of a request's text.
+func writeML(w io.Writer, r requestOutput) {
+	m := r.ML
+	if m == nil {
+		return
+	}
+	verdict := "below threshold"
+	found := m.Exceeded || len(m.Rules) > 0
+	switch {
+	case slices.Contains(r.AlertBy, result.AlertByML):
+		verdict = "ALERT (" + result.AlertByML + ")"
+	case found:
+		verdict = "recorded only (mode " + m.Mode + ")"
+	}
+	if m.Score == nil {
+		fmt.Fprintf(w, "    ml %s: no field scored, threshold %.4f\n", m.Model, m.Threshold)
+	} else {
+		name := ""
+		if m.Field.Name != "" {
+			name = " " + m.Field.Name
+		}
+		b64 := ""
+		if m.Field.Base64 {
+			b64 = ", its base64 text"
+		}
+		fmt.Fprintf(w, "    ml %s: score %.4f, threshold %.4f: %s; field %s%s%s\n", m.Model, *m.Score, m.Threshold, verdict, m.Field.Location, name, b64)
+	}
+	if len(m.Grams) > 0 {
+		parts := make([]string, len(m.Grams))
+		for i, g := range m.Grams {
+			parts[i] = fmt.Sprintf("%q %.3f", g.Text, g.Share)
+		}
+		fmt.Fprintf(w, "      grams: %s\n", strings.Join(parts, ", "))
+	}
+	if m.Excerpt != "" {
+		fmt.Fprintf(w, "      excerpt: %s\n", m.Excerpt)
+	}
+	for _, h := range m.Rules {
+		switch h.Rule {
+		case "path":
+			fmt.Fprintf(w, "      sensitive path: %s\n", h.Name)
+		default:
+			fmt.Fprintf(w, "      serialized object: %s, %s, %s, in %s %s\n", h.Format, h.Check, h.Decoding, h.Field.Location, h.Field.Name)
+		}
+	}
+	for _, f := range m.Skipped {
+		fmt.Fprintf(w, "      skipped by an exception: %s %s\n", f.Location, f.Name)
+	}
+	if m.Inspected != result.InspectedComplete {
+		fmt.Fprintf(w, "      %s: %s\n", m.Inspected, m.Reason)
+	}
+	if t := m.Try; t != nil {
+		if t.Score == nil {
+			fmt.Fprintf(w, "      try %s: no field scored\n", t.Model)
+		} else {
+			fmt.Fprintf(w, "      try %s: score %.4f, threshold %.4f, exceeded %v\n", t.Model, *t.Score, t.Threshold, t.Exceeded)
+		}
 	}
 }
 

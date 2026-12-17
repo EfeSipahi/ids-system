@@ -25,6 +25,7 @@ import (
 	"github.com/EfeSipahi/ids-system/internal/config"
 	"github.com/EfeSipahi/ids-system/internal/engine"
 	"github.com/EfeSipahi/ids-system/internal/httpmodel"
+	"github.com/EfeSipahi/ids-system/internal/ml"
 	"github.com/EfeSipahi/ids-system/internal/offline"
 	"github.com/EfeSipahi/ids-system/internal/profile"
 	"github.com/EfeSipahi/ids-system/internal/result"
@@ -78,11 +79,17 @@ type setKey struct {
 type ruleSet struct {
 	rules       *engine.RuleSet
 	apps        *profile.Set
+	ml          *ml.Layer // nil without an ML layer
 	parsing     httpmodel.Options
 	level       int // the level the rules run at
 	fingerprint string
 	checked     time.Time
 	used        int64
+}
+
+// layers are what the rule set analyses with.
+func (rs *ruleSet) layers() analysis.Layers {
+	return analysis.Layers{Rules: rs.rules, Apps: rs.apps, ML: rs.ml}
 }
 
 // newTester makes the tab's tester. ids is the IDS's configuration, or
@@ -458,7 +465,8 @@ func (t *tester) run(ctx context.Context, tr testRequest, newest string) (testAn
 	}
 
 	start := time.Now()
-	res, prof := analysis.Run(rs.rules, rs.apps, req, app)
+	o := analysis.Run(rs.layers(), req, app)
+	res := o.Rules
 	took := time.Since(start)
 
 	a := testAnswer{
@@ -466,7 +474,7 @@ func (t *tester) run(ctx context.Context, tr testRequest, newest string) (testAn
 			Fingerprint: rs.fingerprint, Newest: rs.fingerprint == newest},
 		Level:  rs.level,
 		Millis: float64(took.Microseconds()) / 1000,
-		Result: result.NewAnalysed(res, prof, app, rs.level, result.Options{ShowValues: true}),
+		Result: result.NewAnalysed(res, o.Profile, o.ML, app, rs.level, result.Options{ShowValues: true}),
 		Read:   newTestRead(res.Request),
 	}
 	for _, ap := range rs.apps.Apps() {
@@ -528,7 +536,12 @@ func (t *tester) ruleSet(key setKey, built *config.Product) (*ruleSet, error) {
 		delete(t.sets, key)
 		return nil, err
 	}
-	rs = &ruleSet{rules: rules, apps: apps, parsing: cfg.Parsing(), level: rules.ParanoiaLevel(),
+	layer, err := cfg.OpenML()
+	if err != nil {
+		delete(t.sets, key)
+		return nil, err
+	}
+	rs = &ruleSet{rules: rules, apps: apps, ml: layer, parsing: cfg.Parsing(), level: rules.ParanoiaLevel(),
 		fingerprint: fingerprint, checked: now, used: t.clock}
 	t.sets[key] = rs
 	for len(t.sets) > maxRuleSets {

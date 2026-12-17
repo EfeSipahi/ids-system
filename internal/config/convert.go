@@ -229,6 +229,7 @@ func sameProduct(a, b *Product) error {
 		Records, Live  any
 		Applications   []string
 		RequireProfile bool
+		ML             any
 	}
 	absAll := func(paths []string) []string {
 		out := make([]string, len(paths))
@@ -266,6 +267,9 @@ func sameProduct(a, b *Product) error {
 		}
 		for _, app := range p.Applications {
 			v.Applications = append(v.Applications, fmt.Sprintf("%s %v %v %s", app.Name, app.Hosts, app.Paths, absPath(app.Profile)))
+		}
+		if p.ML != nil {
+			v.ML = *p.ML
 		}
 		return v
 	}
