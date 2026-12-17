@@ -2,7 +2,7 @@
 
 Written: 17 December 2026, after the user approved decisions ML1–ML12 of [development-plan-ml-layer.md](development-plan-ml-layer.md) and asked for a development plan to build them in a later session ("with these decisions make comphrehensive development plan for the decisions we made").
 
-Status: completed 17 December 2026 after the account change. The user asked for it to be finished and the building to start straight after, without asking for approval, with a commit after every big step ("complete the development plan and after it finishes dont ask me for approve immediately start the development and also commit after every big step"). So the points that were to be confirmed were chosen as recommended (section 5), marked as chosen during the build, not approved by the user. Progress: section 14.
+Status: completed 17 December 2026 after the account change. The user asked for it to be finished and the building to start straight after, without asking for approval, with a commit after every big step ("complete the development plan and after it finishes dont ask me for approve immediately start the development and also commit after every big step"). So the points that were to be confirmed were chosen as recommended (section 5), marked as chosen during the build, not approved by the user. All of stages 2 to 12 were built the same day, each committed, not pushed. Progress: section 14; the results of each stage: section 15.
 
 ## 1. Where things are
 
@@ -227,7 +227,7 @@ Rules for the work (from `CLAUDE.md` and earlier sessions): test runs use `-reco
 | 9. Alerts out and MCP | Done 17 December 2026 |
 | 10. Release, install and containers | Done 17 December 2026 |
 | 11. Full checks | Done 17 December 2026 |
-| 12. The documents | Next |
+| 12. The documents | Done 17 December 2026: `context.md`, the main plan's section 11.56 and status table, `project-history.md` section 4.25, the index, the decision plan's progress |
 
 ## 15. Notes from the work
 

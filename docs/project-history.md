@@ -1,7 +1,7 @@
 # Project history: what was done and how
 
-Written: 16 October 2026, for the project report; updated 25 October, 19, 20, 23 and 24 November, 6 and 7 December 2026  
-Covers: 27 September 2026 (ML pilot) to 8 December 2026 (live traffic through Caddy; the dashboard's test tab, marks, users and change log; a dashboard that controls the IDS; own rules; a standard configuration format; an installer; the response rules; faster matching; RE2)  
+Written: 16 October 2026, for the project report; updated 25 October, 19, 20, 23 and 24 November, 6, 7 and 17 December 2026  
+Covers: 27 September 2026 (ML pilot) to 8 December 2026 (live traffic through Caddy; the dashboard's test tab, marks, users and change log; a dashboard that controls the IDS; own rules; a standard configuration format; an installer; the response rules; faster matching; RE2), and the ML layer of 17 December 2026 (section 4.25)  
 Sources: the main plan [ids-system-plan-phaze1.md](ids-system-plan-phaze1.md) (history in section 11), the development plans in this folder, [context.md](../context.md), the git history, and the README of the separate ML project `ids-model`. Every number below comes from one of these or from a run of the code on 16, 23, 24, 25 or 26 October, or 18 or 19 November 2026.
 
 ## 1. The project in short
@@ -87,6 +87,7 @@ What exists on 19 November 2026:
 | 7 December | The response rules (B1–B11): CRS's files 950–959 on responses from live copies and request files, gzip, deflate, br and zstd unzipped, a separate outbound score, the dashboard showing them | CRS's 102 response tests pass; Coraza agrees on all 119 requests with a response; the request side unchanged in the four standard runs; a 512 KB response costs a worker 40 ms |
 | 7 December | Faster matching of large values (J1–J6): one scan of a body for the words of all rules, not one a rule | A 512 KB response from 40 ms to 8.5 ms, a 50 KB one from 4.3 ms to 1.2 ms; the same results on every check, 1.1 million checks of the index and 801,283 fuzzed values |
 | 8 December | RE2 for regular expressions (O1–O9): CRS's expressions run on Google's RE2, through the `go-re2` library, instead of Go's `regexp` | 10 KB of text from 60 ms to 3 ms at level 1 and from 135 ms to 5.6 ms at level 4, an ordinary GET from 0.76 to 0.48 ms; the same matches and matched text in every check, over 2 million matches of every CRS expression compared both ways |
+| 17 December | The ML layer (ML1–ML12): Lorica's v6 model as a package run by an engine written in Go, in every input, the records, the dashboard, the alerts sent out, the MCP server and the installer | Equal to Lorica on 1,662,765 of 1,662,765 requests; the same records live and offline with the layer on; about 0.3 ms of CPU per request |
 
 ## 4. What was done, step by step
 
@@ -454,6 +455,17 @@ The order set on 23 October had alerts sent by webhook and syslog after the resp
 4. It was checked in the lab through Caddy, with seven destinations and ten-minute outages, and with a real rsyslog in a container. Every alert arrived once, within about a second of its record. In a storm of 1,824 alerts in a minute, a chat webhook got 30 alerts and one summary of the rest. `ids-alerts` used at most 28 MB of memory.
 5. The checks found four faults, all fixed: a summary lost on a stop, memory past the limit while catching up, a CEF field missing, and UDP messages lost as fragments. For the last, the user set UDP's size limit to one Ethernet datagram, 1,452 bytes.
 
+### 4.25. The ML layer (17 December)
+
+The ML model had been finished apart from the IDS, in the Lorica project: `baseline-v6`, a logistic regression on character n-grams that scores each field of a request, with two side rules for sensitive paths and serialized objects. The user asked for a plan to move it in, and, as the model will change, for the layer to be a module. Twelve decisions were approved (ML1–ML12, main plan section 11.55), and the work was built in eleven stages the same day (section 11.56).
+
+1. A model is a package: `model.json`, its weight file, its rules and test vectors made in Python, checked by their SHA-256 and the vectors each time it is opened. An engine written in Go runs it; the first, `ngram-logreg`, follows scikit-learn's arithmetic to the bit. The IDS never reads a Python pickle. A new model is a new package, and a new kind of model a new engine.
+2. Python's text functions and Lorica's way of splitting a request into fields were written again in Go, as Go's standard library differs from Python's in each of them. 1,662,765 of 1,662,765 requests of Lorica's validation and test data get the same scores, top field and rule hits.
+3. Either layer makes an alert; every record says which layers found something (`found_by`). Each application has an ML mode (`off`, `monitor`, `alert`), a threshold and exceptions that skip a field, changed through the dashboard's change path with a preview from the score histograms. A record keeps the score, the field, the strongest pieces of text and a short excerpt, masked where a secret is.
+4. The dashboard shows ML findings on an alert's page, in the lists and the Overview, and on a new ML model page; `ids-alerts` and the MCP server carry them; the release and the installer ship the model with a note of its training data's licences.
+5. In the lab through Caddy, live and offline give the same records with the layer on. It costs `ids-live` about 0.3 ms of CPU per request, and the requests' time through Caddy does not change. On 97,065 CSIC 2010 and 27,686 ModSec-WP requests it adds 1,835 and 174 attacks that CRS misses, for 16 and 20 more false alarms.
+6. One question stays open: one of the model's training sources, modsec-learn, was published without a licence. The user asked to be warned before anything that publishes the IDS or the model.
+
 ## 5. How the work was done
 
 ### 5.1. Decisions before code
@@ -637,7 +649,7 @@ The order the team decided on 12 October 2026, with the first step widened on 23
 3. Live traffic through Caddy (A01, A08): done on 18 November and closed on 19 November (section 4.9).
 4. A test tab in the dashboard: done on 19 November (section 4.10). Marks, users with roles and a change log: done on 20 November (section 4.11).
 5. Next, the team's choice: turning a false positive into an exception with a preview and a history, settings pages, more views, or the response rules and alerts sent by webhook and syslog (decided on 23 October). `ids-offline` keeps its name (decided 19 November). The response rules were done on 7 December (section 4.21), and alerts sent by syslog and webhook on 9 December (section 4.24).
-6. Moving the ML model into Go through ONNX, and the decision mechanism (A10, A05, A07, A06).
+6. Moving the ML model into the IDS, and the decision mechanism (A10, A05, A07, A06): the model moved in on 17 December, run by an engine written in Go rather than through ONNX, with "either layer alerts" as the first decision (section 4.25).
 7. Prevention, learned profiles, other protocols, and an Nginx input.
 
 On 16 October the team added two ideas (main plan section 6.15): an MCP server through which an AI assistant configures the IDS and corrects false positives, after the dashboard exists and the IDS is usable; and correcting the false positives found on the CSIC 2010 records, which was done by hand with the profiles on 25 October.

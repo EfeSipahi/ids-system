@@ -31,11 +31,11 @@ Document role: Primary reference for current architecture decisions, implementat
 | Phase 1 | Detect SQLi, XSS carried in HTTP requests, and path traversal attempts; no automatic blocking |
 | Product architecture | Go core; ML development in Python; integration with an existing TLS reverse proxy; rule, ML, and application-profile layers |
 | Rule engine | Our own Go SecLang engine; CRS 4.30.0; all request rule groups, paranoia level 1 to 4 by configuration, default 1 (M19 and M20 as amended on 12 October 2026) |
-| Existing implementation | In the separate Lorica project (Python): the ML model `baseline-v6`, final since 12 December 2026 and not yet in the IDS (`context.md` section 2.6); the Random Forest pilot of section 2 is archived there. In Go: the rule layer, which runs every CRS request rule file at levels 1 to 4 on offline requests through the `ids-offline` command; all 5,072 convertible CRS request tests pass (sections 11.9–11.20). Records and alerts written by `ids-offline`, and the read-only `ids-dashboard` behind a login over HTTPS (section 11.23). Hand-written application profiles with per-application rule exceptions and levels, and the CSIC shop's profile (section 11.26). Live traffic through Caddy: the copier module `ids_copy` and `ids-live`, which analyses the copies as `ids-offline` analyses files, measured in a lab (section 11.28). A test tab in the dashboard that analyses a request the user writes (section 11.30). Marks on alerts, users with roles (viewer, analyst, admin) and a change log in the dashboard (section 11.32) |
-| Not yet implemented | The Nginx input; the ML layer and the first decision mechanism (planned: [docs/ml/development-plan-ml-layer.md](ml/development-plan-ml-layer.md), ML1–ML12); learned profiles; prevention (K4) |
+| Existing implementation | In the separate Lorica project (Python): the ML model `baseline-v6`, final since 12 December 2026 (`context.md` section 2.6), in the IDS since 17 December 2026 as the package `models/lorica-6/` (section 11.56); the Random Forest pilot of section 2 is archived there. In Go: the rule layer, which runs every CRS request rule file at levels 1 to 4 on offline requests through the `ids-offline` command; all 5,072 convertible CRS request tests pass (sections 11.9–11.20). Records and alerts written by `ids-offline`, and the read-only `ids-dashboard` behind a login over HTTPS (section 11.23). Hand-written application profiles with per-application rule exceptions and levels, and the CSIC shop's profile (section 11.26). Live traffic through Caddy: the copier module `ids_copy` and `ids-live`, which analyses the copies as `ids-offline` analyses files, measured in a lab (section 11.28). A test tab in the dashboard that analyses a request the user writes (section 11.30). Marks on alerts, users with roles (viewer, analyst, admin) and a change log in the dashboard (section 11.32). The ML layer, a module that runs a model package with a Go engine in every input, the records, the dashboard, the alerts sent out and the MCP server (section 11.56) |
+| Not yet implemented | The Nginx input; a decision mechanism past "either layer alerts" (A06, ML3); learned profiles; prevention (K4) |
 | Approved decision count | M01–M21: 21 decisions; implementation status is tracked separately |
 | Open topics | A01–A11: 11 main topics, each potentially containing multiple subdecisions. Three ideas from the user, I1–I3: [section 6.15](#fikirler) |
-| Next step | The ML layer: decisions ML1–ML12 approved on 17 December 2026 (section 11.55), following [docs/ml/development-plan-ml-layer.md](ml/development-plan-ml-layer.md); its stage 2, the module, is next |
+| Next step | The team's choice, after the ML layer was built on 17 December 2026 (section 11.56). Before any public release, the licence warning of `context.md` section 4, item 12. |
 
 **For the next agent:** First verify the current status in this document against the relevant files. Then continue from the first unfinished step in section 7.4. The user wants numbered discussions, one decision at a time; do not finalize other proposals or begin application implementation without approval.
 
@@ -1673,6 +1673,38 @@ All five stages of [docs/dashboard/development-plan-marks-users.md](dashboard/de
 **Checks:** every route as no login, viewer, analyst and admin; the last admin, sessions ending, the shared wait; two writers of `users.json` at once (the test catches a lost change without the lock); one log entry per action; no password in any state file; marks by IDs and filter, after a restart and after rotation; 10,000 records marked in 27 ms, 10,001 refused; `FuzzStoreReadsAnyFile` also reads marks; four browser rounds as each role, light and dark, with two layout defects fixed; the records folder unchanged.
 
 **Next in the order:** the user's choice: a false positive turned into an exception (with a preview and a history), settings pages, more views, or the response rules (K8) and alerts by webhook and syslog.
+
+### 11.56. The ML layer built — 17 December 2026
+
+After the plans were committed, the user changed accounts and asked for stages 2 to 12 of [docs/ml/build-plan-ml-layer.md](ml/build-plan-ml-layer.md) without approval between them, with a commit after each stage and no push. All were done the same day; the build plan's notes 1 to 8 hold the details, and each stage is a commit of its own, stages 3 and 4 one together (`f158c55` to the close).
+
+**What exists now:**
+
+1. The module (ML1, ML9): `internal/ml` holds the contract: a model package, an engine, and the layer that applies a policy's mode, threshold and exceptions.
+   - The package `models/lorica-6/` holds `model.json`, the weights, the path rules and Python-made test vectors. Opening it checks every file's SHA-256 and every vector.
+   - The engine `ngram-logreg` (`internal/ml/ngramlr`) runs it, with Python's text functions (`internal/ml/pytext`), Lorica's field splitter (`internal/ml/lorica`) and both side rules (`internal/ml/rules`).
+   - `tools/ml-export` writes the package from Lorica's joblib; `tools/ml-check` compares the IDS with Lorica on Lorica's own data.
+2. The analysis (ML2–ML8):
+   - The policy's `ml` section (model, mode, `max_chars`, try model), the machine file's `models` folder, and an application's `ml` in its profile (mode, threshold, exceptions).
+   - `ids-offline`, `ids-live`, `ids-config check` and the dashboard's Test tab, sandbox and Analyse files run it.
+   - A record has the `ml` section (score, field, the 8 strongest pieces, a masked excerpt, side rules), `found_by`, `alert_by` with `ml`, and `engine.model`; `counts` has a score histogram per application. Without an `ml` section in the policy, every output is byte for byte as before.
+3. Changes (ML5, ML8): seven kinds through the dashboard's change path (mode, threshold, exception and its removal, model, try model, default mode), with the threshold's preview from the histograms.
+4. The dashboard (ML11, ML12): the alert's ML card, the Found by filter and column, the Overview's ML card, an application's ML settings, the Engine page's model line, the ML result on the Test tab and in the sandbox, and the ML model page (`/model`) with the histogram of scores and the try comparison.
+5. `ids-alerts` sends `found_by` and a summary of the ML section (never the request's text); `ids-mcp` gives the ML section with the sender's texts under `from_request`, filters by `found_by`, and previews and proposes the seven kinds.
+6. The release ships `share/models/` and `licenses/ML-models.txt`, the sources of the training data with their licences; `install.sh` places the packages in `/usr/local/share/ids/models` and keeps older ones on update.
+
+**Checks:**
+
+1. Equality with Lorica (`tools/ml-check`): 1,662,765 of 1,662,765 requests equal (validation, the injected test and the six test sets): every score within 1e-6, the same top field and the same rule hits.
+2. The lab through Caddy (`lab/lab.sh ml`): with lorica 6 in `alert`, the 396 CSIC requests give the same 168 records live as offline, the ML section included. ids-live uses about 0.25 to 0.35 ms more CPU per request (14 to 20 %); the requests' median through Caddy does not change.
+3. Section 3.6 of the decision plan, run again with the IDS's own layer on 97,065 CSIC 2010 and 27,686 ModSec-WP requests: every count is the same, and no request changed its answer.
+4. The Fedora 44 and Debian 13 containers: 27 of 27 checks of the release with the model on each.
+5. A browser round of every changed page with `tools/spacing-check.js`: 26 pages in 3 views, no findings.
+6. `go vet ./...` reports nothing; `go test ./...` passes (32 packages); the race tests pass, each group alone (the engine 47 minutes, the dashboard 24).
+
+**Not done:** No release was made or installed: the installed IDS on this machine still runs 0.4.0, without the layer. Nothing was pushed. Before any public release, the licence warning of `context.md` section 4, item 12.
+
+**Next in the order:** the team's choice.
 
 ### 11.55. The ML layer: Lorica's v6 model as a module — 17 December 2026
 

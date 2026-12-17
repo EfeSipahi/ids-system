@@ -2,7 +2,7 @@
 
 Written: 17 December 2026, when the user asked for it ("change the out of date informations in the repo about ml at context.md and after lets plan for the ml layer"). The same day the user had pointed out that the ML model was finished in the Lorica project but not in the IDS ("We have a machine learning algorithm that we didnt' implement"). It is step 4 of the order the user set on 12 October 2026: the transfer of the ML model and the decision mechanism (main plan A05, A06, A07, A10).
 
-Status: written 17 December 2026. ML1 decided by the user the same day: A, reworded after the user's point that the model will change in the future, so the ML layer should be a module ("in future the ml model can be changed because of that ml layer should be more like module i think"; then "yes"). ML2 to ML12 decided the same day, all A as recommended; the choices of how come with them (section 5). Nothing is built.
+Status: written 17 December 2026. ML1 decided by the user the same day: A, reworded after the user's point that the model will change in the future, so the ML layer should be a module ("in future the ml model can be changed because of that ml layer should be more like module i think"; then "yes"). ML2 to ML12 decided the same day, all A as recommended; the choices of how come with them (section 5). Built the same day, stages 2 to 12, following [build-plan-ml-layer.md](build-plan-ml-layer.md) (main plan section 11.56); progress: section 18.
 
 ## 1. What there is today
 
@@ -631,8 +631,7 @@ As ML11 A. Every new text goes through the spacing check (`tools/spacing-check.j
 | Decision ML10 | Decided 17 December 2026: A, the model is committed and shipped; the warning of note 1 before any public release |
 | Decision ML11 | Decided 17 December 2026: A, ML on the existing pages and a new Model page |
 | Decision ML12 | Decided 17 December 2026: A, a second model in `try` mode, compared on the Model page |
-| 2. The module | Next |
-| 3–12 | Not started |
+| 2–12. The build | Done 17 December 2026, without approval between stages as the user asked, a commit after each stage (stages 3 and 4 in one), not pushed: [build-plan-ml-layer.md](build-plan-ml-layer.md), its progress and notes 1–8; the main plan's section 11.56 |
 
 ## 19. Notes from the work
 
