@@ -113,6 +113,9 @@ func ChatText(ev Event) string {
 		for _, p := range sum.Profile {
 			fmt.Fprintf(&b, "\nprofile: %s %s", chatPlain(p.Kind), chatCode(p.Location))
 		}
+		if sum.ML.Found() {
+			fmt.Fprintf(&b, "\nML %s", chatPlain(sum.ML.Text(2)))
+		}
 	case TypeSummary:
 		fmt.Fprintf(&b, "IDS on %s: %s", chatPlain(ev.Host), chatPlain(ev.Message))
 		for _, c := range ev.TopClients {

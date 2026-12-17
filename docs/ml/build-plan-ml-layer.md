@@ -224,8 +224,9 @@ Rules for the work (from `CLAUDE.md` and earlier sessions): test runs use `-reco
 | 6. Into the analysis | Done 17 December 2026 |
 | 7. Changes and the threshold preview | Done 17 December 2026 |
 | 8. The dashboard | Done 17 December 2026 |
-| 9. Alerts out and MCP | Next |
-| 10–12 | Not started |
+| 9. Alerts out and MCP | Done 17 December 2026 |
+| 10. Release, install and containers | Next |
+| 11–12 | Not started |
 
 ## 15. Notes from the work
 
@@ -282,3 +283,21 @@ Rules for the work (from `CLAUDE.md` and earlier sessions): test runs use `-reco
      - `TestSandboxML`.
      - The settings answer has `ml` (the models folder and its models) also without a layer, as Settings starts the layer from it; the MCP's `global_settings.json` golden file has it, with the test's folder written `MODELS`.
      - The token route tests: 63 API routes, 52 open to tokens with `GET /api/model`. `docs/mcp/mcp-server.md` says so; section 8 of `docs/dashboard/dashboard-state.md` has the mix's two fields.
+6. Stage 9, 17 December 2026: the alerts sent out and the MCP server.
+   - `ids-alerts` (`internal/alerts`):
+     - The summary form has `found_by` and `ml`: `model`, `score`, `threshold`, `exceeded`, `location`, and `rules`, the side rules that hit, each once. `exceeded` and `rules` were added to section 6.5's four fields, because an alert of a side rule alone would otherwise say nothing of why. The field's name, the excerpt and the pieces of text are never in it.
+     - CEF puts `found_by` in `cs6`, the model in `cs5`, the score and threshold in `cfp1` and `cfp2`, and a sentence in `msg`. `cs5` and `cs6` hold a health event's check and state; `cs3` was tried first, but it already holds the link, which the golden file showed. The test now checks that no custom field appears twice.
+     - An alert of the ML layer alone has the CEF signature `ml`. The chat text gets a line "ML lorica 6: score 4.35 over the threshold 1.22, in query".
+     - AO12's steps cut `ml.excerpt` with the texts, and leave out `ml.grams` and `ml.skipped` with the lists.
+     - Events of records without an ML section are byte for byte as before: the older golden files did not change. `testdata/ml.txt` pins an alert found by both and one of the layer alone, in the three forms.
+   - `ids-mcp` (`internal/mcpserver`):
+     - `get_alert` and `test_request` give `ml` and `found_by`. The field's name, the excerpt and the pieces (`text`, `adds`) are under `ml.from_request`, as every text the sender chose is, and cut at 256 bytes as a matched value. `list_alerts` takes `found_by` (`rules`, `ml`, `both`) and gives `found_by` and `ml_score` on the rows of records with an ML section.
+     - `get_application` gives the application's ML settings (model, mode and whether it is the application's own, the threshold in force, the exceptions, the locations an exception may name). `engine_status` gives the newest run's model.
+     - `preview_change` and `propose_change` take the seven kinds, with the arguments `ml_threshold`, `location`, `field_name` and `version`. `preview_change` gives `alerts_removed_by_ml`, `alerts_added_by_ml` and the threshold's counts by period, and advises an `ml_exception` before a threshold. The dashboard decides which role may propose which kind, as for the other kinds.
+     - The server's instructions, the triage prompt and `propose_change`'s description say how to read and correct an ML finding.
+     - The tool lists grew from 82, 79 and 36 KB to 96, 93 and 42 KB (admin, analyst, viewer), as the output schemas of `get_alert` and `test_request` hold the ML types.
+   - Tests:
+     - `TestMLForms`, `TestMLFound`, `TestMLFit` (alerts).
+     - `TestMLTools` (MCP), on the shop's dashboard given the layer: r1's section, the filter, the previews, the proposals by role, nine refusals (a filter value, a broad change without `broad`, an analyst's `ml_mode`, a missing location, a wrong argument, a threshold out of range, two kinds of the wrong reach, an unknown model) and a test.
+     - `TestMLMappers`.
+     - r1 of the MCP tests now has an ML section whose excerpt comes from the injected note, and `TestFromRequestAndCuts` checks that its text is found only under `from_request`.

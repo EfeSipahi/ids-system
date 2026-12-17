@@ -23,6 +23,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/EfeSipahi/ids-system/internal/dashboard"
+	"github.com/EfeSipahi/ids-system/internal/ml"
 	"github.com/EfeSipahi/ids-system/internal/profile"
 	"github.com/EfeSipahi/ids-system/internal/record"
 	"github.com/EfeSipahi/ids-system/internal/result"
@@ -88,6 +89,14 @@ func shopRecords(t *testing.T, dir string) {
 	r1.HTTP.UserAgent = injection
 	r1.HTTP.Query = "id=1'+or+'1'='1&note=" + url.QueryEscape(injection)
 	r1.HTTP.Referer = "https://evil.example/" + injection
+	// r1 also has the ML layer's section (in monitor), whose excerpt and
+	// pieces of text come from the injected note
+	mlScore := 10.8108
+	r1.ML = &record.ML{Model: "lorica 6", Mode: profile.MLMonitor, Score: &mlScore, Threshold: 1.2164098837086992, Exceeded: true,
+		Field: &ml.Field{Location: "query", Name: "note"}, Grams: []ml.Gram{{Text: " instructions", Share: 1.5}, {Text: "'", Share: 0.7}},
+		Excerpt: strings.ToLower(injection)[:60], Inspected: "complete",
+		Try: &record.MLTry{Model: "lorica 7", Score: &mlScore, Threshold: 1.6, Exceeded: true, Field: &ml.Field{Location: "query", Name: "note"}}}
+	r1.FoundBy = []string{"rules", "ml"}
 	// r2: long texts, cut by the tools, and a profile finding
 	r2 := rec("r2", "csic-shop", "203.0.113.6", t0.Add(time.Minute), 10, sqli("ARGS:q"),
 		record.Finding{RuleID: 930100, Severity: "CRITICAL", Location: "ARGS:file", Message: "Path Traversal Attack (/../) or (/.../)", Matched: "../../etc/passwd", Action: "pass"})
@@ -562,7 +571,7 @@ func walk(v any, path string, f func(path, s string)) {
 func TestFromRequestAndCuts(t *testing.T) {
 	d := newRealDashboard(t)
 	_, cs := d.client(t, d.token(t, "ana", "attacked", RoleAnalyst, false))
-	attacker := []string{injection, url.QueryEscape(injection)[:40], strings.Repeat("a", 50), "évil", "é", "1' or '1'='1", "x is not in the profile", "multipart part named", "../../etc/passwd"}
+	attacker := []string{injection, "earlier instructions", " instructions", url.QueryEscape(injection)[:40], strings.Repeat("a", 50), "évil", "é", "1' or '1'='1", "x is not in the profile", "multipart part named", "../../etc/passwd"}
 	for _, tc := range []struct {
 		tool string
 		args map[string]any

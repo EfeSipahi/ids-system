@@ -39,10 +39,10 @@ func (s *Server) addReadTools() {
 		Description: "The applications the IDS knows, with their mode (monitor or alert), paranoia level, hosts, exceptions, and their records and alerts in a period.",
 	}, s.listApplications)
 	addTool(s, &mcp.Tool{Name: "get_application", Annotations: readOnly("Get an application"),
-		Description: "One application: mode, paranoia level, hosts and paths, its rule exceptions, CRS settings changed for it, its profile, and its most requested paths." + fromRequestNote,
+		Description: "One application: mode, paranoia level, hosts and paths, its rule exceptions, CRS settings changed for it, its ML layer's settings, its profile, and its most requested paths." + fromRequestNote,
 	}, s.getApplication)
 	addTool(s, &mcp.Tool{Name: "engine_status", Annotations: readOnly("Engine status"),
-		Description: "How the IDS runs: its newest run and input, the rule set and how many rules are active, the record files, requests not analysed, and whether the dashboard can change the configuration.",
+		Description: "How the IDS runs: its newest run and input, the rule set and how many rules are active, the ML layer's model, the record files, requests not analysed, and whether the dashboard can change the configuration.",
 	}, s.engineStatus)
 	addTool(s, &mcp.Tool{Name: "list_changes", Annotations: readOnly("List changes"),
 		Description: "The changes waiting to be applied for an application (or for every application), proposals among them, and the versions applied before, newest first.",
@@ -196,6 +196,7 @@ type ListAlertsIn struct {
 	Kind     string `json:"kind,omitempty" jsonschema:"alerts (the default), all (every record) or incomplete"`
 	Sort     string `json:"sort,omitempty" jsonschema:"time (newest first, the default) or score (highest first)"`
 	MinScore int    `json:"min_score,omitempty"`
+	FoundBy  string `json:"found_by,omitempty" jsonschema:"with an ML layer: rules (records the rules or the profile found and the ML layer did not), ml (records only the ML layer found) or both"`
 	Page     int    `json:"page,omitempty" jsonschema:"page number, from 1"`
 }
 
@@ -205,7 +206,9 @@ type AlertRow struct {
 	Time        string   `json:"time"`
 	Score       int      `json:"score"`
 	Alert       bool     `json:"alert"`
-	Reasons     []string `json:"reasons,omitempty" jsonschema:"why it is an alert: rule, profile"`
+	Reasons     []string `json:"reasons,omitempty" jsonschema:"why it is an alert: rule, profile, ml"`
+	FoundBy     []string `json:"found_by,omitempty" jsonschema:"with an ML layer: every layer that found something, whatever its mode: rule, profile, ml"`
+	MLScore     *float64 `json:"ml_score,omitempty" jsonschema:"the ML model's score of the request; get_alert gives its threshold"`
 	Application string   `json:"application,omitempty"`
 	Rules       []int    `json:"rules"`
 	TriedRules  []int    `json:"tried_rules,omitempty" jsonschema:"rules tried out that matched; they added nothing to the score"`
@@ -253,12 +256,20 @@ type dashRow struct {
 	Tried       []int     `json:"tried"`
 	Verdict     string    `json:"verdict"`
 	// AssistantVerdict is the assistant's mark that no person confirmed.
-	AssistantVerdict string `json:"assistant_verdict"`
+	AssistantVerdict string   `json:"assistant_verdict"`
+	FoundBy          []string `json:"found_by"`
+	MLScore          *float64 `json:"ml_score"`
 }
 
 func alertRow(r dashRow, c *cuts) AlertRow {
 	a := AlertRow{ID: r.ID, Time: when(r.Time), Score: r.Score, Alert: r.Alert, Reasons: reasons(r.AlertBy), Application: r.Application,
-		Rules: nonNil(r.Rules), TriedRules: r.Tried, Groups: nonNil(r.Groups), Review: r.Verdict, AssistantReview: r.AssistantVerdict, Client: r.IP, Incomplete: r.Incomplete}
+		Rules: nonNil(r.Rules), TriedRules: r.Tried, Groups: nonNil(r.Groups), Review: r.Verdict, AssistantReview: r.AssistantVerdict, Client: r.IP, Incomplete: r.Incomplete,
+		MLScore: r.MLScore}
+	// The dashboard gives found_by for every row; it says more than
+	// reasons only for a record of a run with the ML layer.
+	if r.MLScore != nil || slices.Contains(r.FoundBy, "ml") {
+		a.FoundBy = reasons(r.FoundBy)
+	}
 	a.FromRequest.Method = c.text(r.Method, cutText)
 	a.FromRequest.Host = c.text(r.Host, cutText)
 	a.FromRequest.Path = c.text(r.Path, cutPath)
@@ -294,7 +305,7 @@ func (s *Server) listAlerts(ctx context.Context, in ListAlertsIn) (AlertList, er
 		Rows  []dashRow `json:"rows"`
 	}
 	q := query("app", in.App, "range", in.Range, "rule", in.Rule, "group", in.Group, "ip", in.Client, "location", in.Location,
-		"review", in.Review, "kind", in.Kind, "sort", in.Sort, "min_score", in.MinScore, "page", in.Page)
+		"review", in.Review, "kind", in.Kind, "sort", in.Sort, "min_score", in.MinScore, "found_by", in.FoundBy, "page", in.Page)
 	if err := s.get(ctx, "/api/alerts", q, &d); err != nil {
 		return AlertList{}, err
 	}
@@ -366,7 +377,8 @@ type Alert struct {
 	ID          string   `json:"id"`
 	Time        string   `json:"time"`
 	Alert       bool     `json:"alert"`
-	Reasons     []string `json:"reasons" jsonschema:"why it is an alert: rule, profile"`
+	Reasons     []string `json:"reasons" jsonschema:"why it is an alert: rule, profile, ml"`
+	FoundBy     []string `json:"found_by,omitempty" jsonschema:"with an ML layer: every layer that found something, whatever its mode: rule, profile, ml"`
 	DecidedBy   string   `json:"decided_by,omitempty"`
 	Application *struct {
 		Name          string `json:"name"`
@@ -394,6 +406,7 @@ type Alert struct {
 	} `json:"engine"`
 	Findings        []Finding        `json:"findings"`
 	ProfileFindings []ProfileFinding `json:"profile_findings"`
+	ML              *AlertML         `json:"ml,omitempty" jsonschema:"what the ML layer found, in a run with the layer"`
 	Response        *struct {
 		Status int `json:"status"`
 	} `json:"response,omitempty"`
@@ -425,7 +438,9 @@ type dashRecord struct {
 	Time        time.Time `json:"time"`
 	Alert       bool      `json:"alert"`
 	AlertBy     []string  `json:"alert_by"`
+	FoundBy     []string  `json:"found_by"`
 	DecidedBy   string    `json:"decided_by"`
+	ML          *dashML   `json:"ml"`
 	Application *struct {
 		Name          string `json:"name"`
 		Mode          string `json:"mode"`
@@ -512,6 +527,10 @@ func (s *Server) getAlert(ctx context.Context, in GetAlertIn) (Alert, error) {
 	a.Analysis.Complete, a.Analysis.Body, a.Analysis.BodyFormat = r.Analysis.Complete, r.Analysis.Body, r.Analysis.BodyFormat
 	a.Engine.CRS, a.Engine.ParanoiaLevel = r.Engine.CRS, r.Engine.ParanoiaLevel
 	a.Findings, a.ProfileFindings = findings(r.Findings, &c), []ProfileFinding{}
+	a.ML = mlView(r.ML, &c)
+	if len(r.FoundBy) > 0 {
+		a.FoundBy = reasons(r.FoundBy)
+	}
 	if r.Profile != nil {
 		a.ProfileFindings = profileFindings(r.Profile.Findings, &c)
 	}
@@ -820,6 +839,7 @@ type ApplicationDetail struct {
 	SettingNames []string `json:"setting_names" jsonschema:"the CRS settings a change may set, with their kind: flag, number or text"`
 	ProfileText  string   `json:"profile_text,omitempty" jsonschema:"the profile file as written by the IDS's people"`
 	Note         string   `json:"note,omitempty" jsonschema:"why the configuration could not be read, if it could not"`
+	ML           *AppML   `json:"ml,omitempty" jsonschema:"the ML layer's settings for the application, when the IDS has the layer"`
 	FromRequest  struct {
 		TopPaths []Count `json:"top_paths" jsonschema:"method and path, by records"`
 		// Suggestions are paths requests used that the profile does not
@@ -857,6 +877,7 @@ func (s *Server) getApplication(ctx context.Context, in GetApplicationIn) (Appli
 			Name string `json:"name"`
 			Kind string `json:"kind"`
 		} `json:"settings"`
+		ML *dashAppML `json:"ml"`
 	}
 	if err := s.get(ctx, pathOf("/api/applications", in.Name, "settings"), nil, &st); err != nil {
 		return ApplicationDetail{}, err
@@ -878,6 +899,7 @@ func (s *Server) getApplication(ctx context.Context, in GetApplicationIn) (Appli
 	// The configuration as written now, rather than as the newest run read it
 	if st.Configured && st.Error == "" {
 		out.Mode, out.Hosts, out.Exceptions = st.Mode, nonNil(st.Hosts), nonNil(st.Exceptions)
+		out.ML = appML(st.ML)
 		out.ParanoiaLevel = st.Level
 		if out.ParanoiaLevel == 0 {
 			out.ParanoiaLevel = d.DefaultLevel
@@ -923,6 +945,7 @@ type Engine struct {
 		Analysed int    `json:"analysed"`
 		Records  int    `json:"records"`
 		Alerts   int    `json:"alerts"`
+		ML       *RunML `json:"ml,omitempty" jsonschema:"the ML layer the run had"`
 	} `json:"latest_run" jsonschema:"the newest run of the IDS: when it started, what it read, and what it found"`
 	AlertsOut    string `json:"alerts_out,omitempty" jsonschema:"where alerts are sent"`
 	Configurable bool   `json:"configurable" jsonschema:"whether the dashboard can change the IDS's configuration"`
@@ -957,6 +980,7 @@ func (s *Server) engineStatus(ctx context.Context, _ struct{}) (Engine, error) {
 				CRS           string `json:"crs"`
 				ParanoiaLevel int    `json:"paranoia_level"`
 			} `json:"engine"`
+			ML *dashRunML `json:"ml"`
 		} `json:"latest"`
 		AlertsOut *struct {
 			Line string `json:"line"`
@@ -979,6 +1003,7 @@ func (s *Server) engineStatus(ctx context.Context, _ struct{}) (Engine, error) {
 	if l := d.Latest; l != nil {
 		e.Latest.Run, e.Latest.Time, e.Latest.Input = l.Run, when(l.Time), l.Input.Kind
 		e.Latest.Version, e.Latest.CRS, e.Latest.Level = l.Engine.Version, l.Engine.CRS, l.Engine.ParanoiaLevel
+		e.Latest.ML = runML(l.ML)
 		for _, run := range d.Runs {
 			if run.Run == l.Run {
 				e.Latest.Analysed, e.Latest.Records, e.Latest.Alerts = run.Analysed, run.Records, run.Alerts

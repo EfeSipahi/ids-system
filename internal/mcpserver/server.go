@@ -14,7 +14,7 @@ import (
 // instructions is what the server tells the client's model about the IDS
 // and how to use it (choice 23). The client gives it to the model with the
 // tools. An analyst's token gets the part about changes too.
-const instructions = `This server connects you to an intrusion detection system (IDS). The IDS analyses copies of the HTTP requests sent to web applications, matches them against rules (OWASP CRS) and each application's profile, and records an alert when a request scores high enough. People review the alerts on the IDS's dashboard and mark them real attack, expected, false positive or undetermined.
+const instructions = `This server connects you to an intrusion detection system (IDS). The IDS analyses copies of the HTTP requests sent to web applications, matches them against rules (OWASP CRS) and each application's profile, and records an alert when a request scores high enough. An IDS may also have an ML layer: a model that scores the request's fields; its finding (a score over its threshold) is recorded, and is an alert where the layer is in alert mode. A record's reasons and found_by say which of them found it. People review the alerts on the IDS's dashboard and mark them real attack, expected, false positive or undetermined.
 
 You act through the access token %q of %s, with the role %s.
 
@@ -26,7 +26,7 @@ const changeInstructions = `
 
 You can't change the IDS. You can propose a change to an application, which goes to a person: an admin sees it on the dashboard's Proposals page with the IDS's own preview and your reason, and applies it or turns it down. To find and correct false positives:
 1. Find the rules that fire most on an application (list_rules, overview) and read their alerts (list_alerts, get_alert) and the rule (get_rule). Alerts marked false positive by a person are the strongest sign.
-2. Prefer the narrowest change: skip only the places in the request where the false positives match, on the paths where they happen. A rule off, a change without paths, and a setting are broad: propose them only when nothing narrower works, with broad: true. Use try_out when unsure: the rule keeps recording what it finds but adds nothing to the score.
+2. Prefer the narrowest change: skip only the places in the request where the false positives match, on the paths where they happen. A rule off, a change without paths, and a setting are broad: propose them only when nothing narrower works, with broad: true. Use try_out when unsure: the rule keeps recording what it finds but adds nothing to the score. For the ML layer's false positives, the narrowest change is an ml_exception of the field (get_alert's ml.location and ml.from_request.field_name) on those paths; an ml_threshold is for the whole application, and broad.
 3. Check every change with preview_change before proposing it. Never propose a change whose preview removes an alert marked real attack: tell the person instead. Say plainly how many alerts it removes that nobody reviewed.
 4. propose_change with a reason a person can check (what the requests are and why they are not attacks) and the id of an alert it came from. Then test_request with with_pending can check that a known attack still alerts.
 5. Propose a few well-checked changes rather than many. Tell the person what you proposed, and that they decide on the dashboard. When they want to apply, ask_to_apply gives them the page, or opens it.

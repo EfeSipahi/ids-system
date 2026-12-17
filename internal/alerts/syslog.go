@@ -154,6 +154,22 @@ func CEF(ev Event) string {
 		ext.add("cn1", strconv.Itoa(sum.Score.Total))
 		ext.add("cn2Label", "threshold")
 		ext.add("cn2", strconv.Itoa(sum.Score.Threshold))
+		// cs5 and cs6 name a health event's check and state; an alert
+		// takes them for the ML layer, with its own labels.
+		if len(sum.FoundBy) > 0 {
+			ext.add("cs6Label", "found_by")
+			ext.add("cs6", strings.Join(sum.FoundBy, " "))
+		}
+		if m := sum.ML; m != nil {
+			ext.add("cs5Label", "ml model")
+			ext.add("cs5", m.Model)
+			if m.Score != nil {
+				ext.add("cfp1Label", "ml score")
+				ext.add("cfp1", strconv.FormatFloat(*m.Score, 'f', 4, 64))
+			}
+			ext.add("cfp2Label", "ml threshold")
+			ext.add("cfp2", strconv.FormatFloat(m.Threshold, 'f', 4, 64))
+		}
 		var ids, msgs []string
 		for _, rule := range sum.Rules {
 			ids = append(ids, strconv.Itoa(rule.ID))
@@ -161,6 +177,9 @@ func CEF(ev Event) string {
 		}
 		for _, p := range sum.Profile {
 			msgs = append(msgs, "profile "+p.Kind+" "+p.Location)
+		}
+		if sum.ML.Found() {
+			msgs = append(msgs, "ml "+sum.ML.Text(4))
 		}
 		if len(ids) > 0 {
 			ext.add("cs2Label", "rules")
@@ -233,6 +252,8 @@ func cefHeader(ev Event) (sig, name string, sev int) {
 			return strconv.Itoa(main.ID), main.Message, map[int]int{4: 9, 3: 7, 2: 5, 1: 3, 0: 5}[severityRank(main.Severity)]
 		case len(ev.Profile) > 0:
 			return "profile:" + ev.Profile[0].Kind, "Profile finding: " + ev.Profile[0].Kind, 5
+		case ev.ML.Found():
+			return "ml", "ML finding: " + ev.ML.Model, 5
 		}
 		return "alert", "Alert", 5
 	case TypeSummary:

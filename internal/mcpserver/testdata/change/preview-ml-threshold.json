@@ -1,0 +1,51 @@
+{
+  "advice": "An ML threshold is for the whole application. When the false positives are in one field, try an ml_exception of that field on their paths first.",
+  "alerts": 3,
+  "alerts_added": 0,
+  "alerts_removed": 0,
+  "application": "csic-shop",
+  "broad": true,
+  "by_rule": [],
+  "examples": [],
+  "false_positives": 0,
+  "ml_threshold": {
+    "application": "csic-shop",
+    "from": 1.2164098837086992,
+    "model": "lorica 6",
+    "periods": [
+      {
+        "exact": true,
+        "high": 0,
+        "low": 0,
+        "now": 0,
+        "period": "1h",
+        "scored": 0
+      },
+      {
+        "exact": true,
+        "high": 0,
+        "low": 0,
+        "now": 0,
+        "period": "24h",
+        "scored": 0
+      },
+      {
+        "exact": true,
+        "high": 0,
+        "low": 0,
+        "now": 0,
+        "period": "7d",
+        "scored": 0
+      }
+    ],
+    "to": 3
+  },
+  "not_reviewed": 0,
+  "pending_others": 0,
+  "real_attacks": 0,
+  "records": 4,
+  "records_removed": 0,
+  "since": "2026-11-02T10:00:00Z",
+  "untested": [],
+  "what": "ML threshold 3 for csic-shop"
+}

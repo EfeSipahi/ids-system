@@ -96,6 +96,10 @@
       "alert": true,
       "application": "csic-shop",
       "client": "c-client2",
+      "found_by": [
+        "rule",
+        "ml"
+      ],
       "from_request": {
         "host": "localhost:8080",
         "locations": [
@@ -109,6 +113,7 @@
         "SQL injection"
       ],
       "id": "r1",
+      "ml_score": 10.8108,
       "reasons": [
         "rule"
       ],

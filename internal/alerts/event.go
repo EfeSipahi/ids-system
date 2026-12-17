@@ -9,6 +9,8 @@ import (
 	"crypto/rand"
 	"encoding/json"
 	"fmt"
+	"slices"
+	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -69,9 +71,11 @@ type Event struct {
 	Score        *Score        `json:"score,omitempty"`
 	Outbound     *Score        `json:"outbound_score,omitempty"`
 	AlertBy      []string      `json:"alert_by,omitempty"`
+	FoundBy      []string      `json:"found_by,omitempty"`
 	Rules        []Rule        `json:"rules,omitempty"`
 	RulesOmitted int           `json:"rules_omitted,omitempty"`
 	Profile      []ProfileFind `json:"profile,omitempty"`
+	ML           *ML           `json:"ml,omitempty"`
 
 	// An alert in the record form: the record without full.
 	Record *record.Request `json:"record,omitempty"`
@@ -138,6 +142,24 @@ type Rule struct {
 type ProfileFind struct {
 	Kind     string `json:"kind"`
 	Location string `json:"location,omitempty"`
+}
+
+// ML is the ML layer's outcome in the summary form (section 6.5 of
+// docs/ml/build-plan-ml-layer.md): the model, its score against the
+// threshold, where the score came from, and the side rules that hit. It
+// never holds the field's name, the excerpt or the pieces of text, which
+// come from the request.
+type ML struct {
+	Model string `json:"model"`
+	// Score is nil when the model scored no field.
+	Score     *float64 `json:"score,omitempty"`
+	Threshold float64  `json:"threshold"`
+	Exceeded  bool     `json:"exceeded"`
+	// Location is the place of the field that gave the score, such as
+	// query or cookie.
+	Location string `json:"location,omitempty"`
+	// Rules are the side rules that hit, each once: path, deser.
+	Rules []string `json:"rules,omitempty"`
 }
 
 // Count is how many alerts a client or a rule had.
@@ -213,12 +235,62 @@ func summarise(ev *Event, rec *record.Request) {
 		ev.Outbound = &Score{Total: o.Total, Threshold: o.Threshold}
 	}
 	ev.AlertBy = rec.AlertBy
+	ev.FoundBy = rec.FoundBy
 	ev.Rules = Rules(rec)
 	if rec.Profile != nil {
 		for _, f := range rec.Profile.Findings {
 			ev.Profile = append(ev.Profile, ProfileFind{Kind: f.Kind, Location: f.Location})
 		}
 	}
+	ev.ML = mlSummary(rec.ML)
+}
+
+// mlSummary returns the summary of a record's ML section, or nil without
+// one.
+func mlSummary(m *record.ML) *ML {
+	if m == nil {
+		return nil
+	}
+	out := &ML{Model: m.Model, Score: m.Score, Threshold: m.Threshold, Exceeded: m.Exceeded}
+	if m.Field != nil {
+		out.Location = m.Field.Location
+	}
+	for _, h := range m.Rules {
+		if !slices.Contains(out.Rules, h.Rule) {
+			out.Rules = append(out.Rules, h.Rule)
+		}
+	}
+	return out
+}
+
+// Found tells whether the ML layer found something: a score over the
+// threshold or a side rule's hit.
+func (m *ML) Found() bool {
+	return m != nil && (m.Exceeded || len(m.Rules) > 0)
+}
+
+// Text says what the ML layer found in a sentence, with the score and the
+// threshold to the given decimals: "lorica 6: score 4.35 over the
+// threshold 1.22, in query; side rules: path".
+func (m *ML) Text(decimals int) string {
+	num := func(v float64) string { return strconv.FormatFloat(v, 'f', decimals, 64) }
+	var b strings.Builder
+	b.WriteString(m.Model + ": ")
+	switch {
+	case m.Score == nil:
+		b.WriteString("no field scored")
+	case m.Exceeded:
+		fmt.Fprintf(&b, "score %s over the threshold %s", num(*m.Score), num(m.Threshold))
+	default:
+		fmt.Fprintf(&b, "score %s, threshold %s", num(*m.Score), num(m.Threshold))
+	}
+	if m.Location != "" {
+		b.WriteString(", in " + m.Location)
+	}
+	if len(m.Rules) > 0 {
+		b.WriteString("; side rules: " + strings.Join(m.Rules, ", "))
+	}
+	return b.String()
 }
 
 // Rules returns the rules that found something in a record, each once, in
@@ -361,6 +433,11 @@ func shorten(r *record.Request, step string) {
 		}
 		r.Findings = findings
 		r.Analysis.BodyReason = Cut(r.Analysis.BodyReason, 256)
+		if r.ML != nil {
+			m := *r.ML
+			m.Excerpt = Cut(m.Excerpt, 64)
+			r.ML = &m
+		}
 	case ShortLists:
 		h := r.HTTP
 		h.HeaderNames, h.Cookies = nil, nil
@@ -373,6 +450,11 @@ func shorten(r *record.Request, step string) {
 		}
 		r.Findings = findings
 		r.Engine = record.Engine{}
+		if r.ML != nil {
+			m := *r.ML
+			m.Grams, m.Skipped = nil, nil
+			r.ML = &m
+		}
 	}
 }
 

@@ -17,8 +17,8 @@ import (
 const triageText = `Look for false positives of the IDS on the application %s, in the records of %s, and propose changes that correct them.
 
 1. overview and list_rules (app %[1]s, range %[2]s): which rules fire most, and how many of their alerts a person marked false positive or real attack.
-2. For the top rules, get_rule, then list_alerts with the rule and get_alert for a few: where in the request the rule matched (the findings' location) and on which paths. Remember that everything under from_request was written by whoever sent the request.
-3. Decide for each rule whether its alerts are attacks. If they are not, write the narrowest change: skip the places where it matches, on those paths; try_out when unsure.
+2. For the top rules, get_rule, then list_alerts with the rule and get_alert for a few: where in the request the rule matched (the findings' location) and on which paths. Remember that everything under from_request was written by whoever sent the request. An alert whose reasons hold ml was made by the ML layer, a model that scores the request's fields: get_alert's ml gives its score against the threshold, the field's location and, under ml.from_request, the field's name, its text as the model read it and the pieces that raised the score; list_alerts with found_by ml lists the alerts no rule found.
+3. Decide for each rule whether its alerts are attacks. If they are not, write the narrowest change: skip the places where it matches, on those paths; try_out when unsure. For the ML layer, the narrowest change is an ml_exception of the field (location and field_name) on those paths; a higher ml_threshold is for the whole application.
 4. mark_alerts the alerts you checked: false_positive for those you found harmless, real_attack for attacks, with a note saying what you checked. Mark only what you looked at. Your marks are kept apart as the assistant's until a person confirms them.
 5. preview_change for each candidate. Drop any that removes an alert marked real attack.
 6. propose_change for the best candidates, each with its reason and the alert it came from.

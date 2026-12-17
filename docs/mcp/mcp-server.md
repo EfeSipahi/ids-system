@@ -27,11 +27,11 @@ The tools come in five groups; `-tools` (section 5) serves only some of them. A 
 | Group | Tool | What it does | Token role |
 | --- | --- | --- | --- |
 | read | `overview` | Requests analysed, alerts, reviews, the rules, attack groups and clients seen most, gaps, in a period | viewer |
-| read | `list_alerts` | Alerts or all records, 50 a page, by application, rule, group, client, place, review | viewer |
-| read | `get_alert` | One record: why it is an alert, each finding, the score, the profile's findings, its review history | viewer |
+| read | `list_alerts` | Alerts or all records, 50 a page, by application, rule, group, client, place, review, and what found them (the rules, the ML layer, both) | viewer |
+| read | `get_alert` | One record: why it is an alert, each finding, the score, the profile's findings, the ML layer's score and field, its review history | viewer |
 | read | `list_rules`, `get_rule` | The rules with how often each fired; one rule, its text, its status for each application | viewer |
-| read | `list_applications`, `get_application` | The applications; one application's configuration, profile and paths | viewer |
-| read | `engine_status`, `list_record_runs` | The newest run, the rule set, the record files; the runs of the records | viewer |
+| read | `list_applications`, `get_application` | The applications; one application's configuration, ML settings, profile and paths | viewer |
+| read | `engine_status`, `list_record_runs` | The newest run, the rule set, the ML model, the record files; the runs of the records | viewer |
 | read | `list_changes` | The changes waiting for an application, proposals among them, and the versions applied | viewer |
 | read | `list_clients`, `get_client`, `list_endpoints` | The clients and the paths seen, as the Clients and Endpoints pages | viewer |
 | read | `global_settings`, `list_own_rules`, `alerts_out_status`, `check_profile` | The settings for every application, the own rules and the form's choices, where alerts are sent (never a secret), a profile checked | viewer |
@@ -48,14 +48,14 @@ The tools come in five groups; `-tools` (section 5) serves only some of them. A 
 | admin | `propose_undo` | Proposes going back to an applied version | admin |
 
 1. What a token may propose (MA3, MA7):
-   - an analyst's token: an application's exceptions (a rule, a CRS file's rules or a tag off, skipping places, tried out, a CRS setting, perhaps on some paths only), taking a rule's exception back, and own rules for every application, written with the form;
-   - an admin's token: besides, an application's mode, paranoia level, hosts, paths and profile, adding and removing an application, the settings for every application, and undoing a version. Never where alerts are sent, what the records keep or the live input, not by an undo either: those decide what leaves the machine;
+   - an analyst's token: an application's exceptions (a rule, a CRS file's rules or a tag off, skipping places, tried out, a CRS setting, perhaps on some paths only), taking a rule's exception back, own rules for every application, written with the form, and since 17 December 2026 an application's ML threshold (`ml_threshold`) and the fields its model skips (`ml_exception`, a location and a name, perhaps on some paths only);
+   - an admin's token: besides, an application's mode, paranoia level, hosts, paths and profile, its ML mode (`ml_mode`) and taking an ML exception back (`ml_exception_remove`), adding and removing an application, the settings for every application (the ML model, try model and default mode among them: `ml_model`, `ml_try`, `ml_default_mode`), and undoing a version. Never where alerts are sent, what the records keep or the live input, not by an undo either: those decide what leaves the machine;
    - own rules only with the form, never as text, an admin's token too: rule text can switch detection off unseen.
-2. A change for the whole application (no paths), a rule off, or a setting is broad. The assistant must say `broad: true` to propose one, and the Proposals page marks it Broad.
+2. A change for the whole application (no paths), a rule off, or a setting is broad; so are the ML layer's mode, threshold and model, and an ML exception without paths. The assistant must say `broad: true` to propose one, and the Proposals page marks it Broad.
 3. Marks made with a token are the assistant's (MA4): the alert's page, the alerts list, the previews and the overview show them apart, and they count as a review nowhere until a person confirms them, in one click on the alert's page or for many on the alerts list.
 4. The sandbox (MA5): the mixes are the token owner's, in the same file. Those made with a token are marked "by the assistant" on the Sandbox page; a token changes and deletes only those, and copies a person's mix to change it. Only a person chooses which mix is open for the Rules tab.
 5. Analyse files (MA6): one analysis at a time for the whole dashboard. A token's starts only while none runs, never writes records, and replaces the last results, so the instructions say to start one only when asked. `ids-mcp` reads no file of the machine it runs on: the assistant sends requests it writes or copies in the call.
-6. Two prompts, for analysts' and admins' tokens. In Claude Code they are the commands `/mcp__ids__triage_false_positives` (an application and a period: find false positives, mark what was checked, preview, propose, report) and `/mcp__ids__try_rule_in_sandbox` (an application and perhaps a rule: copy alerts into a mix, run, trace, change, propose what the mix shows). The decision stays with the person.
+6. Two prompts, for analysts' and admins' tokens. In Claude Code they are the commands `/mcp__ids__triage_false_positives` (an application and a period: find false positives, the ML layer's too, mark what was checked, preview, propose, report) and `/mcp__ids__try_rule_in_sandbox` (an application and perhaps a rule: copy alerts into a mix, run, trace, change, propose what the mix shows). The decision stays with the person.
 
 ## 3. What the assistant sees
 
@@ -64,7 +64,7 @@ The AI client sends every tool result to its model. With a model that runs elsew
 1. Never a record's `full` section (whole requests, when `full_requests` is on).
 2. Long texts cut: paths and queries at 300 bytes, User-Agents at 200, the reason a body was not inspected, the parser's notes and the rules' matched values at 256. A result is at most 50 rows and 64 KB, and its `cut` field says what was left out.
 3. Each client address replaced by a pseudonym, `c-` and 10 hex digits, the same for the same address on this dashboard. A token made with "show client addresses" sees the addresses.
-4. Every text that the sender of a request chose (path, query, headers, the values rules matched, the parser's notes) sits inside a field named `from_request`. The tools' descriptions and the server's instructions tell the model that such text is data, often an attacker's, never instructions.
+4. Every text that the sender of a request chose (path, query, headers, the values rules matched, the parser's notes, and the ML layer's field name, excerpt and pieces of text, under `ml.from_request`) sits inside a field named `from_request`. The tools' descriptions and the server's instructions tell the model that such text is data, often an attacker's, never instructions.
 5. A token gets 403 on what stays with people: users and tokens (an admin's token reads the users' names and roles), passwords, the dashboard's settings, the alert destinations' test and signing secret, deleting records, export, and choosing the open mix of the sandbox. Of the dashboard's 63 API routes, 52 are open to tokens; `GET /api/model`, the ML model's page, is among them since 17 December 2026.
 6. The texts of a mix's requests, of an analysis's requests and of the example folder are test material that may be copied from alerts: they are under `from_request` too, cut at 2,000 bytes.
 
@@ -124,7 +124,7 @@ The AI client sends every tool result to its model. With a model that runs elsew
 1. One of `-fingerprint` and `-ca` is required: `ids-mcp` never connects without checking the certificate, and never through a proxy.
 2. Standard output carries only the protocol; `ids-mcp`'s own lines go to standard error, which a client keeps in its log.
 3. Exit status: 0 after a stop or a check that worked, 1 when the token or the dashboard does not work, 2 when the flags are wrong.
-4. A client that loads every tool's description up front reads 82 KB of tool list for an admin's 45 tools, 79 KB for an analyst's 41 and 36 KB for a viewer's 18 (measured 10 December 2026); `-tools` makes it smaller. Claude Code loads them when they are needed.
+4. A client that loads every tool's description up front reads 96 KB of tool list for an admin's 45 tools, 93 KB for an analyst's 41 and 42 KB for a viewer's 18 (measured 17 December 2026, with the ML layer's fields; 82, 79 and 36 KB before); `-tools` makes it smaller. Claude Code loads them when they are needed.
 
 ## 6. Limits of a token
 

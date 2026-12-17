@@ -27,7 +27,7 @@ func (s *Server) addChangeTools() {
 	}, s.testRequest)
 	closed, notDestructive := false, false
 	addTool(s, &mcp.Tool{Name: "propose_change", Annotations: &mcp.ToolAnnotations{Title: "Propose a change", DestructiveHint: &notDestructive, OpenWorldHint: &closed},
-		Description: "Proposes one change to the IDS's people. It changes nothing: an admin sees it on the dashboard's Proposals page, with the IDS's own preview, and applies or turns it down; ask_to_apply gives them the page. A change for the whole application (no paths), a rule off for it, a setting, and a change of the application's mode, level, hosts, paths or profile, or of the settings for every application, is broad, and needs broad: true. Give the reason and, when there is one, the alert it came from.",
+		Description: "Proposes one change to the IDS's people. It changes nothing: an admin sees it on the dashboard's Proposals page, with the IDS's own preview, and applies or turns it down; ask_to_apply gives them the page. A change for the whole application (no paths), a rule off for it, a setting, and a change of the application's mode, level, hosts, paths or profile, or of the settings for every application, is broad, and needs broad: true; so are the ML layer's mode, threshold and model, and an ML exception without paths. Give the reason and, when there is one, the alert it came from.",
 	}, s.proposeChange)
 	addTool(s, &mcp.Tool{Name: "withdraw_proposal", Annotations: &mcp.ToolAnnotations{Title: "Withdraw a proposal", OpenWorldHint: &closed},
 		Description: "Takes back a proposal made with this token that is still waiting, by its id from propose_change or list_changes (mine: true).",
@@ -63,6 +63,16 @@ const (
 	kindOwnRuleAdd      = "own_rule_add"
 	kindOwnRuleEdit     = "own_rule_edit"
 	kindOwnRuleRemove   = "own_rule_remove"
+	// The ML layer's kinds (section 6.4 of docs/ml/build-plan-ml-layer.md):
+	// an analyst's token proposes an application's ML threshold and ML
+	// exceptions; the rest are an admin's.
+	kindMLMode            = "ml_mode"
+	kindMLThreshold       = "ml_threshold"
+	kindMLException       = "ml_exception"
+	kindMLExceptionRemove = "ml_exception_remove"
+	kindMLModel           = "ml_model"
+	kindMLTry             = "ml_try"
+	kindMLDefaultMode     = "ml_default_mode"
 )
 
 // changeKinds are the kinds of each reach, with the arguments each takes
@@ -72,19 +82,21 @@ var (
 		kindException: {"rule", "group", "tag", "off", "skip", "try_out", "setting", "value", "paths"}, kindExceptionRemove: {"rule", "group", "tag", "setting", "paths"},
 		kindRuleOn: {"rule"}, kindSettingRemove: {"setting"}, kindMode: {"mode"}, kindLevel: {"level"}, kindHosts: {"hosts"}, kindPaths: {"paths"},
 		kindRemoveApp: {}, kindProfile: {"text"},
+		kindMLMode: {"mode"}, kindMLThreshold: {"ml_threshold"}, kindMLException: {"location", "field_name", "paths"}, kindMLExceptionRemove: {"location", "field_name", "paths"},
 	}
 	globalChangeKinds = map[string][]string{
 		kindException: {"rule", "group", "tag", "off", "skip", "try_out", "setting", "value", "paths"}, kindExceptionRemove: {"rule", "group", "tag", "setting", "paths"},
 		kindDefaultLevel: {"level"}, kindExclude: {"rule"}, kindInclude: {"rule"}, kindRuleSet: {"rule_set"}, kindFiles: {"files"},
 		kindBodyLimit: {"bytes"}, kindRequireProfile: {"on"}, kindAddApp: {"name", "hosts"},
 		kindOwnRuleAdd: {"own"}, kindOwnRuleEdit: {"rule", "own"}, kindOwnRuleRemove: {"rule"},
+		kindMLModel: {"name", "version"}, kindMLTry: {"name", "version"}, kindMLDefaultMode: {"mode"},
 	}
 )
 
 // ChangeIn is one change, for preview_change and propose_change.
 type ChangeIn struct {
 	App     string   `json:"app" jsonschema:"the application, as list_applications names it; global for the settings for every application"`
-	Kind    string   `json:"kind,omitempty" jsonschema:"exception (the default): a rule, a CRS file's rules or a tag off, skipping places, or tried out, or a CRS setting, perhaps on some paths only. rule_on: take back the exception of a rule for the whole application. With an admin's token also, for an application: exception_remove, setting_remove, mode, level, hosts, paths, remove_app, profile; for global: exception, exception_remove, default_level, exclude, include, rule_set, files, body_limit, require_profile, add_app. own_rule_add, own_rule_edit, own_rule_remove (global) with an analyst's token too"`
+	Kind    string   `json:"kind,omitempty" jsonschema:"exception (the default): a rule, a CRS file's rules or a tag off, skipping places, or tried out, or a CRS setting, perhaps on some paths only. rule_on: take back the exception of a rule for the whole application. With an admin's token also, for an application: exception_remove, setting_remove, mode, level, hosts, paths, remove_app, profile; for global: exception, exception_remove, default_level, exclude, include, rule_set, files, body_limit, require_profile, add_app. own_rule_add, own_rule_edit, own_rule_remove (global) with an analyst's token too. The ML layer's: ml_threshold and ml_exception for an application with an analyst's token too; ml_mode and ml_exception_remove for an application, ml_model, ml_try and ml_default_mode for global with an admin's"`
 	Rule    int      `json:"rule,omitempty" jsonschema:"the rule's number, such as 942100; for exclude and include, the rule off or back on for every application; for own_rule_edit and own_rule_remove, the own rule's number"`
 	Group   int      `json:"group,omitempty" jsonschema:"a CRS file's number, for every rule of it, such as 942 for SQL injection; a group is off or tried out, never skips"`
 	Tag     string   `json:"tag,omitempty" jsonschema:"a CRS tag, for every rule with it, such as attack-sqli"`
@@ -94,17 +106,22 @@ type ChangeIn struct {
 	Setting string   `json:"setting,omitempty" jsonschema:"a CRS setting, as get_application lists them, with value; for setting_remove, the setting back to its default"`
 	Value   *string  `json:"value,omitempty" jsonschema:"the setting's value, as text"`
 	Paths   []string `json:"paths,omitempty" jsonschema:"for an exception, only requests whose path fits one of these: /upload exactly, or /static/* for everything below /static/ (* only as the whole last part; {name} parts are for endpoints, not here); leave out for the whole application, which makes the change broad. For kind paths, the application's paths (none: every path)"`
-	Mode    string   `json:"mode,omitempty" jsonschema:"kind mode: monitor or alert"`
+	Mode    string   `json:"mode,omitempty" jsonschema:"kind mode: monitor or alert; kind ml_mode: off, monitor or alert, or left out for the policy's; kind ml_default_mode: off, monitor or alert"`
 	Level   *int     `json:"level,omitempty" jsonschema:"kind level: the application's paranoia level, 1 to 4, or 0 for the default; kind default_level: 1 to 4"`
 	Hosts   []string `json:"hosts,omitempty" jsonschema:"kinds hosts and add_app: the hosts, such as shop.example.com or shop.example.com:8080"`
-	Name    string   `json:"name,omitempty" jsonschema:"kind add_app: the new application's name; it starts in monitor mode"`
-	Text    string   `json:"text,omitempty" jsonschema:"kind profile: the profile's whole JSON text, as check_profile reads it"`
-	Files   []string `json:"files,omitempty" jsonschema:"kind files: the rule files to load, as global_settings names them"`
-	Bytes   *int     `json:"bytes,omitempty" jsonschema:"kind body_limit: the most body bytes inspected, 0 for the default"`
-	On      *bool    `json:"on,omitempty" jsonschema:"kind require_profile: whether requests of no application get a no_profile finding"`
-	RuleSet string   `json:"rule_set,omitempty" jsonschema:"kind rule_set: the rule set's version, such as 4.30.0"`
-	Own     *OwnForm `json:"own,omitempty" jsonschema:"kinds own_rule_add and own_rule_edit: the rule as the form gives it; draft_own_rule shows its text first"`
-	Reason  string   `json:"reason,omitempty" jsonschema:"for the person who decides: what the alerts are and why the change is right, at most 1,000 characters. Required to propose"`
+	Name    string   `json:"name,omitempty" jsonschema:"kind add_app: the new application's name; it starts in monitor mode. Kinds ml_model and ml_try: the model's name, such as lorica, with version; both left out turn the layer off or end the try"`
+	Version string   `json:"version,omitempty" jsonschema:"kinds ml_model and ml_try: the model's version, such as 6, as global_settings lists the models"`
+	// The ML layer's threshold and exceptions.
+	MLThreshold *float64 `json:"ml_threshold,omitempty" jsonschema:"kind ml_threshold: the application's ML threshold, -1000 to 1000, such as 2.5; a request whose score is over it is the model's finding. Left out: the model's own threshold. Higher flags fewer requests"`
+	Location    string   `json:"location,omitempty" jsonschema:"kinds ml_exception and ml_exception_remove: where the model reads the field, as get_alert's ml.location gives it: query, body-form, body-json, body-raw, cookie, header, path, and the others it lists"`
+	FieldName   string   `json:"field_name,omitempty" jsonschema:"kinds ml_exception and ml_exception_remove: the parameter's, cookie's or header's name, as get_alert's ml.from_request.field_name gives it; not for path and body-raw"`
+	Text        string   `json:"text,omitempty" jsonschema:"kind profile: the profile's whole JSON text, as check_profile reads it"`
+	Files       []string `json:"files,omitempty" jsonschema:"kind files: the rule files to load, as global_settings names them"`
+	Bytes       *int     `json:"bytes,omitempty" jsonschema:"kind body_limit: the most body bytes inspected, 0 for the default"`
+	On          *bool    `json:"on,omitempty" jsonschema:"kind require_profile: whether requests of no application get a no_profile finding"`
+	RuleSet     string   `json:"rule_set,omitempty" jsonschema:"kind rule_set: the rule set's version, such as 4.30.0"`
+	Own         *OwnForm `json:"own,omitempty" jsonschema:"kinds own_rule_add and own_rule_edit: the rule as the form gives it; draft_own_rule shows its text first"`
+	Reason      string   `json:"reason,omitempty" jsonschema:"for the person who decides: what the alerts are and why the change is right, at most 1,000 characters. Required to propose"`
 }
 
 // OwnForm is an own rule as the dashboard's form gives it: conditions that
@@ -143,8 +160,19 @@ type dashChange struct {
 	On        *bool          `json:"on,omitempty"`
 	RuleSet   string         `json:"rule_set,omitempty"`
 	Own       *OwnForm       `json:"own,omitempty"`
-	Reason    string         `json:"reason,omitempty"`
-	From      string         `json:"from,omitempty"`
+	Version   string         `json:"version,omitempty"`
+	// MLThreshold nil is the model's own threshold.
+	MLThreshold *float64         `json:"ml_threshold,omitempty"`
+	MLException *dashMLException `json:"ml_exception,omitempty"`
+	Reason      string           `json:"reason,omitempty"`
+	From        string           `json:"from,omitempty"`
+}
+
+// dashMLException is a field the model skips; its reason is the change's.
+type dashMLException struct {
+	Location string   `json:"location"`
+	Name     string   `json:"name,omitempty"`
+	Paths    []string `json:"paths,omitempty"`
 }
 
 type dashException struct {
@@ -171,7 +199,8 @@ func (in ChangeIn) given() []string {
 		{"try_out", in.TryOut}, {"setting", in.Setting != ""}, {"value", in.Value != nil}, {"paths", len(in.Paths) > 0},
 		{"mode", in.Mode != ""}, {"level", in.Level != nil}, {"hosts", len(in.Hosts) > 0}, {"name", in.Name != ""},
 		{"text", in.Text != ""}, {"files", len(in.Files) > 0}, {"bytes", in.Bytes != nil}, {"on", in.On != nil},
-		{"rule_set", in.RuleSet != ""}, {"own", in.Own != nil},
+		{"rule_set", in.RuleSet != ""}, {"own", in.Own != nil}, {"version", in.Version != ""},
+		{"ml_threshold", in.MLThreshold != nil}, {"location", in.Location != ""}, {"field_name", in.FieldName != ""},
 	} {
 		if f.set {
 			out = append(out, f.name)
@@ -233,6 +262,15 @@ func (in ChangeIn) change() (obj string, ch dashChange, err error) {
 			return "", ch, fmt.Errorf("%s takes the rule as the form gives it, in own", kind)
 		}
 		ch.Rule, ch.Own = in.Rule, in.Own
+	case kindMLThreshold:
+		ch.MLThreshold = in.MLThreshold
+	case kindMLException, kindMLExceptionRemove:
+		if in.Location == "" {
+			return "", ch, fmt.Errorf("%s takes the field's location, as get_alert's ml.location gives it, and its field_name", kind)
+		}
+		ch.MLException = &dashMLException{Location: in.Location, Name: in.FieldName, Paths: in.Paths}
+	case kindMLModel, kindMLTry:
+		ch.Name, ch.Version = in.Name, in.Version
 	default:
 		ch.Setting, ch.Mode, ch.Level, ch.Hosts, ch.Paths, ch.Name = in.Setting, in.Mode, in.Level, in.Hosts, in.Paths, in.Name
 		ch.Text, ch.Files, ch.Number, ch.On, ch.RuleSet = in.Text, in.Files, in.Bytes, in.On, in.RuleSet
@@ -272,8 +310,32 @@ type Preview struct {
 	Examples      []AlertRow     `json:"examples" jsonschema:"alerts the change removes, real attacks first, at most 10"`
 	Untested      []string       `json:"untested" jsonschema:"changes the records can't show the effect of, such as settings"`
 	PendingOthers int            `json:"pending_others" jsonschema:"other changes waiting for the application, which a person sees with this one"`
-	Advice        string         `json:"advice,omitempty"`
-	Cut           []string       `json:"cut,omitempty"`
+	// The ML layer's part (section 6.4 of docs/ml/build-plan-ml-layer.md).
+	AlertsRemovedByML int                 `json:"alerts_removed_by_ml,omitempty" jsonschema:"of the alerts removed, those only the ML layer made alerts"`
+	AlertsAddedByML   int                 `json:"alerts_added_by_ml,omitempty" jsonschema:"alerts only the ML layer would add"`
+	MLThreshold       *MLThresholdPreview `json:"ml_threshold,omitempty" jsonschema:"for kind ml_threshold: how many of the application's requests the model's score puts over the threshold now and with the change, in the last hour, day and week"`
+	Advice            string              `json:"advice,omitempty"`
+	Cut               []string            `json:"cut,omitempty"`
+}
+
+// MLThresholdPreview is the dashboard's preview of an application's new ML
+// threshold, as it gives it.
+type MLThresholdPreview struct {
+	Application string     `json:"application"`
+	Model       string     `json:"model"`
+	From        float64    `json:"from" jsonschema:"the threshold in force"`
+	To          float64    `json:"to" jsonschema:"the threshold after the change"`
+	Periods     []MLPeriod `json:"periods"`
+}
+
+// MLPeriod is one period of the threshold preview.
+type MLPeriod struct {
+	Period string `json:"period" jsonschema:"1h, 24h or 7d"`
+	Scored int    `json:"scored" jsonschema:"the application's requests the model scored"`
+	Now    int    `json:"now" jsonschema:"those over the threshold in force"`
+	Low    int    `json:"low" jsonschema:"those over the new threshold, at least"`
+	High   int    `json:"high" jsonschema:"those over the new threshold, at most: below the threshold in force a request has a record only when something else found it, so the count comes from score bins 0.25 wide"`
+	Exact  bool   `json:"exact" jsonschema:"low and high are equal: the new threshold is not lower"`
 }
 
 type dashPreview struct {
@@ -296,7 +358,10 @@ type dashPreview struct {
 		What  string `json:"what"`
 		Broad bool   `json:"broad"`
 	} `json:"change"`
-	PendingOthers int `json:"pending_others"`
+	PendingOthers     int                 `json:"pending_others"`
+	AlertsRemovedByML int                 `json:"alerts_removed_by_ml"`
+	AlertsAddedByML   int                 `json:"alerts_added_by_ml"`
+	MLThreshold       *MLThresholdPreview `json:"ml_threshold"`
 }
 
 func (s *Server) previewChange(ctx context.Context, in ChangeIn) (Preview, error) {
@@ -320,7 +385,8 @@ func (s *Server) previewChange(ctx context.Context, in ChangeIn) (Preview, error
 	p := Preview{What: d.Change.What, Broad: d.Change.Broad, Application: d.Reach, Records: d.Records, Alerts: d.Alerts, Since: when(d.Since),
 		AlertsRemoved: d.AlertsRemoved, RecordsRemoved: d.RecordsRemoved, AlertsAdded: d.AlertsAdded, RealAttacks: d.RealAttacks,
 		FalsePositives: d.FalsePositives, NotReviewed: d.NotReviewed, ByAssistant: d.ByAssistant, ByRule: ruleCounts(d.ByRule), Examples: []AlertRow{},
-		Untested: nonNil(d.Untested), PendingOthers: d.PendingOthers}
+		Untested: nonNil(d.Untested), PendingOthers: d.PendingOthers,
+		AlertsRemovedByML: d.AlertsRemovedByML, AlertsAddedByML: d.AlertsAddedByML, MLThreshold: d.MLThreshold}
 	for _, r := range d.Examples {
 		p.Examples = append(p.Examples, alertRow(r, &c))
 	}
@@ -330,6 +396,8 @@ func (s *Server) previewChange(ctx context.Context, in ChangeIn) (Preview, error
 	case p.ByAssistant["real_attack"] > 0:
 		n := p.ByAssistant["real_attack"]
 		p.Advice = fmt.Sprintf("Don't propose this: it removes %d %s the assistant marked real attack. Tell the person, and look for a narrower change.", n, plural(n, "alert", "alerts"))
+	case p.Broad && ch.Kind == kindMLThreshold:
+		p.Advice = "An ML threshold is for the whole application. When the false positives are in one field, try an ml_exception of that field on their paths first."
 	case p.Broad:
 		p.Advice = "This change is broad. Try a narrower one first: with paths, or skipping only the places where the false positives match."
 	case p.AlertsRemoved == 0 && len(p.Untested) == 0:
@@ -365,7 +433,8 @@ type Param struct {
 // TestResult is the result of test_request.
 type TestResult struct {
 	Alert           bool             `json:"alert" jsonschema:"the request would be an alert"`
-	Reasons         []string         `json:"reasons" jsonschema:"why it would be an alert: rule, profile"`
+	Reasons         []string         `json:"reasons" jsonschema:"why it would be an alert: rule, profile, ml"`
+	FoundBy         []string         `json:"found_by,omitempty" jsonschema:"with an ML layer: every layer that found something, whatever its mode: rule, profile, ml"`
 	Score           int              `json:"score"`
 	Threshold       int              `json:"threshold"`
 	Application     string           `json:"application,omitempty"`
@@ -376,6 +445,7 @@ type TestResult struct {
 	Complete        bool             `json:"complete" jsonschema:"the request was wholly inspected"`
 	Findings        []Finding        `json:"findings"`
 	ProfileFindings []ProfileFinding `json:"profile_findings"`
+	ML              *AlertML         `json:"ml,omitempty" jsonschema:"what the ML layer found, when the configuration has one"`
 	Millis          float64          `json:"ms"`
 	FromRequest     struct {
 		Method string  `json:"method"`
@@ -426,6 +496,8 @@ func (s *Server) testRequest(ctx context.Context, in TestRequestIn) (TestResult,
 		} `json:"read"`
 		Result struct {
 			AlertBy  []string `json:"alert_by"`
+			FoundBy  []string `json:"found_by"`
+			ML       *dashML  `json:"ml"`
 			Analysis struct {
 				Complete bool `json:"complete"`
 			} `json:"analysis"`
@@ -464,6 +536,10 @@ func (s *Server) testRequest(ctx context.Context, in TestRequestIn) (TestResult,
 	}
 	if res.Profile != nil {
 		t.ProfileFindings = profileFindings(res.Profile.Findings, &c)
+	}
+	t.ML = mlView(res.ML, &c)
+	if len(res.FoundBy) > 0 {
+		t.FoundBy = reasons(res.FoundBy)
 	}
 	t.FromRequest.Method, t.FromRequest.Target = c.text(d.Read.Method, cutText), c.text(d.Read.Target, cutPath)
 	t.FromRequest.Params = []Param{}
