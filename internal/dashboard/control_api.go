@@ -342,6 +342,9 @@ func (s *Server) previewList(object string, list []pendingChange, check bool) pr
 	if check {
 		if afterRules != nil {
 			_, err = profile.NewSet(afterRules, b.product.Applications, b.product.RequireProfile)
+			if err == nil {
+				_, err = b.product.OpenML()
+			}
 		} else {
 			err = s.control.check(b)
 		}
@@ -352,6 +355,9 @@ func (s *Server) previewList(object string, list []pendingChange, check bool) pr
 	}
 	out := s.store.previewChanges(object, before, b.product, beforeRules, afterRules)
 	out.Changes = len(list)
+	if c := out.mlChange; c != nil {
+		out.MLThreshold = s.store.mlThresholdPreview(*c, s.now())
+	}
 	if object == objectGlobal {
 		out.AlertsOut = s.alertsPreview(before.Alerts, b.product.Alerts, list)
 	}

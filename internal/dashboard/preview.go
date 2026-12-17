@@ -69,6 +69,17 @@ type preview struct {
 	// OnlyAlerts is true when the changes are all of the alerts sent
 	// out: the records are not worked on.
 	OnlyAlerts bool `json:"only_alerts,omitempty"`
+	// AlertsRemovedByML counts the alerts removed that the ML layer made
+	// alerts, and AlertsAddedByML those it would make (preview_ml.go).
+	AlertsRemovedByML int `json:"alerts_removed_by_ml,omitempty"`
+	AlertsAddedByML   int `json:"alerts_added_by_ml,omitempty"`
+	// MLThreshold is the threshold preview of an application's new ML
+	// threshold.
+	MLThreshold *mlThresholdPreview `json:"ml_threshold,omitempty"`
+
+	// mlChange is the application's ML threshold before and after, which
+	// the threshold preview needs.
+	mlChange *mlThresholdChange
 }
 
 // maxExamples is how many removed alerts the preview lists.
@@ -87,6 +98,8 @@ type tuning struct {
 	// paths are the exceptions for some paths only (Q4).
 	paths    []pathTuning
 	settings string // its CRS settings, as text
+	// ml are its settings of the ML layer.
+	ml mlTuning
 }
 
 // pathTuning is an application's exception for some paths only.
@@ -121,6 +134,10 @@ type state struct {
 	own     map[int][]string
 	ownText map[int]string
 	ownErr  error
+	// ml is the ML layer, nil without one; mlErr says why it can't be
+	// opened.
+	ml    *mlState
+	mlErr error
 }
 
 // needsRules reports whether the preview needs a configuration's rules
@@ -187,9 +204,10 @@ func newState(p *config.Product, rules *engine.RuleSet) *state {
 	if p.RequestBodyLimit != nil {
 		st.limit = *p.RequestBodyLimit
 	}
+	st.ml, st.mlErr = newMLState(p)
 	st.apps[profile.NoApplication] = &tuning{level: st.level}
 	for _, a := range p.Applications {
-		t := &tuning{level: a.Loaded.ParanoiaLevel, mode: a.Loaded.Mode, off: map[int]bool{}, skips: map[int][]string{}, tried: map[int]bool{}}
+		t := &tuning{level: a.Loaded.ParanoiaLevel, mode: a.Loaded.Mode, off: map[int]bool{}, skips: map[int][]string{}, tried: map[int]bool{}, ml: newMLTuning(a.Loaded)}
 		if t.level == 0 {
 			t.level = st.level
 		}
@@ -333,8 +351,16 @@ func (s *store) previewChanges(object string, before, after *config.Product, bef
 		if st.ownErr != nil && p.Error == "" {
 			p.Error = "the own rules can't be read: " + st.ownErr.Error()
 		}
+		if st.mlErr != nil && p.Error == "" {
+			p.Error = "the ML layer can't be opened: " + st.mlErr.Error()
+		}
 	}
 	app := objectApp(object)
+	if o, n := old.apps[app], now.apps[app]; object != objectGlobal && o != nil && n != nil && old.ml != nil && now.ml != nil && old.ml.model == now.ml.model {
+		if from, to := old.mlThreshold(app), now.mlThreshold(app); from != to {
+			p.mlChange = &mlThresholdChange{app: app, model: now.ml.model, from: from, to: to}
+		}
+	}
 
 	s.mu.RLock()
 	defer s.mu.RUnlock()
@@ -346,6 +372,7 @@ func (s *store) previewChanges(object string, before, after *config.Product, bef
 		}
 	}
 	p.Untested = append(p.Untested, nonNil(untested(old, now, rules))...)
+	p.Untested = append(p.Untested, mlUntested(old, now)...)
 
 	byRule := map[int]int{}
 	type removed struct {
@@ -423,6 +450,26 @@ func (s *store) previewChanges(object string, before, after *config.Product, bef
 		outAlert := func(score int) bool { return e.outThreshold > 0 && score >= e.outThreshold }
 		wasAlert := e.threshold > 0 && oldScore >= e.threshold || outAlert(oldOut) || e.profiled && old.apps[name].mode == profile.ModeAlert
 		alert := e.threshold > 0 && newScore >= e.threshold || outAlert(newOut) || e.profiled && now.apps[name] != nil && now.apps[name].mode == profile.ModeAlert
+		// The ML layer's part (preview_ml.go). What a record can't tell
+		// under one of the settings counts as unchanged.
+		mlOld, mlOldAlert, okOld := old.mlFinds(e, name)
+		mlNew, mlNewAlert, okNew := now.mlFinds(e, name)
+		switch {
+		case okOld && !okNew:
+			mlNew, mlNewAlert = mlOld, mlOldAlert
+		case okNew && !okOld:
+			mlOld, mlOldAlert = mlNew, mlNewAlert
+		}
+		// An alert that only the ML layer makes or made.
+		if !wasAlert && !alert {
+			switch {
+			case mlOldAlert && !mlNewAlert:
+				p.AlertsRemovedByML++
+			case mlNewAlert && !mlOldAlert:
+				p.AlertsAddedByML++
+			}
+		}
+		wasAlert, alert = wasAlert || mlOldAlert, alert || mlNewAlert
 		if wasAlert {
 			p.Alerts++
 		}
@@ -453,7 +500,11 @@ func (s *store) previewChanges(object string, before, after *config.Product, bef
 		case !wasAlert && alert:
 			p.AlertsAdded++
 		}
-		if oldLeft > 0 && newLeft == 0 && !e.profiled && !e.incomplete {
+		// A record is kept for a rule's finding, the profile's, an
+		// incomplete analysis or the ML layer's finding (ML4).
+		keptOld := oldLeft > 0 || e.profiled || e.incomplete || mlOld
+		keptNew := newLeft > 0 || e.profiled || e.incomplete || mlNew
+		if keptOld && !keptNew {
 			p.RecordsRemoved++
 		}
 	}

@@ -141,7 +141,7 @@ The user asked not to be asked (status line). These follow the recommendations; 
 | Kind | Reach | Fields of the change | Who |
 | --- | --- | --- | --- |
 | `ml_mode` | An application | `mode`: off, monitor, alert, or "" for the policy's | Admin |
-| `ml_threshold` | An application | `value`: a number, or none for the model's | Analyst proposes |
+| `ml_threshold` | An application | `ml_threshold`: a number of -1,000 to 1,000, or none for the model's | Analyst proposes |
 | `ml_exception` | An application | `ml_exception`: location, name, paths; `reason` | Analyst proposes |
 | `ml_exception_remove` | An application | `ml_exception`: location, name, paths | Admin |
 | `ml_model` | Global | `name`, `version`; both empty turns the layer off | Admin |
@@ -149,6 +149,8 @@ The user asked not to be asked (status line). These follow the recommendations; 
 | `ml_default_mode` | Global | `mode` | Admin |
 
 The preview of `ml_threshold`: for 1 hour, 24 hours and 7 days, how many requests of the application the threshold flags. At or above the threshold in force the count is exact, from the records (every such request has one). Below it, it comes from the histograms and is given as a range, since a bin is 0.25 wide.
+
+As built (stage 7): the preview's `ml_threshold` is `{ "application", "model", "from", "to", "periods": [{ "period": "1h", "scored", "now", "low", "high", "exact" }] }`: `scored` the application's requests the model scored (histograms of the runs of the same model), `now` those over the threshold in force (records), `low` and `high` those over the new one, equal and `exact` when it is not lower. Every change's preview also works the ML layer into its alert counts (`internal/dashboard/preview_ml.go`): under each setting a record is found by the ML layer when the mode for its application is not `off` and its score is over the threshold in force or a side rule hit, on a field no exception skips; `alerts_removed_by_ml` and `alerts_added_by_ml` count the alerts only the ML layer makes. A record without an `ml` section, or of another model, counts as unchanged, and `untested` says what the records can't tell: a new layer or model, the layer starting for an application, a lower threshold, and a new exception on a record's top field.
 
 ### 6.5. Alerts and MCP
 
@@ -220,8 +222,9 @@ Rules for the work (from `CLAUDE.md` and earlier sessions): test runs use `-reco
 | 4. Fields and rules | Done 17 December 2026 |
 | 5. Equality | Done 17 December 2026: 1,662,765 of 1,662,765 requests equal |
 | 6. Into the analysis | Done 17 December 2026 |
-| 7. Changes and the threshold preview | Next |
-| 8–12 | Not started |
+| 7. Changes and the threshold preview | Done 17 December 2026 |
+| 8. The dashboard | Next |
+| 9–12 | Not started |
 
 ## 15. Notes from the work
 
@@ -254,3 +257,4 @@ Rules for the work (from `CLAUDE.md` and earlier sessions): test runs use `-reco
    - `TestLiveMatchesOffline` runs with the layer in `alert`: 1,437 requests, 1,156 records, the same through the socket as from the files; the layer found something in 857 of them.
    - `ids-offline` prints a line per request (`ml lorica 6: score …, threshold …: ALERT (ml); field query q`), and grams and excerpt only with `-show-values`; its JSON has `ml` and `found_by` per request and `startup.ml`.
    - The budget counts each distinct value once, as the model scores it once; a value longer than 2,048 characters counts 2,048 (the cut).
+4. Stage 7, 17 December 2026: the seven kinds of section 6.4 in `internal/dashboard/control_ml.go`, with their texts for the change log ("ML threshold 2.5 for csic-shop", "The model skips cookie JSESSIONID on /tienda1/* for csic-shop"); checking a change opens the model packages, so a missing package or one that fails its vectors is refused when the change is added. The ML threshold, the modes and the model are broad changes for access tokens (MC4), and an ML exception without paths. Tests: every kind applied and taken back to the files byte for byte, the refusals, the analyst's kinds, and the preview of ten changes on records with ML sections and a histogram.

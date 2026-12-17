@@ -13,6 +13,8 @@ import (
 	"time"
 
 	"github.com/EfeSipahi/ids-system/internal/engine"
+	"github.com/EfeSipahi/ids-system/internal/ml"
+	"github.com/EfeSipahi/ids-system/internal/ml/lorica"
 	"github.com/EfeSipahi/ids-system/internal/record"
 	"github.com/EfeSipahi/ids-system/internal/result"
 )
@@ -91,6 +93,8 @@ type entry struct {
 	// profFindings are the profile's findings, for the suggestions of an
 	// application's Profile tab (W15).
 	profFindings []profFinding
+	// ml is the record's ML section in short, nil without one.
+	ml *entryML
 
 	file   *recordFile
 	offset int64
@@ -123,6 +127,16 @@ type entryFinding struct {
 // notice 2). The score of every record kept on 21 November 2026 was the
 // sum of its findings' weights.
 var severityWeights = map[string]int{"CRITICAL": 5, "ERROR": 4, "WARNING": 3, "NOTICE": 2}
+
+// entryML is what the preview of a change needs of a record's ML section:
+// the model, the score and the field it came from, and the fields of the
+// side rules' hits.
+type entryML struct {
+	model string
+	score *float64
+	field ml.Field
+	hits  []ml.Field
+}
 
 type countsEntry struct {
 	record.Counts
@@ -242,6 +256,21 @@ func (s *store) add(f *recordFile, offset int64, line []byte) {
 		}
 		if o := rec.Outbound; o != nil {
 			e.outbound, e.outThreshold = o.Total, o.Threshold
+		}
+		if m := rec.ML; m != nil {
+			em := &entryML{model: m.Model, score: m.Score}
+			if m.Field != nil {
+				em.field = *m.Field
+			}
+			for _, h := range m.Rules {
+				// A path rule's hit is the path's.
+				f := ml.Field{Location: lorica.LocPath}
+				if h.Field != nil {
+					f = *h.Field
+				}
+				em.hits = append(em.hits, f)
+			}
+			e.ml = em
 		}
 		if rec.Profile != nil {
 			e.profiled = len(rec.Profile.Findings) > 0

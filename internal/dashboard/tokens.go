@@ -759,12 +759,15 @@ func (s *Server) apiTokensPost(w http.ResponseWriter, r *http.Request) {
 func broadChange(object string, ch pendingChange) bool {
 	switch ch.Kind {
 	case kindRuleOff, kindSetting, kindSettingRemove, kindMode, kindLevel, kindHosts, kindPaths, kindRemoveApp, kindProfile,
-		kindDefaultLevel, kindExclude, kindRuleSet, kindFiles, kindBodyLimit, kindRequireProfile, kindOwnRuleRemove:
+		kindDefaultLevel, kindExclude, kindRuleSet, kindFiles, kindBodyLimit, kindRequireProfile, kindOwnRuleRemove,
+		kindMLMode, kindMLThreshold, kindMLModel, kindMLTry, kindMLDefaultMode:
 		// They reach every request of the application, or of every
 		// application (part 2, MA1).
 		return true
 	case kindException:
 		return ch.Exception == nil || len(ch.Exception.Paths) == 0
+	case kindMLException:
+		return ch.MLException == nil || len(ch.MLException.Paths) == 0
 	}
 	return false
 }

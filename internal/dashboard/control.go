@@ -99,9 +99,12 @@ const (
 // appKinds are the kinds of an application's change; analystKinds those an
 // analyst may propose (W9).
 var (
-	appKinds     = []string{kindRuleOff, kindRuleSkip, kindRuleOn, kindSetting, kindSettingRemove, kindException, kindExceptionRemove, kindMode, kindLevel, kindHosts, kindPaths, kindRemoveApp, kindProfile, kindRestore}
-	globalKinds  = []string{kindDefaultLevel, kindExclude, kindInclude, kindException, kindExceptionRemove, kindRuleSet, kindFiles, kindBodyLimit, kindRequireProfile, kindRecords, kindLive, kindAddApp, kindOwnRuleAdd, kindOwnRuleEdit, kindOwnRuleRemove, kindAlertsDestination, kindAlertsRemove, kindAlertsSection, kindRestore}
-	analystKinds = []string{kindRuleOff, kindRuleSkip, kindRuleOn, kindSetting, kindException}
+	appKinds    = []string{kindRuleOff, kindRuleSkip, kindRuleOn, kindSetting, kindSettingRemove, kindException, kindExceptionRemove, kindMode, kindLevel, kindHosts, kindPaths, kindRemoveApp, kindProfile, kindMLMode, kindMLThreshold, kindMLException, kindMLExceptionRemove, kindRestore}
+	globalKinds = []string{kindDefaultLevel, kindExclude, kindInclude, kindException, kindExceptionRemove, kindRuleSet, kindFiles, kindBodyLimit, kindRequireProfile, kindRecords, kindLive, kindAddApp, kindOwnRuleAdd, kindOwnRuleEdit, kindOwnRuleRemove, kindAlertsDestination, kindAlertsRemove, kindAlertsSection, kindMLModel, kindMLTry, kindMLDefaultMode, kindRestore}
+	// An analyst may propose an application's ML threshold and exceptions,
+	// as rule exceptions and settings; the ML mode and the model are an
+	// admin's (section 5, item 2 of docs/ml/build-plan-ml-layer.md).
+	analystKinds = []string{kindRuleOff, kindRuleSkip, kindRuleOn, kindSetting, kindException, kindMLThreshold, kindMLException}
 	ownKinds     = []string{kindOwnRuleAdd, kindOwnRuleEdit, kindOwnRuleRemove}
 )
 
@@ -165,6 +168,12 @@ type pendingChange struct {
 	Exception *profile.Exception `json:"exception,omitempty"`
 	// RuleSet is the version of kindRuleSet.
 	RuleSet string `json:"rule_set,omitempty"`
+	// MLThreshold is the threshold of kindMLThreshold, nil for the
+	// model's; MLException the field of kindMLException, its reason taken
+	// from Reason, and what kindMLExceptionRemove takes back. The model of
+	// kindMLModel and kindMLTry is in Name and Version.
+	MLThreshold *float64             `json:"ml_threshold,omitempty"`
+	MLException *profile.MLException `json:"ml_exception,omitempty"`
 	// Destination is an alerts destination as the form gives it, without
 	// its secrets (alerts_out.go). Secrets come with the change, and are
 	// kept apart from it before it is written; SecretNotes say what it
@@ -638,6 +647,8 @@ func checkChange(object string, ch *pendingChange) error {
 		}
 	case kindAlertsDestination, kindAlertsRemove, kindAlertsSection:
 		return checkAlertsChange(ch)
+	case kindMLMode, kindMLThreshold, kindMLException, kindMLExceptionRemove, kindMLModel, kindMLTry, kindMLDefaultMode:
+		return checkMLChange(object, ch)
 	case kindRestore:
 		if !validVersionID(ch.Version) {
 			return errors.New("give the version to undo")
@@ -1037,6 +1048,16 @@ func (w *work) apply(object string, ch pendingChange) error {
 		} else {
 			a.SetAfter("paths", jsonedit.Must(ch.Paths), "hosts")
 		}
+	case kindMLMode, kindMLThreshold, kindMLException, kindMLExceptionRemove:
+		f, err := w.profile(app)
+		if err != nil {
+			return err
+		}
+		p, err := f.current()
+		if err != nil {
+			return err
+		}
+		return editML(p, ch)
 	case kindRemoveApp:
 		if _, err := w.appEntry(app); err != nil {
 			return err
@@ -1366,6 +1387,8 @@ func (w *work) applyGlobal(ch pendingChange) error {
 		return w.applyOwn(ch)
 	case kindAlertsDestination, kindAlertsRemove, kindAlertsSection:
 		return w.applyAlerts(ch)
+	case kindMLModel, kindMLTry, kindMLDefaultMode:
+		return w.applyMLGlobal(ch)
 	default:
 		return fmt.Errorf("kind %q is not a change for every application", ch.Kind)
 	}
@@ -1536,6 +1559,11 @@ func (c *control) check(b *built) error {
 	}
 	if _, err := profile.NewSet(rules, b.product.Applications, b.product.RequireProfile); err != nil {
 		return fmt.Errorf("the applications would not load: %w", err)
+	}
+	// The model packages are checked against their vectors, once per
+	// process, so a missing or changed package is found here.
+	if _, err := b.product.OpenML(); err != nil {
+		return fmt.Errorf("the ML layer would not open: %w", err)
 	}
 	return nil
 }
