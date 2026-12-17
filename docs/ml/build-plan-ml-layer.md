@@ -226,8 +226,8 @@ Rules for the work (from `CLAUDE.md` and earlier sessions): test runs use `-reco
 | 8. The dashboard | Done 17 December 2026 |
 | 9. Alerts out and MCP | Done 17 December 2026 |
 | 10. Release, install and containers | Done 17 December 2026 |
-| 11. Full checks | Next |
-| 12. The documents | Not started |
+| 11. Full checks | Done 17 December 2026 |
+| 12. The documents | Next |
 
 ## 15. Notes from the work
 
@@ -314,3 +314,26 @@ Rules for the work (from `CLAUDE.md` and earlier sessions): test runs use `-reco
      - an uninstall removes the packages and keeps the policy.
    - The first Fedora run failed one check: the script put the Model page's JSON inside single quotes, and the model's data text has "Lorica's own". The check was rewritten, and a new container passed all 27.
    - The test archive and the containers were removed afterwards. No release was made, and nothing was published.
+8. Stage 11, 17 December 2026: the full checks (decision plan, section 15). Run on this machine (WSL2, 4 CPUs, Intel i5-9400F); the lab with `LAB_PLAIN_PORT=8444`, as the installed dashboard holds 8443.
+   - The lab: `lab/compare` now also compares `alert_by`, `found_by` and the whole ML section of each record. `lab/lab.sh build` writes `csic-ml.json`, a copy of the CSIC shop's policy with lorica 6 in `alert` mode, its profile beside it. A new scenario, `lab/lab.sh ml`, runs the two checks below.
+   - Equality without ML (`lab/lab.sh equality`): the 396 CSIC requests give the same 162 records live as offline, as before.
+   - Equality with ML: the same 168 records live as offline, the ML section included. In both: 168 records with an `ml` section; 55 found by ML, all 55 alerts by ML (alert mode), 19 alerts by ML alone; 6 hits of the path rule.
+   - Speed, 396 requests × 10 through Caddy on kept connections, ML off and on, twice each. ids-live's CPU is measured during the replay and 3 seconds after. CPU is per request analysed:
+
+     | At a time | ML | Median | 99th percentile | ids-live CPU per request | Analysed of 3,960 |
+     | --- | --- | --- | --- | --- | --- |
+     | 1 | off | 1.03 ms, 1.03 ms | 2.93 ms, 2.88 ms | 1.785 ms, 1.790 ms | 3,960, 3,960 |
+     | 1 | on | 1.03 ms, 1.08 ms | 3.39 ms, 4.13 ms | 2.106 ms, 2.141 ms | 3,960, 3,960 |
+     | 8 | off | 2.02 ms, 1.90 ms | 6.73 ms, 6.37 ms | 1.822 ms, 1.794 ms | 1,795, 1,823 |
+     | 8 | on | 2.00 ms, 1.92 ms | 6.12 ms, 6.38 ms | 2.076 ms, 2.093 ms | 1,681, 1,715 |
+
+     - The ML layer costs ids-live about 0.25 to 0.35 ms of CPU per request, 14 to 20 % more.
+     - The requests' median through Caddy does not change. The analysis is not in the request's path (the copier sends a copy).
+     - One at a time, the 99th percentile rose by 0.46 and 1.25 ms. No CPUs were pinned (`LIVE_CPUS`), so ids-live shares the 4 CPUs with Caddy, the test application and the replay; that sharing is the likely cause, but this run does not tell.
+     - Eight at a time is more than ids-live's 2 workers analyse, so its queue drops the rest (T7), as in the lab's earlier timing runs. With ML, 6 % fewer requests were analysed (1,681 and 1,715 against 1,795 and 1,823), and the gap records count the rest.
+   - The comparison of the decision plan's section 3.6 again: plain CRS at level 1 with lorica 6 on (`configs/crs-first-engine.json` and an `ml` section), with `ids-offline -json` on the 97,065 CSIC 2010 and 27,686 ModSec-WP requests of that section, paired by name with Lorica's saved scores:
+     - Every count of both tables is the same: CSIC normal CRS 3,480, ML 22, either 3,496, both 6; attacks 8,801, 7,190, 10,636, 5,355; ModSec-WP normal 1,361, 43, 1,381, 23; attacks 17,640, 17,213, 17,814, 17,039.
+     - Request by request: 0 changed their CRS answer from the run of section 3.6, 0 their ML answer (model or path rule) from Lorica's, and 0 have a score more than 1e-6 from Lorica's.
+     - The deserialization rule, not in Lorica's score files, flagged no request of either set that the model and the path rule had not.
+   - A browser round: stage 8's round covered every page that changed; stages 9 to 11 changed none.
+   - The Go checks, one after another, nothing else running: `go vet ./...` reports nothing; `go test ./...` passes, 32 packages in 136 s; the race tests pass, each group alone: the 29 other packages with tests together (426 s), `internal/engine/operator` with `-short` (142 s), `internal/engine` (2,791 s), `internal/dashboard` (1,434 s).

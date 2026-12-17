@@ -13,6 +13,7 @@
 #   lab/lab.sh leaks                 # 5.7: response rules, every encoding
 #   lab/lab.sh alerts                # ids-alerts: syslog and webhooks, outages, a storm
 #   lab/lab.sh rsyslog               # the alerts again, to rsyslog in a Fedora container
+#   lab/lab.sh ml                    # the ML layer (lorica 6): equality, and the time and CPU off and on
 #
 # LIVE_CPUS and OTHER_CPUS, when set, pin ids-live and the other programs
 # to those CPUs (taskset), to tell CPU sharing from waiting.
@@ -68,14 +69,26 @@ build() {
 	fi
 	# Machine files in the lab folder for the CSIC shop's policy, by absolute
 	# paths (docs/engine/policy-format.md): one without records or live
-	# settings, given as flags, and one with other live settings.
+	# settings, given as flags, and one with other live settings. And one
+	# for a copy of the policy with the ML layer on, lorica 6 in alert mode
+	# from the repository's models, its profile beside it as in the
+	# repository (stage 11 of docs/ml/build-plan-ml-layer.md).
 	python3 - "$REPO" "$LAB" <<'PY'
-import json, sys, os
+import json, sys, os, shutil
 repo, lab = sys.argv[1], sys.argv[2]
 m = {"format": 1, "policy": os.path.join(repo, "configs", "csic-shop.json"), "rule_sets": repo}
 json.dump(m, open(os.path.join(lab, "csic-live.json"), "w"), indent=2)
 m["live"] = {"socket": "unused", "workers": 1, "queue_copies": 5}
 json.dump(m, open(os.path.join(lab, "csic-overload.json"), "w"), indent=2)
+ml = os.path.join(lab, "ml-config")
+for d in ("configs", "profiles"):
+    os.makedirs(os.path.join(ml, d), exist_ok=True)
+p = json.load(open(os.path.join(repo, "configs", "csic-shop.json")))
+p["ml"] = {"model": {"name": "lorica", "version": "6"}, "mode": "alert"}
+json.dump(p, open(os.path.join(ml, "configs", "csic-shop.json"), "w"), indent=2)
+shutil.copy(os.path.join(repo, "profiles", "csic-shop.json"), os.path.join(ml, "profiles", "csic-shop.json"))
+m = {"format": 1, "policy": os.path.join(ml, "configs", "csic-shop.json"), "rule_sets": repo, "models": os.path.join(repo, "models")}
+json.dump(m, open(os.path.join(lab, "csic-ml.json"), "w"), indent=2)
 PY
 	say "built: $(ls "$BIN" | tr '\n' ' ')"
 }
@@ -639,7 +652,77 @@ PY
 	return $failed
 }
 
-[ $# -gt 0 ] || { sed -n '2,19p' "$0"; exit 2; }
+# The ML layer (stage 11 of docs/ml/build-plan-ml-layer.md): the 396 CSIC
+# requests offline and through Caddy with lorica 6 on give the same
+# records, the ML section included; then the requests' time through Caddy
+# and ids-live's CPU, with the layer off and on.
+ml_lab() {
+	local M=$LAB/ml failed=0
+	rm -rf "$M"; mkdir -p "$M"
+	# mlfound DIR: what the ML layer found in a folder's request records.
+	mlfound() {
+		python3 - "$1" <<'PY'
+import json, sys, os, collections
+n = ml = found = alerts = only = 0; rules = collections.Counter()
+for l in open(os.path.join(sys.argv[1], "records.jsonl")):
+    r = json.loads(l)
+    if r["type"] != "request": continue
+    n += 1
+    if "ml" not in r: continue
+    ml += 1
+    fb, ab = r.get("found_by") or [], r.get("alert_by") or []
+    found += "ml" in fb; alerts += "ml" in ab; only += ab == ["ml"]
+    for h in r["ml"].get("rules") or []: rules[h["rule"]] += 1
+print(f"   {n} request records, {ml} with an ml section; found by ml {found}, alert by ml {alerts}, by ml alone {only}; side rules {dict(rules)}")
+PY
+	}
+	# analysed DIR: how many requests ids-live analysed, from the counts.
+	analysed() {
+		python3 - "$1" <<'PY'
+import json, sys, os
+n = 0
+for l in open(os.path.join(sys.argv[1], "records.jsonl")):
+    r = json.loads(l)
+    if r["type"] == "counts": n += r["analysed"]
+print(n)
+PY
+	}
+	cpu() { awk '{printf "%.2f", ($14 + $15) / 100}' /proc/"$1"/stat; }
+
+	say "ML 1: equality with lorica 6 on, in alert mode: the 396 CSIC requests, offline and through Caddy, the ML section included"
+	"$BIN/ids-offline" -config "$LAB/csic-ml.json" -requests "$CSIC" -summary -records "$M/offline" | tail -n 4
+	start_app; start_caddy; start_live "$M/live" "$LAB/csic-ml.json"; wait_copier
+	replay -addr localhost:8080 $(FILES) || fail "replay"
+	sleep 1
+	stop "$LIVE_PID"; LIVE_PID=""
+	tail -n 1 "$LAB/ids-live.log"
+	"$BIN/compare" "$M/offline" "$M/live" || failed=1
+	echo "   offline:"; mlfound "$M/offline"
+	echo "   live:"; mlfound "$M/live"
+
+	say "ML 2: the requests' time through Caddy, 396 requests x 10, kept connections, the ML layer off and on, twice; ids-live's CPU during the replay and 3 s after"
+	local par round state conf c0 c1 n
+	for par in 1 8; do
+		echo "-- $par at a time"
+		for round in 1 2; do
+			for state in off on; do
+				if [ $state = off ]; then conf=$LAB/csic-live.json; else conf=$LAB/csic-ml.json; fi
+				start_live "$M/speed-$par-$round-$state" "$conf"; wait_copier
+				c0=$(cpu "$LIVE_PID")
+				printf "   ML %-3s " $state; replay -addr localhost:8080 -keepalive -repeat 10 -parallel $par $(FILES)
+				sleep 3
+				c1=$(cpu "$LIVE_PID")
+				stop "$LIVE_PID"; LIVE_PID=""
+				n=$(analysed "$M/speed-$par-$round-$state")
+				python3 -c 'import sys; c = float(sys.argv[2]) - float(sys.argv[1]); n = int(sys.argv[3]); print(f"      ids-live: {c:.2f} CPU seconds for {n} requests analysed, {1000 * c / max(n, 1):.3f} ms each")' "$c0" "$c1" "$n"
+			done
+		done
+	done
+	stop_all
+	return $failed
+}
+
+[ $# -gt 0 ] || { sed -n '2,20p' "$0"; exit 2; }
 for s in "$@"; do
 	case $s in
 	build) build ;;
@@ -652,6 +735,7 @@ for s in "$@"; do
 	leaks) leaks ;;
 	alerts) alerts_lab ;;
 	rsyslog) rsyslog_lab ;;
+	ml) ml_lab ;;
 	*) echo "unknown: $s"; exit 2 ;;
 	esac
 done

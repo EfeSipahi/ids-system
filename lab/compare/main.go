@@ -8,7 +8,9 @@
 // Records are compared as multisets, since the order in which requests
 // arrive is not the order of the files. Each is reduced to its request
 // line, its findings (rule, location, matched value), its score and
-// alert, its analysis and its profile finding kinds. What must differ is
+// alert, its analysis, its profile finding kinds, and, since the ML layer
+// (stage 11 of docs/ml/build-plan-ml-layer.md), what made it an alert,
+// every layer that found something and the whole ML section. What must differ is
 // left out: IDs, runs and times, cookie hashes (each folder has its own
 // key), addresses, the header names (Go's server changes their case and
 // order, C2), and the fields only a live record has. The header names are
@@ -94,6 +96,9 @@ type key struct {
 	App      string    `json:"application,omitempty"`
 	Profile  []string  `json:"profile,omitempty"`
 	Findings []finding `json:"findings"`
+	AlertBy  []string  `json:"alert_by,omitempty"`
+	FoundBy  []string  `json:"found_by,omitempty"`
+	ML       any       `json:"ml,omitempty"`
 }
 
 func load(dir string) (folder, error) {
@@ -149,6 +154,10 @@ func keyOf(r record.Request) string {
 		Method: r.HTTP.Method, Path: r.HTTP.Path, Query: r.HTTP.Query, Version: r.HTTP.Version,
 		BodyLen: r.HTTP.BodyLength, Alert: r.Alert, Score: r.Score.Total,
 		Complete: r.Analysis.Complete, Body: r.Analysis.Body, Findings: []finding{},
+		AlertBy: r.AlertBy, FoundBy: r.FoundBy,
+	}
+	if r.ML != nil {
+		k.ML = r.ML
 	}
 	if r.Application != nil {
 		k.App = r.Application.Name
