@@ -17,7 +17,7 @@ The machine needs Linux on x86_64 with systemd; the programs are static and need
 
 1. stops before changing anything when the machine has a Caddy it did not place (a package, a program or a unit), as it does not replace a packaged Caddy; `--no-caddy` installs without Caddy, and Caddy is then built with `ids_copy` by hand ([copy-format.md](../live/copy-format.md), section 6.2);
 2. makes the users, groups and folders (section 3);
-3. places the programs, the rule sets, CRS's tests, the units and these documents, and lists every file it placed in `/usr/local/share/ids/manifest`;
+3. places the programs, the rule sets, the ML model packages, CRS's tests, the units and these documents, and lists every file it placed in `/usr/local/share/ids/manifest`;
 4. writes a starter configuration when `/etc/ids/configs` has none: the policy `ids.json` (CRS 4.30.0 at level 1, the four rules of file 901 the engine can't run left out, no application) and its machine file `ids.machine.json`; `/etc/ids/dashboard.json`; and `/etc/caddy/Caddyfile` when there is none; and an empty secrets file for the alerts, `/etc/ids/alerts-secrets.json`, when there is none;
 5. checks that the configuration loads as `ids-live` reads it (`ids-config check`);
 6. makes the dashboard's first user, `admin`, and prints its password once;
@@ -31,6 +31,7 @@ The machine needs Linux on x86_64 with systemd; the programs are static and need
 | --- | --- |
 | Programs: ids-live, ids-dashboard, ids-alerts, ids-config, ids-offline, ids-mcp, caddy | /usr/local/bin |
 | Rule sets, one folder per version | /usr/local/share/ids/rule-sets/coreruleset-VERSION |
+| ML model packages, one folder per model and version, since 17 December 2026; the policy's `ml` section turns the layer on ([policy-format.md](../engine/policy-format.md), section 4.1), and this is the models folder it uses when the machine file names none | /usr/local/share/ids/models/NAME-VERSION, such as lorica-6 |
 | CRS's tests as requests, for the Sandbox | /usr/local/share/ids/crs-tests |
 | The installer, the version, the manifest | /usr/local/share/ids |
 | Units | /usr/local/lib/systemd/system |
@@ -91,7 +92,7 @@ Caddy's journal says that its admin endpoint is "on open interface; host checkin
 
 ## 5. Update
 
-Run the new archive's `install.sh` the same way. It replaces the programs, CRS's tests, the units and the documents, adds a rule set of a new version beside the ones there, and restarts only the services whose program or unit changed; a new unit, such as `ids-alerts.service` in an update from 0.2.0, is turned on and started. It never changes `/etc/ids`, `/var/lib/ids` or `/etc/caddy`. When the machine then has a newer rule set than the policy uses, it says so; `ids-config upgrade -to VERSION /etc/ids/configs/ids.machine.json` says what the new version would change, and the dashboard's Settings page moves the policy to it.
+Run the new archive's `install.sh` the same way. It replaces the programs, CRS's tests, the units and the documents, adds a rule set or an ML model package of a new version beside the ones there, and keeps the older ones, as a policy may still name them, and restarts only the services whose program or unit changed; a new unit, such as `ids-alerts.service` in an update from 0.2.0, is turned on and started. It never changes `/etc/ids`, `/var/lib/ids` or `/etc/caddy`. When the machine then has a newer rule set than the policy uses, it says so; `ids-config upgrade -to VERSION /etc/ids/configs/ids.machine.json` says what the new version would change, and the dashboard's Settings page moves the policy to it.
 
 ## 6. Remove
 

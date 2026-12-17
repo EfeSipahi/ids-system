@@ -4,7 +4,8 @@
 #
 #   ./install.sh [--listen ADDR] [--no-caddy] [--no-start] [--root DIR]
 #       Install the IDS, or update the one installed. An update replaces
-#       the programs, the rule sets' files, the units and our Caddy build;
+#       the programs, the rule sets' and ML model packages' files, the
+#       units and our Caddy build;
 #       it never changes /etc/ids, /var/lib/ids or /etc/caddy.
 #       --listen ADDR  the dashboard's address on a new install
 #                      (default 127.0.0.1:8443: this machine only)
@@ -206,12 +207,14 @@ or run it with --no-caddy and build Caddy with ids_copy yourself
 		done < <(grep -h '^[df] ' "${tmpfiles[@]}")
 	fi
 
-	# The programs, the rule sets, CRS's tests, the units and the documents.
+	# The programs, the rule sets, the ML model packages, CRS's tests, the
+	# units and the documents.
 	for p in $PROGRAMS; do
 		put "$HERE/bin/$p" "$BIN/$p" 0755
 	done
 	[ "$caddy" = yes ] && put "$HERE/bin/caddy" "$BIN/caddy" 0755
 	put_tree "$HERE/share/rule-sets" "$SHARE/rule-sets"
+	[ -d "$HERE/share/models" ] && put_tree "$HERE/share/models" "$SHARE/models"
 	put_tree "$HERE/share/crs-tests" "$SHARE/crs-tests"
 	put "$HERE/systemd/ids-live.service" "$UNITS/ids-live.service" 0644
 	put "$HERE/systemd/ids-dashboard.service" "$UNITS/ids-dashboard.service" 0644
@@ -223,13 +226,14 @@ or run it with --no-caddy and build Caddy with ids_copy yourself
 	put "$HERE/install.sh" "$SHARE/install.sh" 0755
 
 	# What an older version placed and this one does not is removed, except
-	# rule sets: a policy may still name an older version (Z7).
+	# rule sets and ML model packages: a policy may still name an older
+	# version (Z7; stage 10 of docs/ml/build-plan-ml-layer.md).
 	if [ -f "$old_manifest" ]; then
 		local f
 		while IFS= read -r f; do
 			[ "$f" = "$SHARE/manifest" ] && continue
 			grep -qxF "$f" "$NEW_MANIFEST" && continue
-			if [[ "$f" == "$SHARE/rule-sets/"* ]]; then
+			if [[ "$f" == "$SHARE/rule-sets/"* || "$f" == "$SHARE/models/"* ]]; then
 				printf '%s\n' "$f" >>"$NEW_MANIFEST"
 				continue
 			fi

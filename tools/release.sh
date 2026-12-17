@@ -24,9 +24,13 @@
 #   share/rule-sets/            each coreruleset-VERSION: its setup file,
 #                               rules/ and LICENSE
 #   share/crs-tests/            CRS's tests as requests, for the Sandbox
+#   share/models/               each ML model package, NAME-VERSION, as
+#                               in models/
 #   systemd/ sysusers.d/ tmpfiles.d/ etc/    from install/
 #   doc/                        the installation and format documents
-#   licenses/                   the licenses of what it ships
+#   licenses/                   the licenses of what it ships, and
+#                               ML-models.txt: the sources of the models'
+#                               training data with their licences
 #   SHA256SUMS                  of every file above
 # Nothing is published: the archive stays in dist/.
 set -euo pipefail
@@ -118,6 +122,20 @@ for crs in "$SRC"/coreruleset-*; do
 done
 [ "$found" -gt 0 ] || fail "no coreruleset-VERSION folder in $SRC"
 cp -r "$SRC/testdata/requests/crs" "$OUT/share/crs-tests"
+
+# The ML model packages (stage 10 of docs/ml/build-plan-ml-layer.md), each
+# opened as the IDS opens it (every file against its SHA-256, the vectors)
+# by ml-licences, which writes their sources and licences.
+echo "The ML models ..."
+mkdir -p "$OUT/share/models"
+found=0
+for pkg in "$SRC"/models/*/; do
+	[ -f "$pkg/model.json" ] || continue
+	cp -r "${pkg%/}" "$OUT/share/models/"
+	found=$((found + 1))
+done
+[ "$found" -gt 0 ] || fail "no model package in $SRC/models"
+(cd "$SRC" && go run ./tools/ml-licences "$OUT/share/models") >"$OUT/licenses/ML-models.txt" || fail "a model package does not open, or lists no licences"
 
 echo "The installer, units and starter files ..."
 cp "$SRC/install/install.sh" "$OUT/"

@@ -225,8 +225,9 @@ Rules for the work (from `CLAUDE.md` and earlier sessions): test runs use `-reco
 | 7. Changes and the threshold preview | Done 17 December 2026 |
 | 8. The dashboard | Done 17 December 2026 |
 | 9. Alerts out and MCP | Done 17 December 2026 |
-| 10. Release, install and containers | Next |
-| 11–12 | Not started |
+| 10. Release, install and containers | Done 17 December 2026 |
+| 11. Full checks | Next |
+| 12. The documents | Not started |
 
 ## 15. Notes from the work
 
@@ -301,3 +302,15 @@ Rules for the work (from `CLAUDE.md` and earlier sessions): test runs use `-reco
      - `TestMLTools` (MCP), on the shop's dashboard given the layer: r1's section, the filter, the previews, the proposals by role, nine refusals (a filter value, a broad change without `broad`, an analyst's `ml_mode`, a missing location, a wrong argument, a threshold out of range, two kinds of the wrong reach, an unknown model) and a test.
      - `TestMLMappers`.
      - r1 of the MCP tests now has an ML section whose excerpt comes from the injected note, and `TestFromRequestAndCuts` checks that its text is found only under `from_request`.
+7. Stage 10, 17 December 2026: the release, the installer and the containers.
+   - `tools/release.sh` copies each package of `models/` to `share/models/`. `tools/ml-licences` opens each package as the IDS does (every file against its SHA-256, the vectors), and the release stops when one does not open. It writes `licenses/ML-models.txt`: each model, its source (Lorica, baseline-v6, its commit), its data, and each source of its training data with its licence, modsec-learn's "none" among them.
+   - `install.sh` places `share/models` in `/usr/local/share/ids/models`, beside `rule-sets`, which is the models folder when the machine file names none, so the starter machine file needs no change. On an update it keeps older packages, as it keeps rule sets: a policy may still name one. An uninstall removes them. A package never changes under the same name and version, so an update restarts nothing for it.
+   - `docs/install/install.md`: the folder in the layout table, and the update.
+   - An archive built with `-working-tree` (52.4 MB; 0.4.0 was 46.1 MB, the model's weights compress little) went through 27 checks in the Fedora 44 and Debian 13 test containers with systemd, all passing on both:
+     - a new install places the four files as the archive has them, 0644 `root:root`, in the manifest, with the licence note;
+     - with the policy's `ml` section added, `ids-config check` as `ids-live` opens the installed model, `ids-live` starts a run with it, and `ids-offline` as `ids-live` scores a request;
+     - the dashboard's models folder is the installed one, it lists `lorica 6` without an error, and the Model page has its facts;
+     - an update keeps an older package and its manifest line, keeps `lorica-6`, and restarts nothing;
+     - an uninstall removes the packages and keeps the policy.
+   - The first Fedora run failed one check: the script put the Model page's JSON inside single quotes, and the model's data text has "Lorica's own". The check was rewritten, and a new container passed all 27.
+   - The test archive and the containers were removed afterwards. No release was made, and nothing was published.
